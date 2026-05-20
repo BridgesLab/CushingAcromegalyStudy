@@ -24,7 +24,7 @@ encounters.datafile <- 'EncounterAnthropometricsBMI.csv'
 encounters.datefile <- 'EncounterAll.csv'
 ```
 
-The input data file is in `r encounters.datafile`. This includes the BMI for each patient, potentially at multiple time points. This script takes this file and pulls out just the first BMI measure
+The input data file is in `r encounters.datafile`. This includes the BMI for each patient, potentially at multiple time points. This script takes this file and pulls out just the last (most recent) BMI measure
 
 ```{r data-entry}
 library(readr)
@@ -180,7 +180,7 @@ bmi.data.cutoff %>%
 # Output
 
 ```{r output}
-output.file <- 'MedianEncounterAnthropometricsBMI.csv'
+output.file <- 'LastEncounterAnthropometricsBMI.csv'
 write_csv(bmi.data.cutoff, file=output.file)
 ```
 
