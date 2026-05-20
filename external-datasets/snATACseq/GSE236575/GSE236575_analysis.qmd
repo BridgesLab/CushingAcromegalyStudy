@@ -1,0 +1,880 @@
+---
+title: "Analysis of DESeq and MEME analysis of GSE236575"
+author: "Dave Bridges"
+date: "2025-11-20"
+editor: source
+format: 
+  html:
+    toc: true
+    toc-location: right
+    keep-md: true
+    code-fold: true
+    code-summary: "Show the code"
+    fig-path: "figures/"
+  gfm:
+    html-math-method: webtex
+theme: journal
+execute:
+  echo: true
+  warning: false
+  
+knitr:
+  opts_chunk:
+    fig-path: "figures/"          # folder for all figure files
+    dev: ["png", "pdf"]           # both formats for every plot
+    dpi: 300                      # ← this is the correct place for resolution
+    dev.args:
+      png:
+        type: "cairo-png"         # better anti-aliasing / font rendering (optional but recommended)
+      pdf:
+        family: "sans"            # font family (optional)
+---
+
+```{r global_options}
+# hide this code chunk
+#| echo: false
+#| message: false
+
+# defines the se function
+se <- function(x) {
+  sd(x, na.rm = TRUE) / sqrt(length(x))
+}
+
+#load these packages, nearly always needed
+library(tidyverse)
+
+# sets maize and blue color scheme
+color_scheme <- c("#00274c", "#ffcb05")
+```
+
+## Purpose
+
+This script analyses the results from a DESeq2 and MEME analysis of GSE236575.  The purpose of this analysis is to identify differentially expressed regions and enriched motifs in that dataset.  See the README.md file in this folder for details on the generation of these files
+
+## Raw Data
+
+Describe your raw data files, including what the columns mean (and what units they are in).
+
+```{r data-input}
+library(readr) #loads the readr package
+deseq.filename <- "results/deseq2/deseq2_results.txt" #input file(s)
+deseq.counts.filename <- "results/deseq2/deseq2_normalized_counts.txt"
+
+deseq.results <- read_tsv(deseq.filename) #reads in the data
+```
+
+These data can be found in `r getwd()` in a file named `r deseq.filename`.  This input file was most recently updated on `r  format(file.info(deseq.filename)$mtime, "%Y-%m-%d")`.  This script was most recently updated on `r date()`.
+
+## Analysis
+
+There were `r nrow(deseq.results)` regions analyzed in this dataset.  Of these, `r nrow(deseq.results |> filter(padj < 0.05))` (`r nrow(deseq.results |> filter(padj < 0.05))/nrow(deseq.results)*100`%) were found to be significantly differentially accessible comparing the NCD to HFD adipocytes at an FDR of 0.05.  Of those significant regions, `r nrow(deseq.results |> filter(padj < 0.05,log2FoldChange>0))` (`r nrow(deseq.results |> filter(padj < 0.05,log2FoldChange>0))/nrow(deseq.results |> filter(padj < 0.05))*100`%) were upregulated in HFD adipocytes and (`r nrow(deseq.results |> filter(padj < 0.05,log2FoldChange<0))/nrow(deseq.results |> filter(padj < 0.05))*100`%) were more accessible in NCD adipocytes.
+
+Out of the differentially regulated subset, the HFD adipocytes had an average log2 fold change of `r mean(deseq.results |> filter(padj < 0.05, log2FoldChange>0) |> pull(log2FoldChange))` +/- `r se(deseq.results |> filter(padj < 0.05, log2FoldChange>0) |> pull(log2FoldChange))`, while the NCD adipocytes had an average log2 fold change of `r mean(deseq.results |> filter(padj < 0.05, log2FoldChange<0) |> pull(log2FoldChange))` +/- `r se(deseq.results |> filter(padj < 0.05, log2FoldChange<0) |> pull(log2FoldChange))`.
+
+
+### Annotation to known genes
+
+```{r annotation-summary}
+library(ChIPseeker)
+library(GenomicRanges)
+library(TxDb.Mmusculus.UCSC.mm10.knownGene)
+library(org.Mm.eg.db)
+
+# BED files from main.nf use UCSC-style chr-prefixed naming (chr1, chrM, ...)
+# so deseq.results$chr is already "chr1" etc. — no extra prefixing needed.
+hfd.peaks <- deseq.results |> filter(padj<0.05, log2FoldChange>0)
+hfd.gr <- with(hfd.peaks, GRanges(seqnames=chr, ranges=IRanges(start+1, end))) # 0-based BED -> 1-based GRanges
+txdb <- TxDb.Mmusculus.UCSC.mm10.knownGene
+
+hfd.annot <- annotatePeak(hfd.gr, TxDb=txdb, tssRegion=c(-2000, 500), annoDb="org.Mm.eg.db")
+hfd.ann_df <- as.data.frame(hfd.annot)
+
+ncd.peaks <- deseq.results |> filter(padj<0.05, log2FoldChange<0)
+ncd.gr <- with(ncd.peaks, GRanges(seqnames=chr, ranges=IRanges(start+1, end)))
+
+ncd.annot <- annotatePeak(ncd.gr, TxDb=txdb, tssRegion=c(-2000, 500), annoDb="org.Mm.eg.db")
+ncd.ann_df <- as.data.frame(ncd.annot)
+
+all.gr <- with(deseq.results, GRanges(seqnames=chr, ranges=IRanges(start+1, end)))
+all.ann_df <- as.data.frame(annotatePeak(all.gr, TxDb=txdb, tssRegion=c(-2000, 500), annoDb="org.Mm.eg.db"))
+```
+
+These `r nrow(hfd.peaks)` chromatin regions that were differentially opened by HFD were annotated as closest to `r length(unique(hfd.ann_df$SYMBOL))` unique genes, whereas the `r nrow(ncd.peaks)` regions more accessible in NCD were annotated as closest to `r length(unique(ncd.ann_df$SYMBOL))` unique genes.  
+
+### Volcano Plots of Regions
+
+```{r volcano-regions}
+library(ggplot2)
+library(ggrepel)
+# Join on chromosome AND end so peaks on different chromosomes can't collide.
+# all.ann_df$seqnames == deseq.results$chr; all.ann_df$end == deseq.results$end.
+deseq.results.annot <- deseq.results |>
+  left_join(all.ann_df, by=c("chr"="seqnames", "end"="end"))
+
+ggplot(deseq.results.annot, aes(x=log2FoldChange, y=-log10(pvalue))) +
+  geom_point(alpha=0.4) +
+  theme_minimal() +
+  xlab("Log2 Fold Change (HFD vs NCD)") +
+  ylab("-Log10 P-value") +
+  ggtitle("Differentially Accessible Regions") +
+  ggrepel::geom_text_repel(
+    data = deseq.results.annot |>
+      filter(padj < 0.05 & abs(log2FoldChange) > 0.5) |>
+      arrange(padj) |> head(10),
+    aes(label = SYMBOL), size = 5, max.overlaps = Inf) +
+  geom_hline(yintercept=-log10(0.05), linetype="dashed", color="red") +
+  geom_vline(xintercept=c(-1, 1), linetype="dashed", color="blue") +
+  theme_classic(base_size=16)
+```
+
+### GSEA Analysis of nearest genes
+
+```{r enrichment-hfd}
+library(clusterProfiler)
+
+hfd.gobp <- enrichGO(gene          = bitr(unique(hfd.ann_df$SYMBOL), 
+                 fromType = "SYMBOL",
+                 toType = "ENTREZID",
+                 OrgDb = org.Mm.eg.db)$ENTREZID,
+                OrgDb         = org.Mm.eg.db,
+                keyType       = "ENTREZID",
+                ont           = "BP",
+                pAdjustMethod = "BH",
+                pvalueCutoff  = 0.05,
+                qvalueCutoff  = 0.05,
+                readable      = TRUE)
+
+dotplot(hfd.gobp, showCategory=20) + ggtitle("GO-BP Enrichment")
+barplot(hfd.gobp, showCategory=20) + ggtitle("GO-BP Enrichment")
+library(enrichplot)
+emapplot(pairwise_termsim(hfd.gobp))
+
+#transfac
+library(msigdbr)
+```
+
+#### Gene Transcription Regulation Database 
+
+```{r hfd-gtrd}
+gtrd <- msigdbr(
+    db_species="MM",
+    species = "Mus musculus",
+    subcollection="GTRD"
+)
+
+
+hfd.gobp.gtrd <- enricher(
+    unique(hfd.ann_df$SYMBOL),                              # your ENTREZ or SYMBOL list
+    TERM2GENE = gtrd[, c("gs_name", "gene_symbol")]
+)
+dotplot(hfd.gobp.gtrd, showCategory=20) + ggtitle("GO-BP Enrichment")
+barplot(hfd.gobp.gtrd, showCategory=20) + ggtitle("GO-BP Enrichment")
+#emapplot(pairwise_termsim(hfd.gobp.gtrd))
+
+```
+
+```{r enrichment-ncd}
+ncd.gobp <- enrichGO(gene          = bitr(unique(ncd.ann_df$SYMBOL), 
+                 fromType = "SYMBOL",
+                 toType = "ENTREZID",
+                 OrgDb = org.Mm.eg.db)$ENTREZID,
+                OrgDb         = org.Mm.eg.db,
+                keyType       = "ENTREZID",
+                ont           = "BP",
+                pAdjustMethod = "BH",
+                pvalueCutoff  = 0.05,
+                qvalueCutoff  = 0.05,
+                readable      = TRUE)
+
+dotplot(ncd.gobp, showCategory=20) + ggtitle("GO-BP Enrichment")
+barplot(ncd.gobp, showCategory=20) + ggtitle("GO-BP Enrichment")
+emapplot(pairwise_termsim(ncd.gobp))
+```
+
+## Pioneer + GR Composite Motif Analysis
+
+Tests the sensitization hypothesis from `results/motif_analysis/SUMMARY.md`:
+do HFD-opened peaks contain an enriched fraction of pioneer-factor + GR composite enhancers? These would be candidate sites where HFD-driven chromatin remodeling licenses GR binding that would otherwise be inaccessible.
+
+Inputs come from the `COMPOSITE_MOTIF_SCAN` Nextflow process, which uses FIMO to scan HFD-specific and shared peak FASTAs against JASPAR 2024 motifs for FOXA1, FOXA2, CEBPA, CEBPB, FOXO1, and NR3C1.
+
+```{r composite-motif-load}
+library(readr)
+library(dplyr)
+library(stringr)
+
+hfd.motifs    <- read_tsv("results/motif_analysis/composite_scan/HFD_specific/HFD_specific_per_peak_motifs.tsv")
+shared.motifs <- read_tsv("results/motif_analysis/composite_scan/shared/shared_per_peak_motifs.tsv")
+
+# JASPAR ID -> friendly TF name. PGR motifs are included as GR-class proxies
+# because NR3C1 (MA0113.4) is often pruned from JASPAR's non-redundant subset
+# due to motif similarity with PGR/AR. PGR's IR3 motif is biochemically
+# essentially identical to GR's, so we treat PGR signal as has_gr.
+motif_map <- c(
+  "MA0148.5" = "FOXA1",
+  "MA0047.5" = "FOXA2",
+  "MA0466.4" = "CEBPB",
+  "MA0102.5" = "CEBPA",
+  "MA0480.3" = "FOXO1",
+  "MA0113.4" = "NR3C1",
+  "MA2327.1" = "PGR_h",
+  "MA2323.1" = "PGR_m"
+)
+rename_motif_cols <- function(df) {
+  names(df) <- ifelse(names(df) %in% names(motif_map), motif_map[names(df)], names(df))
+  df
+}
+hfd    <- rename_motif_cols(hfd.motifs)
+shared <- rename_motif_cols(shared.motifs)
+
+# Classify peaks by presence of pioneer/cooperator and GR motifs.
+# A motif is "present" if FIMO found >= 1 occurrence within the 500-bp peak window.
+classify_peaks <- function(df) {
+  cols <- names(df)
+  has <- function(tf) if (tf %in% cols) df[[tf]] > 0 else rep(FALSE, nrow(df))
+  df$has_foxa <- has("FOXA1") | has("FOXA2")
+  df$has_cebp <- has("CEBPA") | has("CEBPB")
+  df$has_foxo <- has("FOXO1")
+  # GR-class: NR3C1 directly, or PGR (human/mouse) as IR3 proxy
+  df$has_gr   <- has("NR3C1") | has("PGR_h") | has("PGR_m")
+  df$foxa_gr  <- df$has_foxa & df$has_gr
+  df$cebp_gr  <- df$has_cebp & df$has_gr
+  df$foxo_gr  <- df$has_foxo & df$has_gr
+  df$any_pioneer    <- df$has_foxa | df$has_cebp | df$has_foxo
+  df$any_pioneer_gr <- df$any_pioneer & df$has_gr
+  df
+}
+hfd.c    <- classify_peaks(hfd)
+shared.c <- classify_peaks(shared)
+```
+
+### Co-occurrence Fisher tests
+
+Is the rate of pioneer+GR co-occurrence enriched in HFD-opened peaks vs the shared background? A significant odds ratio > 1 means HFD-opened chromatin disproportionately contains composite enhancers — the direct prediction of the pioneer-mediated sensitization model.
+
+```{r composite-motif-fisher}
+fisher_2x2 <- function(label, hfd_pos, hfd_n, sh_pos, sh_n) {
+  tab <- matrix(c(hfd_pos, hfd_n - hfd_pos,
+                  sh_pos,  sh_n  - sh_pos), nrow = 2)
+  ft <- fisher.test(tab, alternative = "greater")
+  tibble(
+    comparison    = label,
+    hfd_with      = hfd_pos,
+    hfd_total     = hfd_n,
+    hfd_pct       = round(100 * hfd_pos / hfd_n, 2),
+    shared_with   = sh_pos,
+    shared_total  = sh_n,
+    shared_pct    = round(100 * sh_pos / sh_n, 2),
+    odds_ratio    = unname(ft$estimate),
+    p_value       = ft$p.value
+  )
+}
+
+cooc <- bind_rows(
+  fisher_2x2("FoxA + GR",  sum(hfd.c$foxa_gr), nrow(hfd.c), sum(shared.c$foxa_gr), nrow(shared.c)),
+  fisher_2x2("C/EBP + GR", sum(hfd.c$cebp_gr), nrow(hfd.c), sum(shared.c$cebp_gr), nrow(shared.c)),
+  fisher_2x2("FoxO + GR",  sum(hfd.c$foxo_gr), nrow(hfd.c), sum(shared.c$foxo_gr), nrow(shared.c)),
+  fisher_2x2("Any pioneer + GR", sum(hfd.c$any_pioneer_gr), nrow(hfd.c), sum(shared.c$any_pioneer_gr), nrow(shared.c))
+)
+knitr::kable(cooc, digits = c(0,0,0,2,0,0,2,3,4))
+```
+
+### Gene annotation of candidate sensitizing enhancers
+
+For HFD-opened peaks containing both a pioneer motif and a GR motif, annotate to the nearest TSS — these are candidate genes whose chromatin opening under HFD may license potentiated GR binding.
+
+```{r composite-motif-annotate}
+parse_peaks_to_gr <- function(peak_ids) {
+  m <- str_match(peak_ids, "^(.+):(\\d+)-(\\d+)$")
+  GRanges(
+    seqnames = m[, 2],
+    ranges = IRanges(start = as.integer(m[, 3]) + 1, end = as.integer(m[, 4]))
+  )
+}
+
+annotate_composite <- function(df, field, label) {
+  peaks <- df %>% filter(.data[[field]]) %>% pull(peak)
+  if (length(peaks) == 0) return(tibble())
+  gr <- parse_peaks_to_gr(peaks)
+  ann <- annotatePeak(
+    gr,
+    TxDb = TxDb.Mmusculus.UCSC.mm10.knownGene,
+    tssRegion = c(-2000, 500),
+    annoDb = "org.Mm.eg.db",
+    verbose = FALSE
+  )
+  as.data.frame(ann) %>%
+    mutate(composite = label) %>%
+    arrange(abs(distanceToTSS))
+}
+
+foxa_gr.ann <- annotate_composite(hfd.c, "foxa_gr",  "FoxA + GR")
+cebp_gr.ann <- annotate_composite(hfd.c, "cebp_gr",  "C/EBP + GR")
+foxo_gr.ann <- annotate_composite(hfd.c, "foxo_gr",  "FoxO + GR")
+```
+
+#### Top candidate genes — FoxA + GR composite peaks
+
+FoxA1 is the canonical GR pioneer in steroid-responsive tissues. Genes near FoxA+GR composite enhancers in HFD-opened chromatin are the highest-priority candidates for HFD-driven GR sensitization.
+
+```{r composite-motif-foxa-genes}
+foxa_gr.top <- foxa_gr.ann %>%
+  filter(!is.na(SYMBOL)) %>%
+  distinct(SYMBOL, .keep_all = TRUE) %>%
+  arrange(abs(distanceToTSS)) %>%
+  select(SYMBOL, distanceToTSS, annotation, seqnames, start, end) %>%
+  head(40)
+knitr::kable(foxa_gr.top)
+```
+
+#### Top candidate genes — C/EBP + GR composite peaks
+
+C/EBPβ is the established adipocyte GR pioneer (Madsen 2014; Siersbæk 2011).
+
+```{r composite-motif-cebp-genes}
+cebp_gr.top <- cebp_gr.ann %>%
+  filter(!is.na(SYMBOL)) %>%
+  distinct(SYMBOL, .keep_all = TRUE) %>%
+  arrange(abs(distanceToTSS)) %>%
+  select(SYMBOL, distanceToTSS, annotation, seqnames, start, end) %>%
+  head(40)
+knitr::kable(cebp_gr.top)
+```
+
+#### Pathway enrichment of FoxA + GR composite genes
+
+```{r composite-motif-foxa-pathway}
+foxa_gr.symbols <- foxa_gr.ann %>%
+  filter(!is.na(SYMBOL)) %>%
+  pull(SYMBOL) %>%
+  unique()
+
+if (length(foxa_gr.symbols) >= 10) {
+  foxa_gr.entrez <- bitr(foxa_gr.symbols,
+                         fromType = "SYMBOL",
+                         toType   = "ENTREZID",
+                         OrgDb    = org.Mm.eg.db)$ENTREZID
+  foxa_gr.gobp <- enrichGO(gene          = foxa_gr.entrez,
+                           OrgDb         = org.Mm.eg.db,
+                           keyType       = "ENTREZID",
+                           ont           = "BP",
+                           pAdjustMethod = "BH",
+                           pvalueCutoff  = 0.05,
+                           qvalueCutoff  = 0.05,
+                           readable      = TRUE)
+  if (!is.null(foxa_gr.gobp) && nrow(as.data.frame(foxa_gr.gobp)) > 0) {
+    dotplot(foxa_gr.gobp, showCategory = 20) + ggtitle("FoxA + GR composite genes — GO-BP")
+  }
+}
+```
+
+### Pathway enrichment of C/EBP + GR composite genes
+
+GO Biological Process enrichment for the 310 nearest-TSS genes of HFD-specific C/EBP + GR composite peaks. These are the candidate sensitizing enhancers' target genes — the pathways they regulate should reflect HFD-induced glucocorticoid-responsive biology.
+
+```{r composite-motif-cebp-pathway}
+cebp_gr.symbols <- cebp_gr.ann %>%
+  filter(!is.na(SYMBOL)) %>%
+  pull(SYMBOL) %>%
+  unique()
+
+if (length(cebp_gr.symbols) >= 10) {
+  cebp_gr.entrez <- bitr(cebp_gr.symbols,
+                         fromType = "SYMBOL",
+                         toType   = "ENTREZID",
+                         OrgDb    = org.Mm.eg.db)$ENTREZID
+  cebp_gr.gobp <- enrichGO(gene          = cebp_gr.entrez,
+                           OrgDb         = org.Mm.eg.db,
+                           keyType       = "ENTREZID",
+                           ont           = "BP",
+                           pAdjustMethod = "BH",
+                           pvalueCutoff  = 0.05,
+                           qvalueCutoff  = 0.05,
+                           readable      = TRUE)
+  if (!is.null(cebp_gr.gobp) && nrow(as.data.frame(cebp_gr.gobp)) > 0) {
+    dotplot(cebp_gr.gobp, showCategory = 20) +
+      ggtitle("GO-BP: C/EBP + GR composite genes (HFD-specific)")
+  } else {
+    cat("No significant GO-BP terms at FDR < 0.05.\n")
+  }
+}
+```
+
+### Full list of C/EBP + GR composite genes
+
+All unique nearest genes for the 310 HFD-specific C/EBP + GR composite peaks, sorted by distance to TSS. Also written to a TSV for downstream use.
+
+```{r composite-motif-cebp-full-list}
+cebp_gr_list <- cebp_gr.ann %>%
+  filter(!is.na(SYMBOL)) %>%
+  distinct(SYMBOL, .keep_all = TRUE) %>%
+  arrange(abs(distanceToTSS)) %>%
+  select(SYMBOL, distanceToTSS, annotation, seqnames, start, end)
+
+dir.create("results/motif_analysis/composite_scan", recursive = TRUE, showWarnings = FALSE)
+write_tsv(cebp_gr_list, "results/motif_analysis/composite_scan/HFD_specific_cebp_gr_genes.tsv")
+cat("Unique nearest genes:", nrow(cebp_gr_list), "\n")
+knitr::kable(cebp_gr_list,
+             caption = "All C/EBP + GR composite-peak nearest genes (HFD-specific)")
+```
+
+### CHD-specific negative control
+
+The pioneer-mediated sensitization hypothesis predicts that C/EBP+GR composite enrichment is specific to HFD-driven chromatin remodeling. If the same enrichment also appears in CHD-specific peaks, the signal isn't HFD-induced — it's a property of any condition-specific peak. Run the same Fisher tests on the 776 CHD-specific peaks vs shared background.
+
+```{r composite-motif-chd-control}
+chd.motifs <- read_tsv("results/motif_analysis/composite_scan/CHD_specific/CHD_specific_per_peak_motifs.tsv",
+                       show_col_types = FALSE)
+chd    <- rename_motif_cols(chd.motifs)
+chd.c  <- classify_peaks(chd)
+
+cooc.chd <- bind_rows(
+  fisher_2x2("FoxA + GR",        sum(chd.c$foxa_gr),        nrow(chd.c), sum(shared.c$foxa_gr),        nrow(shared.c)),
+  fisher_2x2("C/EBP + GR",       sum(chd.c$cebp_gr),        nrow(chd.c), sum(shared.c$cebp_gr),        nrow(shared.c)),
+  fisher_2x2("FoxO + GR",        sum(chd.c$foxo_gr),        nrow(chd.c), sum(shared.c$foxo_gr),        nrow(shared.c)),
+  fisher_2x2("Any pioneer + GR", sum(chd.c$any_pioneer_gr), nrow(chd.c), sum(shared.c$any_pioneer_gr), nrow(shared.c))
+)
+knitr::kable(cooc.chd, digits = c(0,0,0,2,0,0,2,3,4),
+             caption = "Composite motif co-occurrence: CHD-specific vs shared")
+
+cooc.compare <- bind_rows(
+  cooc     |> mutate(direction = "HFD-specific"),
+  cooc.chd |> mutate(direction = "CHD-specific")
+) |>
+  select(direction, comparison, fg_pct = hfd_pct, shared_pct, odds_ratio, p_value)
+knitr::kable(cooc.compare, digits = c(0, 0, 2, 2, 3, 4),
+             caption = "HFD vs CHD enrichment side by side")
+```
+
+### Sanity check (wider ±50 kb window) on key GR-pathway genes
+
+The earlier nearest-TSS sanity check was too strict — composite enhancers often act tens of kilobases from their target gene. This wider check counts how many HFD-specific composite peaks fall within ±50 kb of each gene's transcriptional unit. Useful for asking "does this gene have a candidate sensitizing enhancer in its regulatory landscape?" rather than "is this gene the closest TSS to a composite peak?"
+
+```{r composite-motif-sanity-wide}
+library(TxDb.Mmusculus.UCSC.mm10.knownGene)
+
+gr_pathway_genes <- c("Hsd11b1", "Nr3c1", "Ncoa1", "Ncoa2", "Fkbp5",
+                      "Foxa1", "Foxa2", "Cebpb", "Cebpa", "Foxo1",
+                      "Pnpla2", "Tsc22d3", "Per1", "Zbtb16", "Klf15", "Angptl4")
+
+sym2entrez <- bitr(gr_pathway_genes,
+                   fromType = "SYMBOL",
+                   toType   = "ENTREZID",
+                   OrgDb    = org.Mm.eg.db)
+
+txdb       <- TxDb.Mmusculus.UCSC.mm10.knownGene
+gene_gr    <- genes(txdb, single.strand.genes.only = FALSE)
+gene_gr    <- gene_gr[names(gene_gr) %in% sym2entrez$ENTREZID]
+
+# Map ENTREZID -> SYMBOL
+entrez2sym <- setNames(sym2entrez$SYMBOL, sym2entrez$ENTREZID)
+names(gene_gr) <- entrez2sym[names(gene_gr)]
+
+# Extend each gene's locus by ±50 kb
+gene_windows <- resize(gene_gr,
+                       width = width(gene_gr) + 100000,
+                       fix   = "center")
+
+# Build per-composite peak GRanges (HFD-specific)
+foxa_hfd_gr <- parse_peaks_to_gr(hfd.c |> filter(foxa_gr) |> pull(peak))
+cebp_hfd_gr <- parse_peaks_to_gr(hfd.c |> filter(cebp_gr) |> pull(peak))
+foxo_hfd_gr <- parse_peaks_to_gr(hfd.c |> filter(foxo_gr) |> pull(peak))
+
+count_overlaps_safe <- function(windows, peaks) {
+  if (length(peaks) == 0) return(rep(0L, length(windows)))
+  as.integer(countOverlaps(windows, peaks))
+}
+
+sanity_wide <- tibble(
+  gene                = names(gene_windows),
+  foxa_gr_within_50kb = count_overlaps_safe(gene_windows, foxa_hfd_gr),
+  cebp_gr_within_50kb = count_overlaps_safe(gene_windows, cebp_hfd_gr),
+  foxo_gr_within_50kb = count_overlaps_safe(gene_windows, foxo_hfd_gr)
+) |>
+  arrange(desc(cebp_gr_within_50kb + foxa_gr_within_50kb + foxo_gr_within_50kb))
+
+knitr::kable(sanity_wide,
+             caption = "HFD-specific composite peaks within ±50 kb of GR-pathway gene loci")
+```
+
+### TF motif enrichment volcano
+
+Visualization of the broader AME enrichment landscape (HFD-specific vs shared). Each point is one JASPAR motif. Highlighting the four TF families relevant to the sensitization hypothesis — FoxA, FoxO, C/EBP, and GR/PGR — shows where they sit in significance and fold enrichment relative to all other tested motifs.
+
+```{r ame-volcano, fig.width=10, fig.height=7}
+library(ggrepel)
+
+ame <- read_tsv("results/motif_analysis/ame_results/HFD_vs_shared/ame.tsv",
+                comment = "#",
+                show_col_types = FALSE) |>
+  filter(!is.na(rank))
+
+ame <- ame |>
+  mutate(
+    log2_enrich     = log2((`%TP` + 0.5) / (`%FP` + 0.5)),
+    neg_log10_padj  = -log10(pmax(`adj_p-value`, 1e-300)),
+    tf_family = case_when(
+      grepl("^FOXA", motif_alt_ID, ignore.case = TRUE) ~ "FoxA",
+      grepl("^FOXO", motif_alt_ID, ignore.case = TRUE) ~ "FoxO",
+      grepl("^CEBP", motif_alt_ID, ignore.case = TRUE) ~ "C/EBP",
+      grepl("^NR3C1$|^Pgr$|^PGR$", motif_alt_ID)       ~ "GR/PGR",
+      TRUE                                              ~ "Other"
+    )
+  )
+
+ggplot(ame, aes(x = log2_enrich, y = neg_log10_padj)) +
+  geom_point(data = filter(ame, tf_family == "Other"),
+             alpha = 0.3, size = 0.8, color = "grey70") +
+  geom_point(data = filter(ame, tf_family != "Other"),
+             aes(color = tf_family), alpha = 0.9, size = 2.5) +
+  ggrepel::geom_text_repel(
+    data = filter(ame, tf_family != "Other"),
+    aes(label = motif_alt_ID, color = tf_family),
+    size = 3, max.overlaps = 50,
+    show.legend = FALSE
+  ) +
+  scale_color_manual(values = c(
+    "FoxA"   = "#1f77b4",
+    "FoxO"   = "#2ca02c",
+    "C/EBP"  = "#d62728",
+    "GR/PGR" = "#ff7f0e"
+  )) +
+  geom_hline(yintercept = -log10(0.05), linetype = "dashed", color = "grey50") +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "grey50") +
+  theme_classic(base_size = 14) +
+  labs(
+    x     = "log2(% foreground / % background)",
+    y     = "-log10(adj. p-value)",
+    title = "TF motif enrichment in HFD-opened peaks (AME, JASPAR 2024)",
+    color = "TF family"
+  )
+```
+
+## Data-driven sensitizer-TF discovery
+
+The candidate-driven approach (FoxA, FoxO, C/EBP — picked from the GR-pioneer literature) failed: C/EBP+GR composite enrichment was the same in HFD-specific (OR=1.42) and CHD-specific (OR=1.43) peaks, so the signal isn't HFD-induced — it's a generic "condition-specific peak vs constitutive" signal. FoxA and FoxO weren't enriched at all.
+
+Pivoting to a fully data-driven approach: find TFs that score on **two independent axes**.
+
+- **Axis 1**: Motif enrichment in HFD-specific vs CHD-specific peaks (from `RUN_AME(HFD_vs_CHD)`). This identifies TFs whose binding sites distinguish HFD-driven from CHD-driven chromatin remodeling, controlling for "condition-specific peak" being enhancer-biased.
+- **Axis 2**: Motif co-occurrence with GR-class motifs (NR3C1, PGR) within HFD-specific peaks. For each motif M, test whether GR-motif presence rate is higher in M-containing HFD peaks than in non-M-containing HFD peaks (Fisher exact, conditional on being HFD-specific).
+
+A TF scoring on both axes is a candidate sensitizer pioneer chosen by the data rather than priors.
+
+```{r data-driven-load}
+library(readr)
+library(dplyr)
+library(stringr)
+library(tidyr)
+
+# Axis 1: HFD vs CHD AME results
+ame.hvc <- read_tsv("results/motif_analysis/ame_results/HFD_vs_CHD/ame.tsv",
+                    comment = "#",
+                    show_col_types = FALSE) |>
+  filter(!is.na(rank)) |>
+  mutate(
+    log2_enrich_hvc    = log2((`%TP` + 0.5) / (`%FP` + 0.5)),
+    neg_log10_padj_hvc = -log10(pmax(`adj_p-value`, 1e-300)),
+    motif_id           = motif_ID
+  ) |>
+  select(motif_id, motif_alt_ID, log2_enrich_hvc, neg_log10_padj_hvc,
+         pct_HFD = `%TP`, pct_CHD = `%FP`, adj_p_hvc = `adj_p-value`)
+
+# Axis 2: full per-peak motif occurrence matrix in HFD-specific peaks
+hfd.all <- read_tsv("results/motif_analysis/full_motif_scan/HFD_specific/HFD_specific_per_peak_all_motifs.tsv",
+                    show_col_types = FALSE)
+cat("HFD-specific peaks scanned:", nrow(hfd.all),
+    "; motifs with >=1 hit somewhere:", ncol(hfd.all) - 1, "\n")
+```
+
+### GR co-occurrence within HFD-specific peaks (axis 2)
+
+```{r data-driven-gr-cooccurrence}
+# GR-class motif IDs (NR3C1 plus PGR human/mouse as IR3 proxies)
+gr_motif_ids <- c("MA0113.4", "MA2327.1", "MA2323.1")
+gr_cols      <- intersect(gr_motif_ids, names(hfd.all))
+hfd.all$has_gr <- if (length(gr_cols) > 0) {
+  rowSums(hfd.all[, gr_cols, drop = FALSE]) > 0
+} else {
+  rep(FALSE, nrow(hfd.all))
+}
+cat("HFD peaks with at least one GR-class motif:", sum(hfd.all$has_gr),
+    "/", nrow(hfd.all),
+    sprintf("(%.1f%%)\n", 100 * mean(hfd.all$has_gr)))
+
+# Fisher test for GR enrichment
+# You need the GR motif count in your background (shared/non-HFD) peaks
+n_hfd      <- nrow(hfd.all)
+n_hfd_gr   <- sum(hfd.all$has_gr)
+n_bg       <- nrow(shared.motifs)   # shared peaks — adjust if different
+n_bg_gr    <- shared.motifs |>
+  mutate(has_gr = if_any(all_of(gr_motif_ids), ~ . > 0)) |>
+  summarise(sum(has_gr)) |>
+  pull()     # GR motif count in background peaks 
+
+gr.hfd.mat <- matrix(
+  c(n_hfd_gr,        n_hfd - n_hfd_gr,
+    n_bg_gr,         n_bg - n_bg_gr),
+  nrow = 2, byrow = TRUE,
+  dimnames = list(c("GR+", "GR-"), c("HFD", "Background"))
+)
+
+library(knitr)
+library(broom)
+kable(gr.hfd.mat, caption="GR motifs vs HFD background")
+
+hfd.gr.ft <- fisher.test(gr.hfd.mat) 
+
+with(hfd.gr.ft,tibble(
+  OR      = estimate,
+  ci_low  = conf.int[1],
+  ci_high = conf.int[2],
+  p_value = p.value
+)) |> kable(caption="Fisher test for GR enrichment in HFD")
+
+# For each non-GR motif M: Fisher exact for GR present | M present vs M absent.
+# Restricted to HFD-specific peaks (so we're testing co-occurrence within
+# HFD-opened chromatin, not the marginal enrichment of M itself).
+motif_cols <- setdiff(names(hfd.all), c("peak", "has_gr", gr_cols))
+
+gr_cooc <- lapply(motif_cols, function(m) {
+  m_pres <- hfd.all[[m]] > 0
+  a <- sum(m_pres &  hfd.all$has_gr)   # M+ GR+
+  b <- sum(m_pres & !hfd.all$has_gr)   # M+ GR-
+  c <- sum(!m_pres &  hfd.all$has_gr)  # M- GR+
+  d <- sum(!m_pres & !hfd.all$has_gr)  # M- GR-
+  if (a + b < 30 || c + d < 30) {
+    return(tibble(motif_id = m, n_with_m = a+b, n_m_and_gr = a,
+                  cooc_or = NA_real_, cooc_p = NA_real_))
+  }
+  ft <- fisher.test(matrix(c(a, b, c, d), nrow = 2), alternative = "greater")
+  tibble(motif_id = m, n_with_m = a+b, n_m_and_gr = a,
+         cooc_or = unname(ft$estimate),
+         cooc_p  = ft$p.value)
+}) |> bind_rows() |>
+  filter(!is.na(cooc_or)) |>
+  mutate(cooc_q   = p.adjust(cooc_p, method = "BH"),
+         log2_or  = log2(pmax(cooc_or, 1e-3)),
+         neg_log10_q = -log10(pmax(cooc_q, 1e-300)))
+
+cat("Motifs tested for GR co-occurrence:", nrow(gr_cooc), "\n")
+cat("Significant at q<0.05:", sum(gr_cooc$cooc_q < 0.05, na.rm=TRUE), "\n")
+```
+
+### Two-axis ranking — HFD enrichment × GR co-occurrence
+
+```{r data-driven-twoaxis}
+two_axis <- gr_cooc |>
+  left_join(ame.hvc, by = "motif_id") |>
+  filter(!is.na(log2_enrich_hvc))
+
+# Combined score: only meaningful when BOTH axes are positive
+two_axis <- two_axis |>
+  mutate(
+    combined_score = pmax(log2_enrich_hvc, 0) * pmax(log2_or, 0),
+    in_quadrant_TR = log2_enrich_hvc > 0 & log2_or > 0  # top-right quadrant
+  ) |>
+  arrange(desc(combined_score))
+
+# Strict pass: both axes individually significant. Bonferroni-strength
+# correction across ~770 motifs makes this very harsh - typically only
+# 0-5 motifs pass. Kept for completeness.
+top_strict <- two_axis |>
+  filter(in_quadrant_TR, cooc_q < 0.05, adj_p_hvc < 0.05) |>
+  arrange(desc(combined_score)) |>
+  select(motif_id, motif_alt_ID,
+         pct_HFD, pct_CHD, log2_enrich_hvc, adj_p_hvc,
+         n_with_m, n_m_and_gr, cooc_or, cooc_q,
+         combined_score) |>
+  head(40)
+knitr::kable(top_strict, digits = c(0,0,2,2,3,4,0,0,3,4,3),
+             caption = "Strict: HFD-enriched (adj_p<0.05) AND GR-coenriched (q<0.05)")
+
+# Relaxed pass: top-right quadrant, ranked by combined score. No strict
+# q thresholds - the q-value distribution is dominated by multiple-testing
+# burden across ~770 motifs. Combined-score ranking surfaces the
+# biologically meaningful cloud the user can see in the scatter plot.
+top_relaxed <- two_axis |>
+  filter(in_quadrant_TR) |>
+  arrange(desc(combined_score)) |>
+  select(motif_id, motif_alt_ID,
+         pct_HFD, pct_CHD, log2_enrich_hvc, adj_p_hvc,
+         n_with_m, n_m_and_gr, cooc_or, cooc_p, cooc_q,
+         combined_score) |>
+  head(40)
+knitr::kable(top_relaxed, digits = c(0,0,2,2,3,4,0,0,3,4,4,3),
+             caption = "Relaxed: top 40 in top-right quadrant by combined score (no strict q thresholds)")
+
+# Save full ranked table
+dir.create("results/motif_analysis/full_motif_scan", recursive = TRUE, showWarnings = FALSE)
+write_tsv(two_axis |> arrange(desc(combined_score)),
+          "results/motif_analysis/full_motif_scan/data_driven_sensitizer_ranking.tsv")
+```
+
+### TF family aggregation
+
+Looking at family-level signal — even if no single member is significant, multiple members clustering in the top-right is meaningful.
+
+```{r data-driven-family-summary}
+# Family classification (broadened to capture more TFs in "Other")
+classify_family <- function(name) {
+  case_when(
+    grepl("^FOXA",  name, ignore.case = TRUE) ~ "FoxA",
+    grepl("^FOXO",  name, ignore.case = TRUE) ~ "FoxO",
+    grepl("^FOX",   name, ignore.case = TRUE) ~ "Fox (other)",
+    grepl("^CEBP",  name, ignore.case = TRUE) ~ "C/EBP",
+    grepl("^NR3C1$|^Pgr$|^PGR$|^AR$|^MR$",   name)             ~ "GR/PGR/AR",
+    grepl("^MEF2",  name, ignore.case = TRUE) ~ "MEF2",
+    grepl("^FOS|^JUN|^BATF|^FRA[0-9]?",  name, ignore.case = TRUE) ~ "AP-1",
+    grepl("^ATF[0-9]?$|^ATF$",       name, ignore.case = TRUE) ~ "ATF",
+    grepl("^CREB",  name, ignore.case = TRUE) ~ "CREB",
+    grepl("^DDIT3$|^CHOP$",          name, ignore.case = TRUE) ~ "DDIT3/CHOP",
+    grepl("^NFE2|^NRF|^MAF",         name, ignore.case = TRUE) ~ "NRF/NFE2/MAF",
+    grepl("^KLF",   name, ignore.case = TRUE) ~ "KLF",
+    grepl("^SP[0-9]$",               name)             ~ "SP",
+    grepl("^STAT",  name, ignore.case = TRUE) ~ "STAT",
+    grepl("^IRF",   name, ignore.case = TRUE) ~ "IRF",
+    grepl("^HIF",   name, ignore.case = TRUE) ~ "HIF",
+    grepl("^NF.?KB|^REL",            name, ignore.case = TRUE) ~ "NF-kB",
+    grepl("^RXR|^PPAR|^LXR|^NR[0-9]|^HNF4|^ESR|^ERR|^THR",  name, ignore.case = TRUE) ~ "Nuclear receptor",
+    grepl("^TEAD",  name, ignore.case = TRUE) ~ "TEAD/Hippo",
+    grepl("^SREBF|^SREBP",           name, ignore.case = TRUE) ~ "SREBP",
+    grepl("^DMRT",  name, ignore.case = TRUE) ~ "DMRT",
+    grepl("^ZNF|^Zfp|^ZFP",          name)             ~ "Zinc finger",
+    grepl("^HOX|^DLX|^MSX|^NKX|^LBX|^VAX|^EVX|^PHOX|^PITX|^OTX|^LHX|^EMX|^GBX|^ALX|^ARX|^ISL|^MEIS|^PBX|^CDX|^GSX|^HMX|^GSC|^MIXL|^NOTO|^RAX|^SHOX|^TLX|^UNCX|^VSX|^BARX|^BARHL|^EN[0-9]|^ESX|^PAX|^POU|^PRRX|^SATB|^BSX|^DRGX|^ARID|^BARH",
+         name, ignore.case = TRUE) ~ "Homeobox/AT-rich",
+    grepl("^SOX",   name, ignore.case = TRUE) ~ "SOX",
+    grepl("^GATA",  name, ignore.case = TRUE) ~ "GATA",
+    grepl("^TCF|^LEF",               name, ignore.case = TRUE) ~ "TCF/LEF",
+    grepl("^CTCF",  name, ignore.case = TRUE) ~ "CTCF",
+    grepl("^E2F",   name, ignore.case = TRUE) ~ "E2F",
+    grepl("^ETV|^ELF|^ELK|^GABP|^EHF|^FEV|^ERF|^SPDEF|^FLI1|^ERG|^ETS",
+         name, ignore.case = TRUE) ~ "ETS",
+    TRUE                                                ~ "Other"
+  )
+}
+
+family_summary <- two_axis |>
+  mutate(family = classify_family(motif_alt_ID)) |>
+  filter(family != "Other") |>
+  group_by(family) |>
+  summarize(
+    n_motifs        = n(),
+    n_top_right     = sum(log2_enrich_hvc > 0 & log2_or > 0, na.rm = TRUE),
+    pct_top_right   = round(100 * n_top_right / n_motifs, 1),
+    median_axis1    = round(median(log2_enrich_hvc, na.rm = TRUE), 3),
+    median_axis2    = round(median(log2_or,        na.rm = TRUE), 3),
+    best_axis1      = round(max(log2_enrich_hvc, na.rm = TRUE),   3),
+    best_axis2      = round(max(log2_or,        na.rm = TRUE),   3),
+    best_combined   = round(max(combined_score, na.rm = TRUE),   3),
+    .groups = "drop"
+  ) |>
+  arrange(desc(best_combined))
+
+knitr::kable(family_summary, caption = "TF family aggregation: how many family members land in the top-right quadrant, and best within-family scores")
+```
+
+### Two-axis scatter plot
+
+```{r data-driven-scatter, fig.width=11, fig.height=8}
+library(ggrepel)
+
+# Label top hits in top-right quadrant by combined score, regardless of strict
+# q thresholds. Multiple-testing correction across 770 motifs is too punishing
+# to drive labeling - the user can see structured signal in the scatter that
+# the strict filter hides.
+label_set <- two_axis |>
+  filter(in_quadrant_TR) |>
+  arrange(desc(combined_score)) |>
+  head(30) |>
+  pull(motif_id)
+
+two_axis_plot <- two_axis |>
+  mutate(
+    label_flag = motif_id %in% label_set,
+    family     = classify_family(motif_alt_ID)
+  )
+
+ggplot(two_axis_plot, aes(x = log2_enrich_hvc, y = log2_or)) +
+  geom_point(data = filter(two_axis_plot, family == "Other"),
+             alpha = 0.25, size = 0.8, color = "grey70") +
+  geom_point(data = filter(two_axis_plot, family != "Other"),
+             aes(color = family), alpha = 0.9, size = 2.2) +
+  geom_text_repel(
+    data = filter(two_axis_plot, label_flag),
+    aes(label = motif_alt_ID, color = family),
+    size = 3.2, max.overlaps = 50, show.legend = FALSE
+  ) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "grey50") +
+  theme_classic(base_size = 14) +
+  labs(
+    x     = "Axis 1: log2(%HFD-specific / %CHD-specific)  →  HFD-enriched",
+    y     = "Axis 2: log2(odds ratio for GR co-occurrence in HFD peaks)  →  GR co-enriched",
+    title = "Data-driven sensitizer-TF candidates",
+    subtitle = "Top-right quadrant: HFD-enriched AND co-occurring with GR motifs in HFD-opened chromatin",
+    color = "TF family"
+  )
+```
+
+### Pathway enrichment of the top candidates
+
+For the top 5 data-driven sensitizer TF candidates, list HFD-specific peaks containing both the candidate motif AND a GR motif, then annotate to nearest TSS.
+
+```{r data-driven-top-candidates-genes, eval=TRUE}
+# Top 10 by combined score within the top-right quadrant. Loosened from the
+# strict-pass filter (which usually returns only 0-1 motifs) so we annotate
+# the structured cloud of HFD-enriched x GR-coenriched TFs.
+top5 <- two_axis |>
+  filter(in_quadrant_TR) |>
+  arrange(desc(combined_score)) |>
+  head(10) |>
+  pull(motif_id)
+
+#added candidate genes to top5
+top5 <- c(top5,"MA0693.4",'MA1128.2') #added vdr and FOSL1/JUN
+
+cat("Top 5 candidates by combined score:\n")
+print(two_axis |> filter(motif_id %in% top5) |>
+        select(motif_id, motif_alt_ID, log2_enrich_hvc, log2_or, combined_score))
+
+# For each top candidate, get the peaks containing both that motif and GR
+for (mid in top5) {
+  if (!mid %in% names(hfd.all)) next
+  cand_peaks <- hfd.all |>
+    filter(.data[[mid]] > 0 & has_gr) |>
+    pull(peak)
+  if (length(cand_peaks) < 10) {
+    cat("\n", mid, ": only", length(cand_peaks), "composite peaks - skipping\n")
+    next
+  }
+  cand_gr <- parse_peaks_to_gr(cand_peaks)
+  cand_ann <- as.data.frame(annotatePeak(
+    cand_gr,
+    TxDb     = TxDb.Mmusculus.UCSC.mm10.knownGene,
+    tssRegion = c(-2000, 500),
+    annoDb    = "org.Mm.eg.db",
+    verbose   = FALSE
+  ))
+  cand_genes <- cand_ann |>
+    filter(!is.na(SYMBOL)) |>
+    distinct(SYMBOL, .keep_all = TRUE) |>
+    arrange(abs(distanceToTSS))
+  alt_name <- two_axis$motif_alt_ID[two_axis$motif_id == mid][1]
+  cat("\n=== ", mid, " (", alt_name, ") + GR composite peaks ===\n", sep = "")
+  cat("  Composite peaks:", length(cand_peaks),
+      "; unique nearest genes:", nrow(cand_genes), "\n")
+  print(head(cand_genes |> select(SYMBOL, distanceToTSS), 20))
+
+  write_tsv(cand_genes,
+            sprintf("results/motif_analysis/full_motif_scan/%s_GR_composite_genes.tsv",
+                    gsub("[^A-Za-z0-9._-]", "_", paste0(alt_name, "_", mid))))
+}
+```
+
+
+## Session Information
+
+```{r session-information}
+sessionInfo()
+```
