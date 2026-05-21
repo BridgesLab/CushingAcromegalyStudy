@@ -532,39 +532,27 @@ contingency_df <-
 # Load required packages
 
 
-# Perform chi-squared test for each category
-results <- contingency_df %>%
+# Perform chi-squared test for each category using group_modify(), which
+# accepts a data-frame return value and is not subject to dplyr's size-1
+# constraint on summarise().
+chisq.results <- contingency_df %>%
   group_by(Category) %>%
-  summarise(
-    chi_squared = {
-      # Create contingency table
-      contingency_table <- as.matrix(select(cur_data(), `Lower Stress`, `Higher Stress`))
-      row_names <- cur_data()$Group  # Use cur_data() to access Group in summarise
-      if (length(row_names) == nrow(contingency_table)) {
-        rownames(contingency_table) <- row_names
-        # Run chi-squared test with error handling
-        tryCatch(
-          {
-            test <- chisq.test(contingency_table)
-            c(statistic = test$statistic, p_value = test$p.value, df = test$parameter)
-          },
-          error = function(e) c(statistic = NA, p_value = NA, df = NA)
-        )
-      } else {
-        c(statistic = NA, p_value = NA, df = NA)  # Return NA if dimensions don't match
-      }
-    }
-  ) %>%
-  # Unnest the results into separate columns
-  tidyr::unnest_wider(chi_squared)
-
-chisq.results <- results %>%
-  group_by(Category) %>%
-  summarise(
-    chi_squared = first(na.omit(`statistic.X-squared`), default = NA_real_),
-    p_value = first(na.omit(p_value), default = NA_real_),
-    df = first(na.omit(df.df), default = NA_real_)
-  )
+  group_modify(function(df, key) {
+    contingency_table <- as.matrix(select(df, `Lower Stress`, `Higher Stress`))
+    rownames(contingency_table) <- df$Group
+    tryCatch(
+      {
+        test <- chisq.test(contingency_table)
+        data.frame(chi_squared = as.numeric(test$statistic),
+                   p_value     = test$p.value,
+                   df          = as.numeric(test$parameter))
+      },
+      error = function(e) data.frame(chi_squared = NA_real_,
+                                     p_value     = NA_real_,
+                                     df          = NA_real_)
+    )
+  }) %>%
+  ungroup()
 
 kable(chisq.results, caption="Chi-squared tests for demographic variables by stress")
 
