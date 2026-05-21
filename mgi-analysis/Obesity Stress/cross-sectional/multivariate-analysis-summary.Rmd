@@ -24,6 +24,7 @@ options(scipen = 2, digits = 3)
 library(readr)
 library(dplyr)
 library(tidyr)
+library(purrr)
 library(ggplot2)
 
 input.file <- 'multivariate_data.csv'
