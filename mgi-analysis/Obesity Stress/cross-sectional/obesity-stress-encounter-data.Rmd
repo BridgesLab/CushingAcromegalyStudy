@@ -110,11 +110,12 @@ We will use the last BMI measure if there are multiple in the encounters file.
 bmi.cutoff <- 129
 bmi.lower <- 9
 
-bmi.data.last <- 
+bmi.data.last <-
   bmi.data %>%
+  filter(!is.na(BMI)) %>%         # keep only rows with a valid BMI before selecting last
   group_by(DeID_PatientID) %>%
-  summarize(BMI = last(BMI,na.rm=T),
-            BMI.n = length(BMI)) 
+  summarize(BMI = last(BMI),
+            BMI.n = length(BMI))
 
 bmi.data.complete <-
   bmi.data.last %>%

@@ -59,7 +59,7 @@ comorbidity.files <- c(
   "liver-comorbidity-results.csv"
 )
 
-comorbidity.data <- map_dfr(comorbidity.files, read_csv)
+comorbidity.data <- lapply(comorbidity.files, read_csv) %>% bind_rows()
 
 comorbidity.data %>%
   kable(caption = "Obesity, Stress, and Obesity×Stress coefficients by comorbidity and model",
