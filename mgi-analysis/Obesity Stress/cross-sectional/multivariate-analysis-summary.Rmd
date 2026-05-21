@@ -27,21 +27,46 @@ library(tidyr)
 library(ggplot2)
 
 input.file <- 'multivariate_data.csv'
-mv.data <- read_tsv(input.file) 
+mv.data <- read_csv(input.file)
 ```
 # Model Plots
 
 ```{r multivariate-plots}
 ggplot(mv.data,
-       aes(y=Covariates,
+       aes(y=Model,
        x=beta,
        xmin=beta-se*1.96,
        xmax=beta+se*1.96)) +
   geom_point() +
   geom_errorbarh() +
-  geom_vline(xintercept=0,lty=2)
+  geom_vline(xintercept=0,lty=2) +
+  labs(x="Obesity×Stress Interaction (log-OR)",
+       y="Model",
+       title="Obesity×Stress Interaction Across Stepwise Models for Type 2 Diabetes") +
+  theme_classic()
 ```
 
+# Comorbidity Summary
+
+Reads the per-disease CSV files written by each comorbidity script and assembles `comorbidity_data.csv`.
+
+```{r comorbidity-summary}
+comorbidity.files <- c(
+  "arrhythmia-comorbidity-results.csv",
+  "chf-comorbidity-results.csv",
+  "cpd-comorbidity-results.csv",
+  "hypertension-comorbidity-results.csv",
+  "liver-comorbidity-results.csv"
+)
+
+comorbidity.data <- map_dfr(comorbidity.files, read_csv)
+
+comorbidity.data %>%
+  kable(caption = "Obesity, Stress, and Obesity×Stress coefficients by comorbidity and model",
+        digits = c(0, 0, 0, 3, 3, 3))
+
+write_csv(comorbidity.data, "comorbidity_data.csv")
+```
 
 # Session Information
 

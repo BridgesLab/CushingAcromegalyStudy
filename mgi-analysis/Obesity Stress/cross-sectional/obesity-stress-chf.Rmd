@@ -433,6 +433,28 @@ combined.data %>%
   knitr::kable(caption="Average BMI and age of participants by group,complete cases")
 ```
 
+# CSV Output
+
+```{r write-comorbidity-output}
+# Writes chf-comorbidity-results.csv: Obesity, Stress, and Obesity×Stress coefficients
+# from the crude (obesity.glm2) and adjusted (obesity.glm4: + Gender + age + Race.Ethnicity)
+# binary-BMI (Obese/Non-Obese) models. Combined into comorbidity_data.csv by
+# multivariate-analysis-summary.Rmd.
+terms.of.interest <- c("BMI_cat.Ob.NonObObese", "StressHigh", "BMI_cat.Ob.NonObObese:StressHigh")
+
+bind_rows(
+  obesity.glm2 %>% tidy() %>% filter(term %in% terms.of.interest) %>% mutate(model = "Crude"),
+  obesity.glm4 %>% tidy() %>% filter(term %in% terms.of.interest) %>% mutate(model = "Adjusted")
+) %>%
+  mutate(Comorbidity = "Congestive Heart Failure") %>%
+  select(Comorbidity, model, term, estimate, std.error, p.value) -> chf.results
+
+write_csv(chf.results, "chf-comorbidity-results.csv")
+kable(chf.results,
+      caption = "Key model coefficients from binary-BMI models for Congestive Heart Failure",
+      digits = c(0, 0, 0, 3, 3, 3))
+```
+
 # Session Information
 
 ```{r sessioninfo}

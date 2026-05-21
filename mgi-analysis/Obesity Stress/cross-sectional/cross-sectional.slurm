@@ -43,3 +43,6 @@ Rscript -e "rmarkdown::render('obesity-stress-hypertension.Rmd')"
 Rscript -e "rmarkdown::render('obesity-stress-chf.Rmd')"
 Rscript -e "rmarkdown::render('obesity-stress-cpd.Rmd')"
 Rscript -e "rmarkdown::render('obesity-stress-arythmia.Rmd')"
+
+# ── Phase 2: Summary outputs (requires all comorbidity scripts to have run) ───
+Rscript -e "rmarkdown::render('multivariate-analysis-summary.Rmd')"

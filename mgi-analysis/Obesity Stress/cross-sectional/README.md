@@ -50,7 +50,9 @@ Submit `cross-sectional.slurm` from this directory on armis. Scripts must run in
 
 # Output Summary Files
 
-These CSVs are summary-level outputs used in the manuscript. They contain no individual-level patient data.
+These CSVs are summary-level outputs used in the manuscript or downstream visualizations. They contain no individual-level patient data.
+
+## Manuscript Tables
 
 | File | Source Script |
 |---|---|
@@ -60,4 +62,23 @@ These CSVs are summary-level outputs used in the manuscript. They contain no ind
 | `Obesity-Stress Interaction Table.csv` | stress-type2-diabetes.Rmd |
 | `Obesity-Stress Interaction Table by Class.csv` | stress-type2-diabetes.Rmd |
 
-> **Note:** `comorbidity_data.csv` and `multivariate_data.csv` are present in this folder but their exact provenance (which script generated them and under what variable definitions) is not yet documented. These should be traced back before relying on them.
+## Comorbidity Analysis Outputs
+
+Each comorbidity script writes a per-disease CSV containing Obesity, Stress, and Obesity×Stress coefficients from the crude (BMI_cat.Ob.NonOb + Stress + Stress:BMI_cat.Ob.NonOb) and adjusted (+ Gender + age + Race.Ethnicity) binary-BMI logistic models. These are assembled into `comorbidity_data.csv` by `multivariate-analysis-summary.Rmd`.
+
+| File | Source Script |
+|---|---|
+| `arrhythmia-comorbidity-results.csv` | obesity-stress-arythmia.Rmd |
+| `chf-comorbidity-results.csv` | obesity-stress-chf.Rmd |
+| `cpd-comorbidity-results.csv` | obesity-stress-cpd.Rmd |
+| `hypertension-comorbidity-results.csv` | obesity-stress-hypertension.Rmd |
+| `liver-comorbidity-results.csv` | obesity-stress-liver.Rmd |
+| `comorbidity_data.csv` | multivariate-analysis-summary.Rmd (assembles all 5 above) |
+
+## Stepwise Model Summary
+
+| File | Source Script |
+|---|---|
+| `multivariate_data.csv` | obesity-stress-type2-diabetes.Rmd |
+
+`multivariate_data.csv` contains the Obesity×Stress interaction term (`BMI_cat.Ob.NonObObese:StressHigh`) with beta, SE, and p-value across 5 stepwise logistic models for Type 2 Diabetes. It is read by `multivariate-analysis-summary.Rmd` to produce the forest plot.
