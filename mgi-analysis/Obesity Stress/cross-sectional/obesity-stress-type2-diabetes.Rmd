@@ -950,6 +950,48 @@ combined.data %>%
 ```
 
 
+# CSV Output
+
+```{r write-multivariate-output}
+# Writes multivariate_data.csv: BMI×Stress interaction term (BMI_cat.Ob.NonObObese:StressHigh)
+# across the 5 stepwise models for Type 2 Diabetes.
+# Models are re-specified here explicitly because obesity.glm* variables are overwritten
+# by later sensitivity analysis chunks.
+library(purrr)
+
+stepwise.models <- list(
+  "T2D ~ Obesity * Stress" =
+    glm(Type2Diabetes ~ BMI_cat.Ob.NonOb + Stress + Stress:BMI_cat.Ob.NonOb,
+        family = "binomial", data = combined.data),
+  "Model 1 + Age" =
+    glm(Type2Diabetes ~ BMI_cat.Ob.NonOb + Stress + Stress:BMI_cat.Ob.NonOb + age,
+        family = "binomial", data = combined.data),
+  "Model 2 + Gender * Obesity" =
+    glm(Type2Diabetes ~ BMI_cat.Ob.NonOb + Stress + Stress:BMI_cat.Ob.NonOb + Gender + BMI_cat.Ob.NonOb:Gender + age,
+        family = "binomial", data = combined.data),
+  "Model 3 + Race/Ethnicity" =
+    glm(Type2Diabetes ~ BMI_cat.Ob.NonOb + Stress + Stress:BMI_cat.Ob.NonOb + Gender + BMI_cat.Ob.NonOb:Gender + age + Race.Ethnicity,
+        family = "binomial", data = combined.data),
+  "Model 4 + SES" =
+    glm(Type2Diabetes ~ BMI_cat.Ob.NonOb + Stress + Stress:BMI_cat.Ob.NonOb + Gender + BMI_cat.Ob.NonOb:Gender + age + Race.Ethnicity + disadvantage13_17_qrtl,
+        family = "binomial", data = combined.data)
+)
+
+multivariate.results <- imap_dfr(stepwise.models, function(model, name) {
+  model %>%
+    tidy() %>%
+    filter(term == "BMI_cat.Ob.NonObObese:StressHigh") %>%
+    select(estimate, std.error, p.value) %>%
+    mutate(Model = name)
+}) %>%
+  select(Model, beta = estimate, se = std.error, `p-value` = p.value)
+
+write_csv(multivariate.results, "multivariate_data.csv")
+kable(multivariate.results,
+      caption = "Obesity×Stress interaction term (BMI_cat.Ob.NonObObese:StressHigh) across stepwise models for Type 2 Diabetes",
+      digits = c(0, 3, 3, 3))
+```
+
 # Session Information
 
 ```{r sessioninfo}
