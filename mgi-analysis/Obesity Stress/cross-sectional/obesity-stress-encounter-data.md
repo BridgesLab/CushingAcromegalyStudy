@@ -11,7 +11,7 @@ output:
 
 ## Purpose
 
-To test the effect modification of obesity on the stress-diabetes relationships. This script collects the the raw data files, processes and merges them. This script can be found in /nfs/turbo/precision-health/DataDirect/HUM00219435 - Obesity as a modifier of chronic psy/2023-03-14/2150 - Obesity and Stress - Cohort - DeID - 2023-03-14 and was most recently run on Mon Jul 28 17:08:46 2025.
+To test the effect modification of obesity on the stress-diabetes relationships. This script collects the the raw data files, processes and merges them. This script can be found in /nfs/turbo/precision-health/DataDirect/HUM00219435 - Obesity as a modifier of chronic psy/2023-03-14/2150 - Obesity and Stress - Cohort - DeID - 2023-03-14 and was most recently run on Wed May 20 21:33:18 2026.
 
 
 ``` r
@@ -25,7 +25,7 @@ encounters.datafile <- 'EncounterAnthropometricsBMI.csv'
 encounters.datefile <- 'EncounterAll.csv'
 ```
 
-The input data file is in EncounterAnthropometricsBMI.csv. This includes the BMI for each patient, potentially at multiple time points. This script takes this file and pulls out just the first BMI measure
+The input data file is in EncounterAnthropometricsBMI.csv. This includes the BMI for each patient, potentially at multiple time points. This script takes this file and pulls out just the last (most recent) BMI measure
 
 
 ``` r
@@ -278,21 +278,22 @@ The average follow up period is NA.
 
 # Defining BMI Data
 
-We will use the median BMI measure if there are multiple in the encounters file.
+We will use the last BMI measure if there are multiple in the encounters file.
 
 
 ``` r
 bmi.cutoff <- 129
 bmi.lower <- 9
 
-bmi.data.median <- 
+bmi.data.last <-
   bmi.data %>%
+  filter(!is.na(BMI)) %>%         # keep only rows with a valid BMI before selecting last
   group_by(DeID_PatientID) %>%
-  summarize(BMI = median(BMI,na.rm=T),
-            BMI.n = length(BMI)) 
+  summarize(BMI = last(BMI),
+            BMI.n = length(BMI))
 
 bmi.data.complete <-
-  bmi.data.median %>%
+  bmi.data.last %>%
   filter(!(is.na(BMI)))  # remove rows where there is no BMI data
 
 bmi.data.cutoff <-
@@ -301,7 +302,7 @@ bmi.data.cutoff <-
   filter(BMI>bmi.lower) #remove BMI above cutoff
 ```
 
-Based on this procedure we had 91598 participants in the initial dataset.  After removing individuals with no BMI measure we had 90245 (a loss of 1353 participants).  We then removed anyone who's median BMI was >129 or <9, a loss of 2 participants.  This resulted in a final dataset of 90243.
+Based on this procedure we had 90245 participants in the initial dataset.  After removing individuals with no BMI measure we had 90245 (a loss of 0 participants).  We then removed anyone who's last BMI was >129 or <9, a loss of 31 participants.  This resulted in a final dataset of 90214.
 
 ## Analysis of BMI
 
@@ -347,13 +348,13 @@ bmi.data.cutoff %>%
 
 Table: Summary statistics for the BMI measurements used in this study
 
-| mean|  min| max|  sd|     n|
-|----:|----:|---:|---:|-----:|
-| 29.8| 11.9| 100| 7.2| 90243|
+| mean|  min| max|   sd|     n|
+|----:|----:|---:|----:|-----:|
+| 29.8| 11.1| 127| 7.38| 90214|
 
 # Validation and Checking for Outliers
 
-We filtered out all BMI that the median was \>129. After this the highest and lowest BMI were
+We filtered out all BMI that the last was \>129. After this the highest and lowest BMI were
 
 
 ``` r
@@ -361,60 +362,60 @@ bmi.data.cutoff %>%
   arrange(desc(BMI)) %>%
   select(BMI,BMI.n) %>%
   head(10) %>%
-  kable(caption="Top 50 median BMI values and number of encounters")
+  kable(caption="Top 50 last BMI values and number of encounters")
 ```
 
 
 
-Table: Top 50 median BMI values and number of encounters
+Table: Top 50 last BMI values and number of encounters
 
 |   BMI| BMI.n|
 |-----:|-----:|
+| 126.6|     1|
+| 126.3|     1|
+| 113.4|     1|
+| 109.6|     1|
 | 100.3|     1|
-|  99.4|     1|
-|  97.6|     1|
-|  94.1|     1|
+|  94.9|     1|
+|  94.7|     1|
+|  93.6|     1|
 |  92.2|     1|
-|  91.1|     1|
-|  87.2|     1|
-|  86.8|     1|
-|  79.8|     1|
-|  79.7|     1|
+|  90.6|     1|
 
 ``` r
 bmi.data.cutoff %>%
   arrange(BMI) %>%
   select(BMI,BMI.n) %>%
   head(10) %>%
-  kable(caption="Top 50 median BMI values and number of encounters")
+  kable(caption="Top 50 last BMI values and number of encounters")
 ```
 
 
 
-Table: Top 50 median BMI values and number of encounters
+Table: Top 50 last BMI values and number of encounters
 
 |  BMI| BMI.n|
 |----:|-----:|
+| 11.1|     1|
 | 11.9|     1|
+| 12.1|     1|
 | 12.3|     1|
-| 12.5|     1|
-| 12.6|     1|
-| 13.0|     1|
-| 13.2|     1|
-| 13.6|     1|
-| 13.6|     1|
-| 13.7|     1|
-| 14.1|     1|
+| 12.3|     1|
+| 12.4|     1|
+| 12.4|     1|
+| 12.9|     1|
+| 12.9|     1|
+| 13.1|     1|
 
 # Output
 
 
 ``` r
-output.file <- 'MedianEncounterAnthropometricsBMI.csv'
+output.file <- 'LastEncounterAnthropometricsBMI.csv'
 write_csv(bmi.data.cutoff, file=output.file)
 ```
 
-These data were written out to MedianEncounterAnthropometricsBMI.csv. This is the input file for the other scripts.
+These data were written out to LastEncounterAnthropometricsBMI.csv. This is the input file for the other scripts.
 
 # Session Information
 
@@ -447,19 +448,19 @@ sessionInfo()
 ## [1] stats     graphics  grDevices utils     datasets  methods   base     
 ## 
 ## other attached packages:
-## [1] ggplot2_3.5.1   lubridate_1.9.3 tidyr_1.3.1     dplyr_1.1.4    
+## [1] ggplot2_3.5.1   lubridate_1.9.3 tidyr_1.3.1     dplyr_1.2.0    
 ## [5] readr_2.1.5     knitr_1.48     
 ## 
 ## loaded via a namespace (and not attached):
-##  [1] bit_4.0.5         gtable_0.3.5      jsonlite_1.8.8    highr_0.11       
+##  [1] bit_4.0.5         gtable_0.3.6      jsonlite_1.8.8    highr_0.11       
 ##  [5] compiler_4.4.3    crayon_1.5.3      tidyselect_1.2.1  parallel_4.4.3   
 ##  [9] jquerylib_0.1.4   scales_1.3.0      yaml_2.3.9        fastmap_1.2.0    
 ## [13] R6_2.5.1          labeling_0.4.3    generics_0.1.3    tibble_3.2.1     
 ## [17] munsell_0.5.1     bslib_0.7.0       pillar_1.9.0      tzdb_0.4.0       
-## [21] rlang_1.1.4       utf8_1.2.4        cachem_1.1.0      xfun_0.45        
+## [21] rlang_1.1.7       utf8_1.2.4        cachem_1.1.0      xfun_0.45        
 ## [25] sass_0.4.9        bit64_4.0.5       timechange_0.3.0  cli_3.6.3        
 ## [29] withr_3.0.0       magrittr_2.0.3    grid_4.4.3        digest_0.6.36    
-## [33] vroom_1.6.5       hms_1.1.3         lifecycle_1.0.4   vctrs_0.6.5      
+## [33] vroom_1.6.5       hms_1.1.3         lifecycle_1.0.5   vctrs_0.7.1      
 ## [37] evaluate_0.24.0   glue_1.8.0        farver_2.1.2      colorspace_2.1-0 
 ## [41] fansi_1.0.6       rmarkdown_2.27    purrr_1.0.2       tools_4.4.3      
 ## [45] pkgconfig_2.0.3   htmltools_0.5.8.1

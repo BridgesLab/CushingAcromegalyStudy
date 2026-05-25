@@ -55,21 +55,21 @@ combined.data <- read_csv(input.file, na="-99")%>%
 ```
 
 ```
-## Rows: 61793 Columns: 43
+## Rows: 39518 Columns: 43
 ```
 
 ```
 ## ── Column specification ────────────────────────────────────────────────────────
 ## Delimiter: ","
-## chr  (23): DeID_PatientID, Gender, Stress_d1, DeID_Survey_Date, DeID_Encount...
-## dbl  (19): age, Survey.Year, CardiacArrhythmias, ChronicPulmonaryDisease, Co...
+## chr  (22): DeID_PatientID, Gender, DeID_Survey_Date, DeID_EncounterID, DeID_...
+## dbl  (20): age, Stress_d1, Survey.Year, CardiacArrhythmias, ChronicPulmonary...
 ## dttm  (1): Survey.Date
 ## 
 ## ℹ Use `spec()` to retrieve the full column specification for this data.
 ## ℹ Specify the column types or set `show_col_types = FALSE` to quiet this message.
 ```
 
-Loaded in the cleaned data from data-combined.csv. This script can be found in /nfs/turbo/precision-health/DataDirect/HUM00219435 - Obesity as a modifier of chronic psy/2023-03-14/2150 - Obesity and Stress - Cohort - DeID - 2023-03-14 and was most recently run on Mon Jul 28 17:22:24 2025. This dataset has 36690 values.
+Loaded in the cleaned data from data-combined.csv. This script can be found in /nfs/turbo/precision-health/DataDirect/HUM00219435 - Obesity as a modifier of chronic psy/2023-03-14/2150 - Obesity and Stress - Cohort - DeID - 2023-03-14 and was most recently run on Wed May 20 21:50:00 2026. This dataset has 36650 values.
 
 
 ``` r
@@ -120,18 +120,18 @@ Table: Chronic pulmonary disease rates by BMI category
 
 |BMI_cat         |Gender | NonDisease| ChronicPulmonaryDisease| Total| Percent|
 |:---------------|:------|----------:|-----------------------:|-----:|-------:|
-|Underweight     |F      |        131|                      49|   180|    27.2|
-|Normal          |F      |       4330|                    1134|  5464|    20.8|
-|Overweight      |F      |       4137|                    1226|  5363|    22.9|
-|Class I Obese   |F      |       2818|                    1075|  3893|    27.6|
-|Class II Obese  |F      |       1564|                     726|  2290|    31.7|
-|Class III Obese |F      |       1349|                     772|  2121|    36.4|
-|Underweight     |M      |         58|                      26|    84|    31.0|
-|Normal          |M      |       2766|                     762|  3528|    21.6|
-|Overweight      |M      |       5325|                    1237|  6562|    18.9|
-|Class I Obese   |M      |       3514|                     864|  4378|    19.7|
-|Class II Obese  |M      |       1437|                     403|  1840|    21.9|
-|Class III Obese |M      |        735|                     252|   987|    25.5|
+|Underweight     |F      |        183|                      65|   248|    26.2|
+|Normal          |F      |       4280|                    1140|  5420|    21.0|
+|Overweight      |F      |       4113|                    1209|  5322|    22.7|
+|Class I Obese   |F      |       2806|                    1063|  3869|    27.5|
+|Class II Obese  |F      |       1558|                     710|  2268|    31.3|
+|Class III Obese |F      |       1374|                     790|  2164|    36.5|
+|Underweight     |M      |         81|                      35|   116|    30.2|
+|Normal          |M      |       2806|                     776|  3582|    21.7|
+|Overweight      |M      |       5221|                    1206|  6427|    18.8|
+|Class I Obese   |M      |       3480|                     858|  4338|    19.8|
+|Class II Obese  |M      |       1486|                     403|  1889|    21.3|
+|Class III Obese |M      |        741|                     266|  1007|    26.4|
 
 ``` r
 library(ggplot2)
@@ -180,30 +180,30 @@ Table: Chronic Pulmonary Disease rates by BMI category
 
 |BMI_cat         |Stress |Gender | NonChronicPulmonaryDisease| ChronicPulmonaryDisease| Total| Percent|
 |:---------------|:------|:------|--------------------------:|-----------------------:|-----:|-------:|
-|Underweight     |Low    |F      |                         67|                      22|    89|    24.7|
-|Normal          |Low    |F      |                       2602|                     630|  3232|    19.5|
-|Overweight      |Low    |F      |                       2437|                     643|  3080|    20.9|
-|Class I Obese   |Low    |F      |                       1544|                     522|  2066|    25.3|
-|Class II Obese  |Low    |F      |                        874|                     343|  1217|    28.2|
-|Class III Obese |Low    |F      |                        703|                     366|  1069|    34.2|
-|Underweight     |High   |F      |                         64|                      27|    91|    29.7|
-|Normal          |High   |F      |                       1728|                     504|  2232|    22.6|
-|Overweight      |High   |F      |                       1700|                     583|  2283|    25.5|
-|Class I Obese   |High   |F      |                       1274|                     553|  1827|    30.3|
-|Class II Obese  |High   |F      |                        690|                     383|  1073|    35.7|
-|Class III Obese |High   |F      |                        646|                     406|  1052|    38.6|
-|Underweight     |Low    |M      |                         26|                       9|    35|    25.7|
-|Normal          |Low    |M      |                       1675|                     440|  2115|    20.8|
-|Overweight      |Low    |M      |                       3359|                     739|  4098|    18.0|
-|Class I Obese   |Low    |M      |                       2158|                     482|  2640|    18.3|
-|Class II Obese  |Low    |M      |                        833|                     216|  1049|    20.6|
-|Class III Obese |Low    |M      |                        402|                     124|   526|    23.6|
-|Underweight     |High   |M      |                         32|                      17|    49|    34.7|
-|Normal          |High   |M      |                       1091|                     322|  1413|    22.8|
-|Overweight      |High   |M      |                       1966|                     498|  2464|    20.2|
-|Class I Obese   |High   |M      |                       1356|                     382|  1738|    22.0|
-|Class II Obese  |High   |M      |                        604|                     187|   791|    23.6|
-|Class III Obese |High   |M      |                        333|                     128|   461|    27.8|
+|Underweight     |Low    |F      |                         90|                      26|   116|    22.4|
+|Normal          |Low    |F      |                       2576|                     638|  3214|    19.9|
+|Overweight      |Low    |F      |                       2407|                     634|  3041|    20.8|
+|Class I Obese   |Low    |F      |                       1577|                     515|  2092|    24.6|
+|Class II Obese  |Low    |F      |                        861|                     344|  1205|    28.5|
+|Class III Obese |Low    |F      |                        714|                     370|  1084|    34.1|
+|Underweight     |High   |F      |                         93|                      39|   132|    29.5|
+|Normal          |High   |F      |                       1704|                     502|  2206|    22.8|
+|Overweight      |High   |F      |                       1706|                     575|  2281|    25.2|
+|Class I Obese   |High   |F      |                       1229|                     548|  1777|    30.8|
+|Class II Obese  |High   |F      |                        697|                     366|  1063|    34.4|
+|Class III Obese |High   |F      |                        660|                     420|  1080|    38.9|
+|Underweight     |Low    |M      |                         39|                      14|    53|    26.4|
+|Normal          |Low    |M      |                       1686|                     449|  2135|    21.0|
+|Overweight      |Low    |M      |                       3318|                     698|  4016|    17.4|
+|Class I Obese   |Low    |M      |                       2132|                     498|  2630|    18.9|
+|Class II Obese  |Low    |M      |                        869|                     219|  1088|    20.1|
+|Class III Obese |Low    |M      |                        400|                     130|   530|    24.5|
+|Underweight     |High   |M      |                         42|                      21|    63|    33.3|
+|Normal          |High   |M      |                       1120|                     327|  1447|    22.6|
+|Overweight      |High   |M      |                       1903|                     508|  2411|    21.1|
+|Class I Obese   |High   |M      |                       1348|                     360|  1708|    21.1|
+|Class II Obese  |High   |M      |                        617|                     184|   801|    23.0|
+|Class III Obese |High   |M      |                        341|                     136|   477|    28.5|
 
 ``` r
 ggplot(cpd.bmi.stress.counts,
@@ -246,12 +246,12 @@ Table: Logistic regression of obesity on cpd
 
 |term                   | estimate| std.error| statistic|  p.value|
 |:----------------------|--------:|---------:|---------:|--------:|
-|(Intercept)            |    -0.92|     0.136|     -6.77| 1.27e-11|
-|BMI_catNormal          |    -0.40|     0.139|     -2.85| 4.41e-03|
-|BMI_catOverweight      |    -0.42|     0.138|     -3.05| 2.30e-03|
-|BMI_catClass I Obese   |    -0.26|     0.139|     -1.87| 6.21e-02|
-|BMI_catClass II Obese  |    -0.05|     0.141|     -0.38| 7.05e-01|
-|BMI_catClass III Obese |     0.21|     0.142|      1.51| 1.32e-01|
+|(Intercept)            |    -0.97|     0.117|     -8.27| 1.37e-16|
+|BMI_catNormal          |    -0.34|     0.120|     -2.80| 5.04e-03|
+|BMI_catOverweight      |    -0.38|     0.120|     -3.19| 1.44e-03|
+|BMI_catClass I Obese   |    -0.21|     0.120|     -1.78| 7.43e-02|
+|BMI_catClass II Obese  |    -0.04|     0.123|     -0.29| 7.73e-01|
+|BMI_catClass III Obese |     0.28|     0.123|      2.24| 2.51e-02|
 
 ``` r
 anova(obesity.glm1,test="Chisq") %>% tidy %>%
@@ -264,8 +264,8 @@ Table: Logistic regression of obesity on cpd,
 
 |term    | df| deviance| df.residual| residual.deviance|  p.value|
 |:-------|--:|--------:|-----------:|-----------------:|--------:|
-|NULL    | NA|       NA|       36689|             39782|       NA|
-|BMI_cat |  5|      263|       36684|             39519| 1.13e-54|
+|NULL    | NA|       NA|       36649|             39749|       NA|
+|BMI_cat |  5|      266|       36644|             39483| 2.27e-55|
 
 ``` r
 #adding in stress as a modifier
@@ -284,18 +284,18 @@ Table: Logistic regression of obesity on cpd, with stress as a modifier
 
 |term                              | estimate| std.error| statistic|  p.value|
 |:---------------------------------|--------:|---------:|---------:|--------:|
-|(Intercept)                       |    -1.10|     0.207|     -5.30| 1.18e-07|
-|BMI_catNormal                     |    -0.29|     0.210|     -1.37| 1.72e-01|
-|BMI_catOverweight                 |    -0.34|     0.210|     -1.60| 1.10e-01|
-|BMI_catClass I Obese              |    -0.21|     0.210|     -0.98| 3.27e-01|
-|BMI_catClass II Obese             |    -0.02|     0.213|     -0.08| 9.34e-01|
-|BMI_catClass III Obese            |     0.29|     0.214|      1.33| 1.83e-01|
-|StressHigh                        |     0.32|     0.276|      1.15| 2.49e-01|
-|BMI_catNormal:StressHigh          |    -0.16|     0.281|     -0.57| 5.68e-01|
-|BMI_catOverweight:StressHigh      |    -0.11|     0.280|     -0.38| 7.05e-01|
-|BMI_catClass I Obese:StressHigh   |    -0.05|     0.281|     -0.17| 8.65e-01|
-|BMI_catClass II Obese:StressHigh  |    -0.02|     0.285|     -0.08| 9.38e-01|
-|BMI_catClass III Obese:StressHigh |    -0.11|     0.286|     -0.39| 6.97e-01|
+|(Intercept)                       |    -1.17|     0.181|     -6.47| 9.79e-11|
+|BMI_catNormal                     |    -0.20|     0.184|     -1.06| 2.89e-01|
+|BMI_catOverweight                 |    -0.29|     0.184|     -1.57| 1.18e-01|
+|BMI_catClass I Obese              |    -0.13|     0.184|     -0.69| 4.91e-01|
+|BMI_catClass II Obese             |     0.05|     0.187|      0.26| 7.96e-01|
+|BMI_catClass III Obese            |     0.37|     0.189|      1.96| 5.01e-02|
+|StressHigh                        |     0.36|     0.238|      1.51| 1.31e-01|
+|BMI_catNormal:StressHigh          |    -0.22|     0.244|     -0.90| 3.69e-01|
+|BMI_catOverweight:StressHigh      |    -0.11|     0.243|     -0.43| 6.64e-01|
+|BMI_catClass I Obese:StressHigh   |    -0.11|     0.244|     -0.43| 6.66e-01|
+|BMI_catClass II Obese:StressHigh  |    -0.11|     0.249|     -0.44| 6.63e-01|
+|BMI_catClass III Obese:StressHigh |    -0.15|     0.250|     -0.59| 5.57e-01|
 
 ``` r
 anova(obesity.glm2,test="Chisq") %>% tidy %>%
@@ -308,10 +308,10 @@ Table: Logistic regression of obese vs non-obese on cpd, with stress as a modifi
 
 |term           | df| deviance| df.residual| residual.deviance|  p.value|
 |:--------------|--:|--------:|-----------:|-----------------:|--------:|
-|NULL           | NA|       NA|       36689|             39782|       NA|
-|BMI_cat        |  5|      263|       36684|             39519| 1.13e-54|
-|Stress         |  1|       80|       36683|             39439| 3.10e-19|
-|BMI_cat:Stress |  5|        4|       36678|             39435| 5.94e-01|
+|NULL           | NA|       NA|       36649|             39749|       NA|
+|BMI_cat        |  5|      266|       36644|             39483| 2.27e-55|
+|Stress         |  1|       80|       36643|             39403| 3.12e-19|
+|BMI_cat:Stress |  5|        4|       36638|             39399| 5.72e-01|
 
 ``` r
 #adding in age and gender as covariates as a modifier
@@ -330,20 +330,20 @@ Table: Logistic regression of obesity on cpd, with stress as a modifier and age 
 
 |term                              | estimate| std.error| statistic|  p.value|
 |:---------------------------------|--------:|---------:|---------:|--------:|
-|(Intercept)                       |    -1.40|     0.212|     -6.61| 3.78e-11|
-|BMI_catNormal                     |    -0.27|     0.211|     -1.26| 2.08e-01|
-|BMI_catOverweight                 |    -0.30|     0.211|     -1.44| 1.51e-01|
-|BMI_catClass I Obese              |    -0.18|     0.211|     -0.84| 4.03e-01|
-|BMI_catClass II Obese             |     0.00|     0.214|     -0.02| 9.82e-01|
-|BMI_catClass III Obese            |     0.28|     0.215|      1.31| 1.89e-01|
-|StressHigh                        |     0.35|     0.277|      1.27| 2.03e-01|
-|GenderM                           |    -0.30|     0.026|    -11.55| 7.11e-31|
-|age                               |     0.01|     0.001|      9.85| 6.92e-23|
-|BMI_catNormal:StressHigh          |    -0.18|     0.282|     -0.65| 5.16e-01|
-|BMI_catOverweight:StressHigh      |    -0.14|     0.281|     -0.49| 6.27e-01|
-|BMI_catClass I Obese:StressHigh   |    -0.09|     0.282|     -0.32| 7.52e-01|
-|BMI_catClass II Obese:StressHigh  |    -0.05|     0.286|     -0.19| 8.53e-01|
-|BMI_catClass III Obese:StressHigh |    -0.13|     0.288|     -0.47| 6.39e-01|
+|(Intercept)                       |    -1.45|     0.186|     -7.84| 4.68e-15|
+|BMI_catNormal                     |    -0.20|     0.185|     -1.07| 2.83e-01|
+|BMI_catOverweight                 |    -0.28|     0.185|     -1.50| 1.33e-01|
+|BMI_catClass I Obese              |    -0.12|     0.185|     -0.66| 5.12e-01|
+|BMI_catClass II Obese             |     0.04|     0.188|      0.21| 8.31e-01|
+|BMI_catClass III Obese            |     0.34|     0.190|      1.82| 6.93e-02|
+|StressHigh                        |     0.37|     0.239|      1.53| 1.25e-01|
+|GenderM                           |    -0.29|     0.026|    -11.42| 3.46e-30|
+|age                               |     0.01|     0.001|      9.93| 3.20e-23|
+|BMI_catNormal:StressHigh          |    -0.21|     0.245|     -0.87| 3.86e-01|
+|BMI_catOverweight:StressHigh      |    -0.11|     0.244|     -0.46| 6.46e-01|
+|BMI_catClass I Obese:StressHigh   |    -0.12|     0.245|     -0.48| 6.29e-01|
+|BMI_catClass II Obese:StressHigh  |    -0.11|     0.250|     -0.45| 6.51e-01|
+|BMI_catClass III Obese:StressHigh |    -0.14|     0.251|     -0.56| 5.75e-01|
 
 ``` r
 anova(obesity.glm3,test="Chisq") %>% tidy %>%
@@ -356,12 +356,12 @@ Table: Logistic regression of obesity on cpd, with stress as a modifier and age 
 
 |term           | df| deviance| df.residual| residual.deviance|  p.value|
 |:--------------|--:|--------:|-----------:|-----------------:|--------:|
-|NULL           | NA|       NA|       36689|             39782|       NA|
-|BMI_cat        |  5|      263|       36684|             39519| 1.13e-54|
-|Stress         |  1|       80|       36683|             39439| 3.10e-19|
-|Gender         |  1|      112|       36682|             39327| 3.03e-26|
-|age            |  1|       98|       36681|             39229| 4.01e-23|
-|BMI_cat:Stress |  5|        3|       36676|             39226| 6.93e-01|
+|NULL           | NA|       NA|       36649|             39749|       NA|
+|BMI_cat        |  5|      266|       36644|             39483| 2.27e-55|
+|Stress         |  1|       80|       36643|             39403| 3.12e-19|
+|Gender         |  1|      109|       36642|             39293| 1.32e-25|
+|age            |  1|      100|       36641|             39194| 1.81e-23|
+|BMI_cat:Stress |  5|        3|       36636|             39191| 7.07e-01|
 
 ``` r
 #adding in race and ethnicity
@@ -380,24 +380,24 @@ Table: Logistic regression of obesity on cpd, with stress as a modifier and age,
 
 |term                              | estimate| std.error| statistic|  p.value|
 |:---------------------------------|--------:|---------:|---------:|--------:|
-|(Intercept)                       |    -1.63|     0.237|     -6.88| 6.09e-12|
-|BMI_catNormal                     |    -0.28|     0.211|     -1.32| 1.85e-01|
-|BMI_catOverweight                 |    -0.32|     0.211|     -1.54| 1.24e-01|
-|BMI_catClass I Obese              |    -0.21|     0.212|     -0.97| 3.31e-01|
-|BMI_catClass II Obese             |    -0.04|     0.214|     -0.17| 8.68e-01|
-|BMI_catClass III Obese            |     0.24|     0.216|      1.13| 2.57e-01|
-|StressHigh                        |     0.34|     0.277|      1.22| 2.22e-01|
-|GenderM                           |    -0.29|     0.026|    -11.46| 2.00e-30|
-|age                               |     0.01|     0.001|      9.96| 2.32e-23|
-|Race.EthnicityBlack               |     0.57|     0.128|      4.43| 9.49e-06|
-|Race.EthnicityHispanic/Latino     |     0.12|     0.149|      0.82| 4.14e-01|
-|Race.EthnicityOther               |     0.33|     0.135|      2.45| 1.43e-02|
-|Race.EthnicityWhite               |     0.23|     0.117|      2.01| 4.50e-02|
-|BMI_catNormal:StressHigh          |    -0.17|     0.282|     -0.62| 5.36e-01|
-|BMI_catOverweight:StressHigh      |    -0.13|     0.281|     -0.46| 6.48e-01|
-|BMI_catClass I Obese:StressHigh   |    -0.08|     0.282|     -0.27| 7.83e-01|
-|BMI_catClass II Obese:StressHigh  |    -0.04|     0.286|     -0.15| 8.84e-01|
-|BMI_catClass III Obese:StressHigh |    -0.12|     0.288|     -0.43| 6.70e-01|
+|(Intercept)                       |    -1.70|     0.215|     -7.89| 2.92e-15|
+|BMI_catNormal                     |    -0.21|     0.185|     -1.13| 2.58e-01|
+|BMI_catOverweight                 |    -0.29|     0.185|     -1.59| 1.11e-01|
+|BMI_catClass I Obese              |    -0.15|     0.186|     -0.78| 4.34e-01|
+|BMI_catClass II Obese             |     0.01|     0.189|      0.06| 9.48e-01|
+|BMI_catClass III Obese            |     0.31|     0.190|      1.64| 1.02e-01|
+|StressHigh                        |     0.36|     0.240|      1.49| 1.35e-01|
+|GenderM                           |    -0.29|     0.026|    -11.33| 8.86e-30|
+|age                               |     0.01|     0.001|     10.02| 1.24e-23|
+|Race.EthnicityBlack               |     0.57|     0.128|      4.44| 9.05e-06|
+|Race.EthnicityHispanic/Latino     |     0.13|     0.149|      0.87| 3.86e-01|
+|Race.EthnicityOther               |     0.33|     0.135|      2.46| 1.39e-02|
+|Race.EthnicityWhite               |     0.24|     0.117|      2.06| 3.92e-02|
+|BMI_catNormal:StressHigh          |    -0.21|     0.245|     -0.85| 3.96e-01|
+|BMI_catOverweight:StressHigh      |    -0.11|     0.244|     -0.44| 6.57e-01|
+|BMI_catClass I Obese:StressHigh   |    -0.11|     0.245|     -0.46| 6.49e-01|
+|BMI_catClass II Obese:StressHigh  |    -0.11|     0.250|     -0.42| 6.71e-01|
+|BMI_catClass III Obese:StressHigh |    -0.13|     0.251|     -0.54| 5.92e-01|
 
 ``` r
 anova(obesity.glm4,test="Chisq") %>% tidy %>%
@@ -410,13 +410,13 @@ Table: Logistic regression of obesity on cpd, with stress as a modifier and age,
 
 |term           | df| deviance| df.residual| residual.deviance|  p.value|
 |:--------------|--:|--------:|-----------:|-----------------:|--------:|
-|NULL           | NA|       NA|       36689|             39782|       NA|
-|BMI_cat        |  5|      263|       36684|             39519| 1.13e-54|
-|Stress         |  1|       80|       36683|             39439| 3.10e-19|
-|Gender         |  1|      112|       36682|             39327| 3.03e-26|
-|age            |  1|       98|       36681|             39229| 4.01e-23|
-|Race.Ethnicity |  4|       42|       36677|             39187| 1.76e-08|
-|BMI_cat:Stress |  5|        3|       36672|             39184| 6.76e-01|
+|NULL           | NA|       NA|       36649|             39749|       NA|
+|BMI_cat        |  5|      266|       36644|             39483| 2.27e-55|
+|Stress         |  1|       80|       36643|             39403| 3.12e-19|
+|Gender         |  1|      109|       36642|             39293| 1.32e-25|
+|age            |  1|      100|       36641|             39194| 1.81e-23|
+|Race.Ethnicity |  4|       41|       36637|             39153| 2.84e-08|
+|BMI_cat:Stress |  5|        3|       36632|             39150| 7.04e-01|
 
 ### Chronic Pulmonary Disease Rates by Quartiles
 
@@ -440,38 +440,38 @@ Table: Chronic Pulmonary Disease Rates by BMI and Stress Quartile
 
 |BMI_cat.obese |Stress.quartile |Gender | NonDisease| ChronicPulmonaryDisease| Total| Percent|
 |:-------------|:---------------|:------|----------:|-----------------------:|-----:|-------:|
-|Underweight   |(-0.016,4]      |F      |         52|                      17|    69|    24.6|
-|Normal        |(-0.016,4]      |F      |       2175|                     527|  2702|    19.5|
-|Overweight    |(-0.016,4]      |F      |       2054|                     526|  2580|    20.4|
-|Obese         |(-0.016,4]      |F      |       2600|                    1019|  3619|    28.2|
-|Underweight   |(12,16]         |F      |          2|                       0|     2|     0.0|
-|Normal        |(12,16]         |F      |         50|                      24|    74|    32.4|
-|Overweight    |(12,16]         |F      |         53|                      19|    72|    26.4|
-|Obese         |(12,16]         |F      |         79|                      54|   133|    40.6|
-|Underweight   |(4,8]           |F      |         56|                      22|    78|    28.2|
-|Normal        |(4,8]           |F      |       1652|                     428|  2080|    20.6|
-|Overweight    |(4,8]           |F      |       1572|                     502|  2074|    24.2|
-|Obese         |(4,8]           |F      |       2313|                    1047|  3360|    31.2|
-|Underweight   |(8,12]          |F      |         21|                      10|    31|    32.3|
-|Normal        |(8,12]          |F      |        453|                     155|   608|    25.5|
-|Overweight    |(8,12]          |F      |        458|                     179|   637|    28.1|
-|Obese         |(8,12]          |F      |        739|                     453|  1192|    38.0|
-|Underweight   |(-0.016,4]      |M      |         18|                       7|    25|    28.0|
-|Normal        |(-0.016,4]      |M      |       1444|                     378|  1822|    20.7|
-|Overweight    |(-0.016,4]      |M      |       2892|                     637|  3529|    18.1|
-|Obese         |(-0.016,4]      |M      |       2905|                     689|  3594|    19.2|
-|Underweight   |(12,16]         |M      |          2|                       0|     2|     0.0|
-|Normal        |(12,16]         |M      |         33|                      10|    43|    23.3|
-|Overweight    |(12,16]         |M      |         41|                       9|    50|    18.0|
-|Obese         |(12,16]         |M      |         71|                      14|    85|    16.5|
-|Underweight   |(4,8]           |M      |         30|                      14|    44|    31.8|
-|Normal        |(4,8]           |M      |       1025|                     297|  1322|    22.5|
-|Overweight    |(4,8]           |M      |       1986|                     464|  2450|    18.9|
-|Obese         |(4,8]           |M      |       2179|                     614|  2793|    22.0|
-|Underweight   |(8,12]          |M      |          8|                       5|    13|    38.5|
-|Normal        |(8,12]          |M      |        264|                      77|   341|    22.6|
-|Overweight    |(8,12]          |M      |        406|                     127|   533|    23.8|
-|Obese         |(8,12]          |M      |        531|                     202|   733|    27.6|
+|Underweight   |(-0.016,4]      |F      |         70|                      21|    91|    23.1|
+|Normal        |(-0.016,4]      |F      |       2155|                     532|  2687|    19.8|
+|Overweight    |(-0.016,4]      |F      |       2029|                     525|  2554|    20.6|
+|Obese         |(-0.016,4]      |F      |       2625|                    1009|  3634|    27.8|
+|Underweight   |(12,16]         |F      |          4|                       0|     4|     0.0|
+|Normal        |(12,16]         |F      |         46|                      27|    73|    37.0|
+|Overweight    |(12,16]         |F      |         45|                      18|    63|    28.6|
+|Obese         |(12,16]         |F      |         86|                      52|   138|    37.7|
+|Underweight   |(4,8]           |F      |         84|                      31|   115|    27.0|
+|Normal        |(4,8]           |F      |       1635|                     423|  2058|    20.6|
+|Overweight    |(4,8]           |F      |       1580|                     485|  2065|    23.5|
+|Obese         |(4,8]           |F      |       2290|                    1057|  3347|    31.6|
+|Underweight   |(8,12]          |F      |         25|                      13|    38|    34.2|
+|Normal        |(8,12]          |F      |        444|                     158|   602|    26.2|
+|Overweight    |(8,12]          |F      |        459|                     181|   640|    28.3|
+|Obese         |(8,12]          |F      |        737|                     445|  1182|    37.6|
+|Underweight   |(-0.016,4]      |M      |         31|                      11|    42|    26.2|
+|Normal        |(-0.016,4]      |M      |       1449|                     388|  1837|    21.1|
+|Overweight    |(-0.016,4]      |M      |       2875|                     602|  3477|    17.3|
+|Obese         |(-0.016,4]      |M      |       2899|                     713|  3612|    19.7|
+|Underweight   |(12,16]         |M      |          3|                       1|     4|    25.0|
+|Normal        |(12,16]         |M      |         31|                      10|    41|    24.4|
+|Overweight    |(12,16]         |M      |         49|                       8|    57|    14.0|
+|Obese         |(12,16]         |M      |         65|                      14|    79|    17.7|
+|Underweight   |(4,8]           |M      |         38|                      16|    54|    29.6|
+|Normal        |(4,8]           |M      |       1061|                     295|  1356|    21.8|
+|Overweight    |(4,8]           |M      |       1914|                     474|  2388|    19.8|
+|Obese         |(4,8]           |M      |       2195|                     598|  2793|    21.4|
+|Underweight   |(8,12]          |M      |          9|                       7|    16|    43.8|
+|Normal        |(8,12]          |M      |        265|                      83|   348|    23.9|
+|Overweight    |(8,12]          |M      |        383|                     122|   505|    24.2|
+|Obese         |(8,12]          |M      |        548|                     202|   750|    26.9|
 
 ``` r
 ggplot(cpd.bmi.stress.quartile.counts,
@@ -514,22 +514,22 @@ Table: Chronic Pulmonary Disease Rates by BMI and Stress
 
 |BMI_cat.obese |Stress |Gender | NonDisease| ChronicPulmonaryDisease| Total| Percent|
 |:-------------|:------|:------|----------:|-----------------------:|-----:|-------:|
-|Underweight   |Low    |F      |         67|                      22|    89|    24.7|
-|Normal        |Low    |F      |       2602|                     630|  3232|    19.5|
-|Overweight    |Low    |F      |       2437|                     643|  3080|    20.9|
-|Obese         |Low    |F      |       3121|                    1231|  4352|    28.3|
-|Underweight   |High   |F      |         64|                      27|    91|    29.7|
-|Normal        |High   |F      |       1728|                     504|  2232|    22.6|
-|Overweight    |High   |F      |       1700|                     583|  2283|    25.5|
-|Obese         |High   |F      |       2610|                    1342|  3952|    34.0|
-|Underweight   |Low    |M      |         26|                       9|    35|    25.7|
-|Normal        |Low    |M      |       1675|                     440|  2115|    20.8|
-|Overweight    |Low    |M      |       3359|                     739|  4098|    18.0|
-|Obese         |Low    |M      |       3393|                     822|  4215|    19.5|
-|Underweight   |High   |M      |         32|                      17|    49|    34.7|
-|Normal        |High   |M      |       1091|                     322|  1413|    22.8|
-|Overweight    |High   |M      |       1966|                     498|  2464|    20.2|
-|Obese         |High   |M      |       2293|                     697|  2990|    23.3|
+|Underweight   |Low    |F      |         90|                      26|   116|    22.4|
+|Normal        |Low    |F      |       2576|                     638|  3214|    19.9|
+|Overweight    |Low    |F      |       2407|                     634|  3041|    20.8|
+|Obese         |Low    |F      |       3152|                    1229|  4381|    28.1|
+|Underweight   |High   |F      |         93|                      39|   132|    29.5|
+|Normal        |High   |F      |       1704|                     502|  2206|    22.8|
+|Overweight    |High   |F      |       1706|                     575|  2281|    25.2|
+|Obese         |High   |F      |       2586|                    1334|  3920|    34.0|
+|Underweight   |Low    |M      |         39|                      14|    53|    26.4|
+|Normal        |Low    |M      |       1686|                     449|  2135|    21.0|
+|Overweight    |Low    |M      |       3318|                     698|  4016|    17.4|
+|Obese         |Low    |M      |       3401|                     847|  4248|    19.9|
+|Underweight   |High   |M      |         42|                      21|    63|    33.3|
+|Normal        |High   |M      |       1120|                     327|  1447|    22.6|
+|Overweight    |High   |M      |       1903|                     508|  2411|    21.1|
+|Obese         |High   |M      |       2306|                     680|  2986|    22.8|
 
 ``` r
 ggplot(cpd.bmi.stress.gender.counts,
@@ -571,10 +571,10 @@ Table: Logistic regression of obese vs non-obese on Chronic pulmonary disease
 
 |term                    | estimate| std.error| statistic|  p.value|
 |:-----------------------|--------:|---------:|---------:|--------:|
-|(Intercept)             |    -0.92|     0.136|     -6.77| 1.27e-11|
-|BMI_cat.obeseNormal     |    -0.40|     0.139|     -2.85| 4.41e-03|
-|BMI_cat.obeseOverweight |    -0.42|     0.138|     -3.05| 2.30e-03|
-|BMI_cat.obeseObese      |    -0.10|     0.138|     -0.74| 4.60e-01|
+|(Intercept)             |    -0.97|     0.117|     -8.27| 1.37e-16|
+|BMI_cat.obeseNormal     |    -0.34|     0.120|     -2.80| 5.04e-03|
+|BMI_cat.obeseOverweight |    -0.38|     0.120|     -3.19| 1.44e-03|
+|BMI_cat.obeseObese      |    -0.06|     0.119|     -0.49| 6.24e-01|
 
 ``` r
 anova(obesity.glm1,test="Chisq") %>% tidy %>%
@@ -585,10 +585,10 @@ anova(obesity.glm1,test="Chisq") %>% tidy %>%
 
 Table: Logistic regression of obesity on Chronic pulmonary disease, 
 
-|term          | df| deviance| df.residual| residual.deviance|  p.value|
-|:-------------|--:|--------:|-----------:|-----------------:|--------:|
-|NULL          | NA|       NA|       36689|             39782|       NA|
-|BMI_cat.obese |  3|      157|       36686|             39625| 7.74e-34|
+|term          | df| deviance| df.residual| residual.deviance| p.value|
+|:-------------|--:|--------:|-----------:|-----------------:|-------:|
+|NULL          | NA|       NA|       36649|             39749|      NA|
+|BMI_cat.obese |  3|      153|       36646|             39596| 6.9e-33|
 
 ``` r
 #adding in stress as a modifier
@@ -607,14 +607,14 @@ Table: Logistic regression of obesity on Chronic pulmonary disease, with stress 
 
 |term                               | estimate| std.error| statistic|  p.value|
 |:----------------------------------|--------:|---------:|---------:|--------:|
-|(Intercept)                        |    -1.10|     0.207|     -5.30| 1.18e-07|
-|BMI_cat.obeseNormal                |    -0.29|     0.210|     -1.37| 1.72e-01|
-|BMI_cat.obeseOverweight            |    -0.34|     0.210|     -1.60| 1.10e-01|
-|BMI_cat.obeseObese                 |    -0.06|     0.209|     -0.27| 7.89e-01|
-|StressHigh                         |     0.32|     0.276|      1.15| 2.49e-01|
-|BMI_cat.obeseNormal:StressHigh     |    -0.16|     0.281|     -0.57| 5.68e-01|
-|BMI_cat.obeseOverweight:StressHigh |    -0.11|     0.280|     -0.38| 7.05e-01|
-|BMI_cat.obeseObese:StressHigh      |    -0.04|     0.278|     -0.15| 8.82e-01|
+|(Intercept)                        |    -1.17|     0.181|     -6.47| 9.79e-11|
+|BMI_cat.obeseNormal                |    -0.20|     0.184|     -1.06| 2.89e-01|
+|BMI_cat.obeseOverweight            |    -0.29|     0.184|     -1.57| 1.18e-01|
+|BMI_cat.obeseObese                 |     0.02|     0.183|      0.12| 9.07e-01|
+|StressHigh                         |     0.36|     0.238|      1.51| 1.31e-01|
+|BMI_cat.obeseNormal:StressHigh     |    -0.22|     0.244|     -0.90| 3.69e-01|
+|BMI_cat.obeseOverweight:StressHigh |    -0.11|     0.243|     -0.43| 6.64e-01|
+|BMI_cat.obeseObese:StressHigh      |    -0.10|     0.241|     -0.41| 6.84e-01|
 
 ``` r
 anova(obesity.glm2,test="Chisq") %>% tidy %>%
@@ -627,10 +627,10 @@ Table: Logistic regression of obesity on Chronic pulmonary disease, with stress 
 
 |term                 | df| deviance| df.residual| residual.deviance|  p.value|
 |:--------------------|--:|--------:|-----------:|-----------------:|--------:|
-|NULL                 | NA|       NA|       36689|             39782|       NA|
-|BMI_cat.obese        |  3|      157|       36686|             39625| 7.74e-34|
-|Stress               |  1|       86|       36685|             39539| 2.20e-20|
-|BMI_cat.obese:Stress |  3|        4|       36682|             39535| 2.82e-01|
+|NULL                 | NA|       NA|       36649|             39749|       NA|
+|BMI_cat.obese        |  3|      153|       36646|             39596| 6.90e-33|
+|Stress               |  1|       87|       36645|             39509| 1.13e-20|
+|BMI_cat.obese:Stress |  3|        4|       36642|             39505| 2.33e-01|
 
 ``` r
 #adding in age and gender as covariates as a modifier
@@ -649,16 +649,16 @@ Table: Logistic regression of obesity on Chronic pulmonary disease, with stress 
 
 |term                               | estimate| std.error| statistic|  p.value|
 |:----------------------------------|--------:|---------:|---------:|--------:|
-|(Intercept)                        |    -1.37|     0.212|     -6.47| 9.60e-11|
-|BMI_cat.obeseNormal                |    -0.26|     0.211|     -1.24| 2.13e-01|
-|BMI_cat.obeseOverweight            |    -0.29|     0.211|     -1.39| 1.65e-01|
-|BMI_cat.obeseObese                 |    -0.03|     0.210|     -0.14| 8.88e-01|
-|StressHigh                         |     0.35|     0.277|      1.27| 2.02e-01|
-|GenderM                            |    -0.32|     0.026|    -12.56| 3.55e-36|
-|age                                |     0.01|     0.001|      9.28| 1.68e-20|
-|BMI_cat.obeseNormal:StressHigh     |    -0.19|     0.282|     -0.66| 5.12e-01|
-|BMI_cat.obeseOverweight:StressHigh |    -0.14|     0.281|     -0.50| 6.19e-01|
-|BMI_cat.obeseObese:StressHigh      |    -0.08|     0.280|     -0.29| 7.75e-01|
+|(Intercept)                        |    -1.42|     0.186|     -7.67| 1.73e-14|
+|BMI_cat.obeseNormal                |    -0.19|     0.185|     -1.05| 2.93e-01|
+|BMI_cat.obeseOverweight            |    -0.27|     0.185|     -1.45| 1.48e-01|
+|BMI_cat.obeseObese                 |     0.03|     0.184|      0.14| 8.89e-01|
+|StressHigh                         |     0.37|     0.239|      1.53| 1.25e-01|
+|GenderM                            |    -0.32|     0.025|    -12.45| 1.36e-35|
+|age                                |     0.01|     0.001|      9.32| 1.14e-20|
+|BMI_cat.obeseNormal:StressHigh     |    -0.21|     0.245|     -0.87| 3.83e-01|
+|BMI_cat.obeseOverweight:StressHigh |    -0.11|     0.244|     -0.47| 6.38e-01|
+|BMI_cat.obeseObese:StressHigh      |    -0.11|     0.242|     -0.45| 6.55e-01|
 
 ``` r
 anova(obesity.glm3,test="Chisq") %>% tidy %>%
@@ -671,12 +671,12 @@ Table: Logistic regression of obesity on Chronic pulmonary disease, with stress 
 
 |term                 | df| deviance| df.residual| residual.deviance|  p.value|
 |:--------------------|--:|--------:|-----------:|-----------------:|--------:|
-|NULL                 | NA|       NA|       36689|             39782|       NA|
-|BMI_cat.obese        |  3|      157|       36686|             39625| 7.74e-34|
-|Stress               |  1|       86|       36685|             39539| 2.20e-20|
-|Gender               |  1|      135|       36684|             39404| 2.91e-31|
-|age                  |  1|       87|       36683|             39317| 1.12e-20|
-|BMI_cat.obese:Stress |  3|        3|       36680|             39314| 3.76e-01|
+|NULL                 | NA|       NA|       36649|             39749|       NA|
+|BMI_cat.obese        |  3|      153|       36646|             39596| 6.90e-33|
+|Stress               |  1|       87|       36645|             39509| 1.13e-20|
+|Gender               |  1|      133|       36644|             39376| 1.02e-30|
+|age                  |  1|       88|       36643|             39289| 7.44e-21|
+|BMI_cat.obese:Stress |  3|        3|       36640|             39285| 3.45e-01|
 
 ``` r
 #adding in race and ethnicity
@@ -695,20 +695,20 @@ Table: Logistic regression of obesity on liver diesease, with stress as a modifi
 
 |term                               | estimate| std.error| statistic|  p.value|
 |:----------------------------------|--------:|---------:|---------:|--------:|
-|(Intercept)                        |    -1.62|     0.237|     -6.83| 8.29e-12|
-|BMI_cat.obeseNormal                |    -0.28|     0.211|     -1.31| 1.89e-01|
-|BMI_cat.obeseOverweight            |    -0.32|     0.211|     -1.50| 1.34e-01|
-|BMI_cat.obeseObese                 |    -0.06|     0.210|     -0.30| 7.66e-01|
-|StressHigh                         |     0.34|     0.277|      1.22| 2.22e-01|
-|GenderM                            |    -0.32|     0.026|    -12.44| 1.50e-35|
-|age                                |     0.01|     0.001|      9.41| 5.03e-21|
-|Race.EthnicityBlack                |     0.60|     0.128|      4.69| 2.76e-06|
-|Race.EthnicityHispanic/Latino      |     0.14|     0.149|      0.92| 3.59e-01|
-|Race.EthnicityOther                |     0.35|     0.135|      2.61| 9.17e-03|
-|Race.EthnicityWhite                |     0.25|     0.117|      2.18| 2.95e-02|
-|BMI_cat.obeseNormal:StressHigh     |    -0.18|     0.282|     -0.62| 5.33e-01|
-|BMI_cat.obeseOverweight:StressHigh |    -0.13|     0.281|     -0.47| 6.42e-01|
-|BMI_cat.obeseObese:StressHigh      |    -0.07|     0.280|     -0.24| 8.08e-01|
+|(Intercept)                        |    -1.69|     0.215|     -7.85| 4.31e-15|
+|BMI_cat.obeseNormal                |    -0.21|     0.185|     -1.11| 2.65e-01|
+|BMI_cat.obeseOverweight            |    -0.29|     0.185|     -1.55| 1.22e-01|
+|BMI_cat.obeseObese                 |     0.00|     0.184|     -0.02| 9.86e-01|
+|StressHigh                         |     0.36|     0.240|      1.49| 1.36e-01|
+|GenderM                            |    -0.31|     0.026|    -12.34| 5.54e-35|
+|age                                |     0.01|     0.001|      9.44| 3.75e-21|
+|Race.EthnicityBlack                |     0.61|     0.128|      4.73| 2.24e-06|
+|Race.EthnicityHispanic/Latino      |     0.15|     0.149|      0.98| 3.27e-01|
+|Race.EthnicityOther                |     0.35|     0.135|      2.63| 8.42e-03|
+|Race.EthnicityWhite                |     0.26|     0.117|      2.24| 2.50e-02|
+|BMI_cat.obeseNormal:StressHigh     |    -0.21|     0.245|     -0.85| 3.94e-01|
+|BMI_cat.obeseOverweight:StressHigh |    -0.11|     0.244|     -0.45| 6.51e-01|
+|BMI_cat.obeseObese:StressHigh      |    -0.10|     0.242|     -0.42| 6.76e-01|
 
 ``` r
 anova(obesity.glm4,test="Chisq") %>% tidy %>%
@@ -721,13 +721,13 @@ Table: Logistic regression of obesity on Chronic pulmonary disease, with stress 
 
 |term                 | df| deviance| df.residual| residual.deviance|  p.value|
 |:--------------------|--:|--------:|-----------:|-----------------:|--------:|
-|NULL                 | NA|       NA|       36689|             39782|       NA|
-|BMI_cat.obese        |  3|      157|       36686|             39625| 7.74e-34|
-|Stress               |  1|       86|       36685|             39539| 2.20e-20|
-|Gender               |  1|      135|       36684|             39404| 2.91e-31|
-|age                  |  1|       87|       36683|             39317| 1.12e-20|
-|Race.Ethnicity       |  4|       46|       36679|             39271| 2.83e-09|
-|BMI_cat.obese:Stress |  3|        3|       36676|             39268| 3.54e-01|
+|NULL                 | NA|       NA|       36649|             39749|       NA|
+|BMI_cat.obese        |  3|      153|       36646|             39596| 6.90e-33|
+|Stress               |  1|       87|       36645|             39509| 1.13e-20|
+|Gender               |  1|      133|       36644|             39376| 1.02e-30|
+|age                  |  1|       88|       36643|             39289| 7.44e-21|
+|Race.Ethnicity       |  4|       45|       36639|             39243| 3.26e-09|
+|BMI_cat.obese:Stress |  3|        3|       36636|             39240| 3.39e-01|
 
 # Chronic Pulmonary Disease Rates by Obese/Not Obese and Stress
 
@@ -751,14 +751,14 @@ Table: Chronic Pulmonary Disease Rates by Obese or not and Stress
 
 |BMI_cat.Ob.NonOb |Stress |Gender | NonDisease| ChronicPulmonaryDisease| Total| Percent|
 |:----------------|:------|:------|----------:|-----------------------:|-----:|-------:|
-|Non-Obese        |Low    |F      |       5106|                    1295|  6401|    20.2|
-|Obese            |Low    |F      |       3121|                    1231|  4352|    28.3|
-|Non-Obese        |High   |F      |       3492|                    1114|  4606|    24.2|
-|Obese            |High   |F      |       2610|                    1342|  3952|    34.0|
-|Non-Obese        |Low    |M      |       5060|                    1188|  6248|    19.0|
-|Obese            |Low    |M      |       3393|                     822|  4215|    19.5|
-|Non-Obese        |High   |M      |       3089|                     837|  3926|    21.3|
-|Obese            |High   |M      |       2293|                     697|  2990|    23.3|
+|Non-Obese        |Low    |F      |       5073|                    1298|  6371|    20.4|
+|Obese            |Low    |F      |       3152|                    1229|  4381|    28.1|
+|Non-Obese        |High   |F      |       3503|                    1116|  4619|    24.2|
+|Obese            |High   |F      |       2586|                    1334|  3920|    34.0|
+|Non-Obese        |Low    |M      |       5043|                    1161|  6204|    18.7|
+|Obese            |Low    |M      |       3401|                     847|  4248|    19.9|
+|Non-Obese        |High   |M      |       3065|                     856|  3921|    21.8|
+|Obese            |High   |M      |       2306|                     680|  2986|    22.8|
 
 ``` r
 ggplot(cpd.BMI_cat.Ob.NonOb.stress.counts,
@@ -800,8 +800,8 @@ Table: Logistic regression of obese vs non-obese on cpd
 
 |term                  | estimate| std.error| statistic|  p.value|
 |:---------------------|--------:|---------:|---------:|--------:|
-|(Intercept)           |   -1.329|     0.017|     -78.7| 0.00e+00|
-|BMI_cat.Ob.NonObObese |    0.303|     0.025|      12.2| 3.51e-34|
+|(Intercept)           |   -1.326|     0.017|     -78.5| 0.00e+00|
+|BMI_cat.Ob.NonObObese |    0.297|     0.025|      11.9| 6.93e-33|
 
 ``` r
 anova(obesity.glm1,test="Chisq") %>% tidy %>%
@@ -812,10 +812,10 @@ anova(obesity.glm1,test="Chisq") %>% tidy %>%
 
 Table: Logistic regression of obese vs non-obese on cpd, 
 
-|term             | df| deviance| df.residual| residual.deviance| p.value|
-|:----------------|--:|--------:|-----------:|-----------------:|-------:|
-|NULL             | NA|       NA|       36689|             39782|      NA|
-|BMI_cat.Ob.NonOb |  1|      148|       36688|             39634| 4.4e-34|
+|term             | df| deviance| df.residual| residual.deviance|  p.value|
+|:----------------|--:|--------:|-----------:|-----------------:|--------:|
+|NULL             | NA|       NA|       36649|             39749|       NA|
+|BMI_cat.Ob.NonOb |  1|      142|       36648|             39607| 8.55e-33|
 
 ``` r
 #adding in stress as a modifier
@@ -834,10 +834,10 @@ Table: Logistic regression of obese vs non-obese on cpd, with stress as a modifi
 
 |term                             | estimate| std.error| statistic|  p.value|
 |:--------------------------------|--------:|---------:|---------:|--------:|
-|(Intercept)                      |   -1.410|     0.022|    -62.97| 0.00e+00|
-|BMI_cat.Ob.NonObObese            |    0.255|     0.034|      7.54| 4.53e-14|
-|StressHigh                       |    0.194|     0.034|      5.67| 1.39e-08|
-|BMI_cat.Ob.NonObObese:StressHigh |    0.084|     0.050|      1.67| 9.49e-02|
+|(Intercept)                      |   -1.414|     0.022|    -62.91| 0.00e+00|
+|BMI_cat.Ob.NonObObese            |    0.265|     0.034|      7.85| 4.30e-15|
+|StressHigh                       |    0.211|     0.034|      6.19| 6.09e-10|
+|BMI_cat.Ob.NonObObese:StressHigh |    0.051|     0.050|      1.02| 3.10e-01|
 
 ``` r
 anova(obesity.glm2,test="Chisq") %>% tidy %>%
@@ -850,10 +850,10 @@ Table: Logistic regression of obese vs non-obese on cpd, with stress as a modifi
 
 |term                    | df| deviance| df.residual| residual.deviance|  p.value|
 |:-----------------------|--:|--------:|-----------:|-----------------:|--------:|
-|NULL                    | NA|       NA|       36689|             39782|       NA|
-|BMI_cat.Ob.NonOb        |  1|      148|       36688|             39634| 4.40e-34|
-|Stress                  |  1|       87|       36687|             39547| 1.20e-20|
-|BMI_cat.Ob.NonOb:Stress |  1|        3|       36686|             39544| 9.48e-02|
+|NULL                    | NA|       NA|       36649|             39749|       NA|
+|BMI_cat.Ob.NonOb        |  1|      142|       36648|             39607| 8.55e-33|
+|Stress                  |  1|       88|       36647|             39518| 5.27e-21|
+|BMI_cat.Ob.NonOb:Stress |  1|        1|       36646|             39517| 3.10e-01|
 
 ``` r
 #adding in age and gender as covariates as a modifier
@@ -872,12 +872,12 @@ Table: Logistic regression of obese vs non-obese on cpd, with stress as a modifi
 
 |term                             | estimate| std.error| statistic|  p.value|
 |:--------------------------------|--------:|---------:|---------:|--------:|
-|(Intercept)                      |   -1.643|     0.048|    -34.38| 0.00e+00|
-|BMI_cat.Ob.NonObObese            |    0.247|     0.034|      7.29| 3.08e-13|
-|StressHigh                       |    0.199|     0.034|      5.80| 6.67e-09|
-|GenderM                          |   -0.323|     0.025|    -12.73| 4.18e-37|
-|age                              |    0.007|     0.001|      9.24| 2.36e-20|
-|BMI_cat.Ob.NonObObese:StressHigh |    0.074|     0.050|      1.48| 1.39e-01|
+|(Intercept)                      |   -1.647|     0.048|    -34.44| 0.00e+00|
+|BMI_cat.Ob.NonObObese            |    0.257|     0.034|      7.60| 2.98e-14|
+|StressHigh                       |    0.216|     0.034|      6.29| 3.23e-10|
+|GenderM                          |   -0.322|     0.025|    -12.69| 6.40e-37|
+|age                              |    0.007|     0.001|      9.22| 3.09e-20|
+|BMI_cat.Ob.NonObObese:StressHigh |    0.043|     0.050|      0.86| 3.88e-01|
 
 ``` r
 anova(obesity.glm3,test="Chisq") %>% tidy %>%
@@ -890,12 +890,12 @@ Table: Logistic regression of obese vs non-obese on cpd, with stress as a modifi
 
 |term                    | df| deviance| df.residual| residual.deviance|  p.value|
 |:-----------------------|--:|--------:|-----------:|-----------------:|--------:|
-|NULL                    | NA|       NA|       36689|             39782|       NA|
-|BMI_cat.Ob.NonOb        |  1|      148|       36688|             39634| 4.40e-34|
-|Stress                  |  1|       87|       36687|             39547| 1.20e-20|
-|Gender                  |  1|      137|       36686|             39410| 1.25e-31|
-|age                     |  1|       86|       36685|             39324| 1.48e-20|
-|BMI_cat.Ob.NonOb:Stress |  1|        2|       36684|             39321| 1.39e-01|
+|NULL                    | NA|       NA|       36649|             39749|       NA|
+|BMI_cat.Ob.NonOb        |  1|      142|       36648|             39607| 8.55e-33|
+|Stress                  |  1|       88|       36647|             39518| 5.27e-21|
+|Gender                  |  1|      136|       36646|             39382| 1.90e-31|
+|age                     |  1|       86|       36645|             39296| 2.03e-20|
+|BMI_cat.Ob.NonOb:Stress |  1|        1|       36644|             39296| 3.88e-01|
 
 ``` r
 #adding in race and ethnicity
@@ -914,16 +914,16 @@ Table: Logistic regression of obese vs non-obese on cpd, with stress as a modifi
 
 |term                             | estimate| std.error| statistic|  p.value|
 |:--------------------------------|--------:|---------:|---------:|--------:|
-|(Intercept)                      |   -1.906|     0.121|    -15.75| 7.28e-56|
-|BMI_cat.Ob.NonObObese            |    0.234|     0.034|      6.87| 6.36e-12|
-|StressHigh                       |    0.193|     0.034|      5.63| 1.77e-08|
-|GenderM                          |   -0.321|     0.025|    -12.64| 1.29e-36|
-|age                              |    0.007|     0.001|      9.35| 8.68e-21|
-|Race.EthnicityBlack              |    0.591|     0.128|      4.62| 3.83e-06|
-|Race.EthnicityHispanic/Latino    |    0.129|     0.148|      0.87| 3.85e-01|
-|Race.EthnicityOther              |    0.343|     0.134|      2.55| 1.07e-02|
-|Race.EthnicityWhite              |    0.247|     0.117|      2.12| 3.44e-02|
-|BMI_cat.Ob.NonObObese:StressHigh |    0.077|     0.050|      1.54| 1.24e-01|
+|(Intercept)                      |   -1.916|     0.121|    -15.82| 2.36e-56|
+|BMI_cat.Ob.NonObObese            |    0.244|     0.034|      7.20| 6.12e-13|
+|StressHigh                       |    0.210|     0.034|      6.13| 8.79e-10|
+|GenderM                          |   -0.320|     0.025|    -12.60| 2.03e-36|
+|age                              |    0.007|     0.001|      9.32| 1.22e-20|
+|Race.EthnicityBlack              |    0.594|     0.128|      4.65| 3.40e-06|
+|Race.EthnicityHispanic/Latino    |    0.136|     0.148|      0.91| 3.61e-01|
+|Race.EthnicityOther              |    0.345|     0.134|      2.57| 1.03e-02|
+|Race.EthnicityWhite              |    0.253|     0.117|      2.17| 3.00e-02|
+|BMI_cat.Ob.NonObObese:StressHigh |    0.045|     0.050|      0.91| 3.65e-01|
 
 ``` r
 anova(obesity.glm4,test="Chisq") %>% tidy %>%
@@ -936,13 +936,13 @@ Table: Logistic regression of obese vs non-obese on cpd, with stress as a modifi
 
 |term                    | df| deviance| df.residual| residual.deviance|  p.value|
 |:-----------------------|--:|--------:|-----------:|-----------------:|--------:|
-|NULL                    | NA|       NA|       36689|             39782|       NA|
-|BMI_cat.Ob.NonOb        |  1|      148|       36688|             39634| 4.40e-34|
-|Stress                  |  1|       87|       36687|             39547| 1.20e-20|
-|Gender                  |  1|      137|       36686|             39410| 1.25e-31|
-|age                     |  1|       86|       36685|             39324| 1.48e-20|
-|Race.Ethnicity          |  4|       45|       36681|             39279| 3.95e-09|
-|BMI_cat.Ob.NonOb:Stress |  1|        2|       36680|             39276| 1.24e-01|
+|NULL                    | NA|       NA|       36649|             39749|       NA|
+|BMI_cat.Ob.NonOb        |  1|      142|       36648|             39607| 8.55e-33|
+|Stress                  |  1|       88|       36647|             39518| 5.27e-21|
+|Gender                  |  1|      136|       36646|             39382| 1.90e-31|
+|age                     |  1|       86|       36645|             39296| 2.03e-20|
+|Race.Ethnicity          |  4|       44|       36641|             39252| 5.10e-09|
+|BMI_cat.Ob.NonOb:Stress |  1|        1|       36640|             39251| 3.65e-01|
 
 ``` r
 #adding in ses
@@ -961,20 +961,20 @@ Table: Logistic regression of obese vs non-obese on cpd, with stress as a modifi
 
 |term                             | estimate| std.error| statistic|  p.value|
 |:--------------------------------|--------:|---------:|---------:|--------:|
-|(Intercept)                      |   -1.961|     0.122|    -16.07| 4.41e-58|
-|BMI_cat.Ob.NonObObese            |    0.229|     0.034|      6.73| 1.75e-11|
-|StressHigh                       |    0.183|     0.034|      5.33| 9.89e-08|
-|GenderM                          |   -0.317|     0.025|    -12.49| 8.07e-36|
-|age                              |    0.008|     0.001|      9.79| 1.26e-22|
-|Race.EthnicityBlack              |    0.472|     0.129|      3.65| 2.60e-04|
-|Race.EthnicityHispanic/Latino    |    0.099|     0.149|      0.67| 5.05e-01|
-|Race.EthnicityOther              |    0.324|     0.135|      2.41| 1.59e-02|
-|Race.EthnicityWhite              |    0.246|     0.117|      2.11| 3.48e-02|
-|disadvantage13_17_qrtl2          |    0.000|     0.033|      0.01| 9.94e-01|
-|disadvantage13_17_qrtl3          |    0.051|     0.036|      1.42| 1.56e-01|
-|disadvantage13_17_qrtl4          |    0.285|     0.043|      6.59| 4.35e-11|
-|disadvantage13_17_qrtlNA         |    0.056|     0.049|      1.14| 2.52e-01|
-|BMI_cat.Ob.NonObObese:StressHigh |    0.076|     0.050|      1.52| 1.29e-01|
+|(Intercept)                      |   -1.971|     0.122|    -16.14| 1.44e-58|
+|BMI_cat.Ob.NonObObese            |    0.240|     0.034|      7.07| 1.59e-12|
+|StressHigh                       |    0.201|     0.034|      5.83| 5.46e-09|
+|GenderM                          |   -0.317|     0.025|    -12.46| 1.23e-35|
+|age                              |    0.008|     0.001|      9.75| 1.78e-22|
+|Race.EthnicityBlack              |    0.475|     0.129|      3.68| 2.36e-04|
+|Race.EthnicityHispanic/Latino    |    0.106|     0.149|      0.71| 4.77e-01|
+|Race.EthnicityOther              |    0.326|     0.135|      2.42| 1.54e-02|
+|Race.EthnicityWhite              |    0.253|     0.117|      2.17| 3.04e-02|
+|disadvantage13_17_qrtl2          |    0.000|     0.033|     -0.01| 9.88e-01|
+|disadvantage13_17_qrtl3          |    0.052|     0.036|      1.45| 1.46e-01|
+|disadvantage13_17_qrtl4          |    0.285|     0.043|      6.57| 5.19e-11|
+|disadvantage13_17_qrtlNA         |    0.053|     0.049|      1.09| 2.76e-01|
+|BMI_cat.Ob.NonObObese:StressHigh |    0.044|     0.050|      0.88| 3.79e-01|
 
 ``` r
 anova(obesity.glm5,test="Chisq") %>% tidy %>%
@@ -987,14 +987,14 @@ Table: Logistic regression of obese vs non-obese on cpd, with stress as a modifi
 
 |term                    | df| deviance| df.residual| residual.deviance|  p.value|
 |:-----------------------|--:|--------:|-----------:|-----------------:|--------:|
-|NULL                    | NA|       NA|       36689|             39782|       NA|
-|BMI_cat.Ob.NonOb        |  1|      148|       36688|             39634| 4.40e-34|
-|Stress                  |  1|       87|       36687|             39547| 1.20e-20|
-|Gender                  |  1|      137|       36686|             39410| 1.25e-31|
-|age                     |  1|       86|       36685|             39324| 1.48e-20|
-|Race.Ethnicity          |  4|       45|       36681|             39279| 3.95e-09|
-|disadvantage13_17_qrtl  |  4|       48|       36677|             39231| 1.08e-09|
-|BMI_cat.Ob.NonOb:Stress |  1|        2|       36676|             39229| 1.29e-01|
+|NULL                    | NA|       NA|       36649|             39749|       NA|
+|BMI_cat.Ob.NonOb        |  1|      142|       36648|             39607| 8.55e-33|
+|Stress                  |  1|       88|       36647|             39518| 5.27e-21|
+|Gender                  |  1|      136|       36646|             39382| 1.90e-31|
+|age                     |  1|       86|       36645|             39296| 2.03e-20|
+|Race.Ethnicity          |  4|       44|       36641|             39252| 5.10e-09|
+|disadvantage13_17_qrtl  |  4|       47|       36637|             39204| 1.26e-09|
+|BMI_cat.Ob.NonOb:Stress |  1|        1|       36636|             39204| 3.79e-01|
 
 # Summary of Covariates
 
@@ -1014,10 +1014,10 @@ Table: Number of participants by group
 
 |Stress |BMI_cat.Ob.NonOb |     n|
 |:------|:----------------|-----:|
-|Low    |Non-Obese        | 12649|
-|Low    |Obese            |  8567|
-|High   |Non-Obese        |  8532|
-|High   |Obese            |  6942|
+|Low    |Non-Obese        | 12575|
+|Low    |Obese            |  8629|
+|High   |Non-Obese        |  8540|
+|High   |Obese            |  6906|
 
 ``` r
 combined.data %>%
@@ -1034,14 +1034,14 @@ Table: Number of participants by group and gender
 
 |Stress |BMI_cat.Ob.NonOb |Gender |    n|
 |:------|:----------------|:------|----:|
-|Low    |Non-Obese        |F      | 6401|
-|Low    |Non-Obese        |M      | 6248|
-|Low    |Obese            |F      | 4352|
-|Low    |Obese            |M      | 4215|
-|High   |Non-Obese        |F      | 4606|
-|High   |Non-Obese        |M      | 3926|
-|High   |Obese            |F      | 3952|
-|High   |Obese            |M      | 2990|
+|Low    |Non-Obese        |F      | 6371|
+|Low    |Non-Obese        |M      | 6204|
+|Low    |Obese            |F      | 4381|
+|Low    |Obese            |M      | 4248|
+|High   |Non-Obese        |F      | 4619|
+|High   |Non-Obese        |M      | 3921|
+|High   |Obese            |F      | 3920|
+|High   |Obese            |M      | 2986|
 
 ``` r
 combined.data %>%
@@ -1058,26 +1058,26 @@ Table: Number of participants by group and race/ethnicity
 
 |Stress |BMI_cat.Ob.NonOb |Race.Ethnicity  |     n|
 |:------|:----------------|:---------------|-----:|
-|Low    |Non-Obese        |Asian           |   301|
-|Low    |Non-Obese        |Black           |   362|
-|Low    |Non-Obese        |Hispanic/Latino |   228|
-|Low    |Non-Obese        |Other           |   399|
-|Low    |Non-Obese        |White           | 11359|
-|Low    |Obese            |Asian           |    35|
+|Low    |Non-Obese        |Asian           |   293|
+|Low    |Non-Obese        |Black           |   360|
+|Low    |Non-Obese        |Hispanic/Latino |   223|
+|Low    |Non-Obese        |Other           |   402|
+|Low    |Non-Obese        |White           | 11297|
+|Low    |Obese            |Asian           |    41|
 |Low    |Obese            |Black           |   457|
-|Low    |Obese            |Hispanic/Latino |   172|
-|Low    |Obese            |Other           |   281|
-|Low    |Obese            |White           |  7622|
-|High   |Non-Obese        |Asian           |   169|
-|High   |Non-Obese        |Black           |   366|
-|High   |Non-Obese        |Hispanic/Latino |   167|
-|High   |Non-Obese        |Other           |   284|
-|High   |Non-Obese        |White           |  7546|
-|High   |Obese            |Asian           |    40|
-|High   |Obese            |Black           |   449|
-|High   |Obese            |Hispanic/Latino |   150|
-|High   |Obese            |Other           |   217|
-|High   |Obese            |White           |  6086|
+|Low    |Obese            |Hispanic/Latino |   177|
+|Low    |Obese            |Other           |   279|
+|Low    |Obese            |White           |  7675|
+|High   |Non-Obese        |Asian           |   170|
+|High   |Non-Obese        |Black           |   367|
+|High   |Non-Obese        |Hispanic/Latino |   169|
+|High   |Non-Obese        |Other           |   280|
+|High   |Non-Obese        |White           |  7554|
+|High   |Obese            |Asian           |    41|
+|High   |Obese            |Black           |   446|
+|High   |Obese            |Hispanic/Latino |   147|
+|High   |Obese            |Other           |   219|
+|High   |Obese            |White           |  6053|
 
 ``` r
 combined.data %>%
@@ -1096,10 +1096,10 @@ Table: Average BMI and age of participants by group
 
 |Stress |BMI_cat.Ob.NonOb | BMI_mean| age_mean| BMI_sd| age_sd| BMI_n| age_n|
 |:------|:----------------|--------:|--------:|------:|------:|-----:|-----:|
-|Low    |Non-Obese        |     25.3|     53.2|   2.95|   17.6| 12649| 12649|
-|Low    |Obese            |     36.0|     54.6|   5.71|   14.6|  8567|  8567|
-|High   |Non-Obese        |     25.2|     51.1|   3.08|   17.8|  8532|  8532|
-|High   |Obese            |     36.6|     52.7|   5.98|   14.6|  6942|  6942|
+|Low    |Non-Obese        |     25.2|     53.2|   3.00|   17.6| 12575| 12575|
+|Low    |Obese            |     36.1|     54.6|   5.98|   14.7|  8629|  8629|
+|High   |Non-Obese        |     25.1|     51.2|   3.16|   17.7|  8540|  8540|
+|High   |Obese            |     36.7|     52.6|   6.21|   14.7|  6906|  6906|
 
 ``` r
 combined.data %>%
@@ -1118,10 +1118,46 @@ Table: Average BMI and age of participants by group,complete cases
 
 |Stress |BMI_cat.Ob.NonOb | BMI_mean| age_mean| BMI_sd| age_sd| BMI_n| age_n|
 |:------|:----------------|--------:|--------:|------:|------:|-----:|-----:|
-|Low    |Non-Obese        |     25.3|     53.2|   2.95|   17.6| 12649| 12649|
-|Low    |Obese            |     36.0|     54.6|   5.71|   14.6|  8567|  8567|
-|High   |Non-Obese        |     25.2|     51.1|   3.08|   17.8|  8532|  8532|
-|High   |Obese            |     36.6|     52.7|   5.98|   14.6|  6942|  6942|
+|Low    |Non-Obese        |     25.2|     53.2|   3.00|   17.6| 12575| 12575|
+|Low    |Obese            |     36.1|     54.6|   5.98|   14.7|  8629|  8629|
+|High   |Non-Obese        |     25.1|     51.2|   3.16|   17.7|  8540|  8540|
+|High   |Obese            |     36.7|     52.6|   6.21|   14.7|  6906|  6906|
+
+# CSV Output
+
+
+``` r
+# Writes cpd-comorbidity-results.csv: Obesity, Stress, and Obesity×Stress coefficients
+# from the crude (obesity.glm2) and adjusted (obesity.glm4: + Gender + age + Race.Ethnicity)
+# binary-BMI (Obese/Non-Obese) models. Combined into comorbidity_data.csv by
+# multivariate-analysis-summary.Rmd.
+terms.of.interest <- c("BMI_cat.Ob.NonObObese", "StressHigh", "BMI_cat.Ob.NonObObese:StressHigh")
+
+bind_rows(
+  obesity.glm2 %>% tidy() %>% filter(term %in% terms.of.interest) %>% mutate(model = "Crude"),
+  obesity.glm4 %>% tidy() %>% filter(term %in% terms.of.interest) %>% mutate(model = "Adjusted")
+) %>%
+  mutate(Comorbidity = "Chronic Pulmonary Disease") %>%
+  select(Comorbidity, model, term, estimate, std.error, p.value) -> cpd.results
+
+write_csv(cpd.results, "cpd-comorbidity-results.csv")
+kable(cpd.results,
+      caption = "Key model coefficients from binary-BMI models for Chronic Pulmonary Disease",
+      digits = c(0, 0, 0, 3, 3, 3))
+```
+
+
+
+Table: Key model coefficients from binary-BMI models for Chronic Pulmonary Disease
+
+|Comorbidity               |model    |term                             | estimate| std.error| p.value|
+|:-------------------------|:--------|:--------------------------------|--------:|---------:|-------:|
+|Chronic Pulmonary Disease |Crude    |BMI_cat.Ob.NonObObese            |    0.265|     0.034|   0.000|
+|Chronic Pulmonary Disease |Crude    |StressHigh                       |    0.211|     0.034|   0.000|
+|Chronic Pulmonary Disease |Crude    |BMI_cat.Ob.NonObObese:StressHigh |    0.051|     0.050|   0.310|
+|Chronic Pulmonary Disease |Adjusted |BMI_cat.Ob.NonObObese            |    0.244|     0.034|   0.000|
+|Chronic Pulmonary Disease |Adjusted |StressHigh                       |    0.210|     0.034|   0.000|
+|Chronic Pulmonary Disease |Adjusted |BMI_cat.Ob.NonObObese:StressHigh |    0.045|     0.050|   0.365|
 
 # Session Information
 
@@ -1154,20 +1190,20 @@ sessionInfo()
 ## [1] stats     graphics  grDevices utils     datasets  methods   base     
 ## 
 ## other attached packages:
-## [1] broom_1.0.6   ggplot2_3.5.1 tidyr_1.3.1   dplyr_1.1.4   readr_2.1.5  
+## [1] broom_1.0.12  ggplot2_3.5.1 tidyr_1.3.1   dplyr_1.2.0   readr_2.1.5  
 ## [6] knitr_1.48   
 ## 
 ## loaded via a namespace (and not attached):
-##  [1] bit_4.0.5         gtable_0.3.5      jsonlite_1.8.8    highr_0.11       
+##  [1] bit_4.0.5         gtable_0.3.6      jsonlite_1.8.8    highr_0.11       
 ##  [5] compiler_4.4.3    crayon_1.5.3      tidyselect_1.2.1  stringr_1.5.1    
 ##  [9] parallel_4.4.3    jquerylib_0.1.4   scales_1.3.0      yaml_2.3.9       
 ## [13] fastmap_1.2.0     R6_2.5.1          labeling_0.4.3    generics_0.1.3   
 ## [17] backports_1.5.0   tibble_3.2.1      munsell_0.5.1     bslib_0.7.0      
-## [21] pillar_1.9.0      tzdb_0.4.0        rlang_1.1.4       utf8_1.2.4       
+## [21] pillar_1.9.0      tzdb_0.4.0        rlang_1.1.7       utf8_1.2.4       
 ## [25] stringi_1.8.4     cachem_1.1.0      xfun_0.45         sass_0.4.9       
 ## [29] bit64_4.0.5       cli_3.6.3         withr_3.0.0       magrittr_2.0.3   
 ## [33] digest_0.6.36     grid_4.4.3        vroom_1.6.5       hms_1.1.3        
-## [37] lifecycle_1.0.4   vctrs_0.6.5       evaluate_0.24.0   glue_1.8.0       
+## [37] lifecycle_1.0.5   vctrs_0.7.1       evaluate_0.24.0   glue_1.8.0       
 ## [41] farver_2.1.2      colorspace_2.1-0  fansi_1.0.6       rmarkdown_2.27   
 ## [45] purrr_1.0.2       tools_4.4.3       pkgconfig_2.0.3   htmltools_0.5.8.1
 ```

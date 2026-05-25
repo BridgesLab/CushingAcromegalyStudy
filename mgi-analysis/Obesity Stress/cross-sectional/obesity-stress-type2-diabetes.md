@@ -51,7 +51,7 @@ combined.data <- read_csv(input.file)
 ```
 
 ```
-## Rows: 61793 Columns: 43
+## Rows: 39518 Columns: 43
 ```
 
 ```
@@ -65,7 +65,7 @@ combined.data <- read_csv(input.file)
 ## ℹ Specify the column types or set `show_col_types = FALSE` to quiet this message.
 ```
 
-Loaded in the cleaned data from data-combined.csv. This script can be found in /nfs/turbo/precision-health/DataDirect/HUM00219435 - Obesity as a modifier of chronic psy/2023-03-14/2150 - Obesity and Stress - Cohort - DeID - 2023-03-14 and was most recently run on Mon Jul 28 17:20:58 2025. This dataset has 61793 values.
+Loaded in the cleaned data from data-combined.csv. This script can be found in /nfs/turbo/precision-health/DataDirect/HUM00219435 - Obesity as a modifier of chronic psy/2023-03-14/2150 - Obesity and Stress - Cohort - DeID - 2023-03-14 and was most recently run on Wed May 20 21:48:31 2026. This dataset has 39518 values.
 
 
 ``` r
@@ -127,12 +127,12 @@ Table: Diabetes rates by BMI category not including gender
 
 |BMI_cat         | NonDiabetes| Diabetes| Total| Percent|
 |:---------------|-----------:|--------:|-----:|-------:|
-|Underweight     |         473|       17|   490|    3.47|
-|Normal          |       14198|     1016| 15214|    6.68|
-|Overweight      |       17550|     2559| 20109|   12.73|
-|Class I Obese   |       10888|     2888| 13776|   20.96|
-|Class II Obese  |        5036|     1931|  6967|   27.72|
-|Class III Obese |        3397|     1840|  5237|   35.13|
+|Underweight     |         377|        9|   386|    2.33|
+|Normal          |        9052|      617|  9669|    6.38|
+|Overweight      |       11224|     1493| 12717|   11.74|
+|Class I Obese   |        7086|     1720|  8806|   19.53|
+|Class II Obese  |        3307|     1197|  4504|   26.58|
+|Class III Obese |        2339|     1097|  3436|   31.93|
 
 ``` r
 library(ggplot2)
@@ -173,18 +173,18 @@ Table: Diabetes rates by BMI category
 
 |BMI_cat         |Gender | NonDiabetes| Diabetes| Total| Percent|
 |:---------------|:------|-----------:|--------:|-----:|-------:|
-|Underweight     |F      |         326|       13|   339|    3.83|
-|Normal          |F      |        8822|      465|  9287|    5.01|
-|Overweight      |F      |        8105|      961|  9066|   10.60|
-|Class I Obese   |F      |        5333|     1167|  6500|   17.95|
-|Class II Obese  |F      |        2948|      958|  3906|   24.53|
-|Class III Obese |F      |        2393|     1170|  3563|   32.84|
-|Underweight     |M      |         147|        4|   151|    2.65|
-|Normal          |M      |        5376|      551|  5927|    9.30|
-|Overweight      |M      |        9445|     1598| 11043|   14.47|
-|Class I Obese   |M      |        5555|     1721|  7276|   23.65|
-|Class II Obese  |M      |        2088|      973|  3061|   31.79|
-|Class III Obese |M      |        1004|      670|  1674|   40.02|
+|Underweight     |F      |         256|        6|   262|    2.29|
+|Normal          |F      |        5523|      270|  5793|    4.66|
+|Overweight      |F      |        5197|      547|  5744|    9.52|
+|Class I Obese   |F      |        3477|      679|  4156|   16.34|
+|Class II Obese  |F      |        1896|      569|  2465|   23.08|
+|Class III Obese |F      |        1624|      706|  2330|   30.30|
+|Underweight     |M      |         121|        3|   124|    2.42|
+|Normal          |M      |        3529|      347|  3876|    8.95|
+|Overweight      |M      |        6027|      946|  6973|   13.57|
+|Class I Obese   |M      |        3609|     1041|  4650|   22.39|
+|Class II Obese  |M      |        1411|      628|  2039|   30.80|
+|Class III Obese |M      |         715|      391|  1106|   35.35|
 
 ``` r
 ggplot(diabetes.bmi.counts,
@@ -231,18 +231,18 @@ Table: Diabetes rates by BMI category
 
 |BMI_cat         |Stress | NonDiabetes| Diabetes| Total| Percent|
 |:---------------|:------|-----------:|--------:|-----:|-------:|
-|Underweight     |Low    |         129|        3|   132|    2.27|
-|Normal          |Low    |        5413|      314|  5727|    5.48|
-|Overweight      |Low    |        6876|      861|  7737|   11.13|
-|Class I Obese   |Low    |        4125|      920|  5045|   18.24|
-|Class II Obese  |Low    |        1832|      603|  2435|   24.76|
-|Class III Obese |Low    |        1210|      533|  1743|   30.58|
-|Underweight     |High   |         145|        6|   151|    3.97|
-|Normal          |High   |        3659|      262|  3921|    6.68|
-|Overweight      |High   |        4540|      633|  5173|   12.24|
-|Class I Obese   |High   |        2985|      840|  3825|   21.96|
-|Class II Obese  |High   |        1442|      594|  2036|   29.18|
-|Class III Obese |High   |        1063|      572|  1635|   34.98|
+|Underweight     |Low    |         174|        3|   177|    1.70|
+|Normal          |Low    |        5401|      336|  5737|    5.86|
+|Overweight      |Low    |        6754|      858|  7612|   11.27|
+|Class I Obese   |Low    |        4151|      905|  5056|   17.90|
+|Class II Obese  |Low    |        1866|      606|  2472|   24.52|
+|Class III Obese |Low    |        1234|      521|  1755|   29.69|
+|Underweight     |High   |         203|        6|   209|    2.87|
+|Normal          |High   |        3651|      281|  3932|    7.15|
+|Overweight      |High   |        4470|      635|  5105|   12.44|
+|Class I Obese   |High   |        2935|      815|  3750|   21.73|
+|Class II Obese  |High   |        1441|      591|  2032|   29.09|
+|Class III Obese |High   |        1105|      576|  1681|   34.27|
 
 ``` r
 ggplot(diabetes.bmi.stress.counts,
@@ -285,30 +285,30 @@ Table: Diabetes rates by BMI category
 
 |BMI_cat         |Stress |Gender | NonDiabetes| Diabetes| Total| Percent|
 |:---------------|:------|:------|-----------:|--------:|-----:|-------:|
-|Underweight     |Low    |F      |          90|        3|    93|    3.23|
-|Normal          |Low    |F      |        3301|      134|  3435|    3.90|
-|Overweight      |Low    |F      |        3054|      276|  3330|    8.29|
-|Class I Obese   |Low    |F      |        1890|      321|  2211|   14.52|
-|Class II Obese  |Low    |F      |        1040|      265|  1305|   20.31|
-|Class III Obese |Low    |F      |         821|      339|  1160|   29.22|
-|Underweight     |High   |F      |          94|        5|    99|    5.05|
-|Normal          |High   |F      |        2280|      121|  2401|    5.04|
-|Overweight      |High   |F      |        2201|      265|  2466|   10.75|
-|Class I Obese   |High   |F      |        1590|      366|  1956|   18.71|
-|Class II Obese  |High   |F      |         866|      316|  1182|   26.73|
-|Class III Obese |High   |F      |         766|      368|  1134|   32.45|
-|Underweight     |Low    |M      |          39|        0|    39|    0.00|
-|Normal          |Low    |M      |        2112|      180|  2292|    7.85|
-|Overweight      |Low    |M      |        3822|      585|  4407|   13.27|
-|Class I Obese   |Low    |M      |        2235|      599|  2834|   21.14|
-|Class II Obese  |Low    |M      |         792|      338|  1130|   29.91|
-|Class III Obese |Low    |M      |         389|      194|   583|   33.28|
-|Underweight     |High   |M      |          51|        1|    52|    1.92|
-|Normal          |High   |M      |        1379|      141|  1520|    9.28|
-|Overweight      |High   |M      |        2339|      368|  2707|   13.59|
-|Class I Obese   |High   |M      |        1395|      474|  1869|   25.36|
-|Class II Obese  |High   |M      |         576|      278|   854|   32.55|
-|Class III Obese |High   |M      |         297|      204|   501|   40.72|
+|Underweight     |Low    |F      |         116|        3|   119|    2.52|
+|Normal          |Low    |F      |        3283|      140|  3423|    4.09|
+|Overweight      |Low    |F      |        2995|      283|  3278|    8.63|
+|Class I Obese   |Low    |F      |        1934|      312|  2246|   13.89|
+|Class II Obese  |Low    |F      |        1026|      270|  1296|   20.83|
+|Class III Obese |Low    |F      |         843|      329|  1172|   28.07|
+|Underweight     |High   |F      |         140|        3|   143|    2.10|
+|Normal          |High   |F      |        2240|      130|  2370|    5.49|
+|Overweight      |High   |F      |        2202|      264|  2466|   10.71|
+|Class I Obese   |High   |F      |        1543|      367|  1910|   19.21|
+|Class II Obese  |High   |F      |         870|      299|  1169|   25.58|
+|Class III Obese |High   |F      |         781|      377|  1158|   32.56|
+|Underweight     |Low    |M      |          58|        0|    58|    0.00|
+|Normal          |Low    |M      |        2118|      196|  2314|    8.47|
+|Overweight      |Low    |M      |        3759|      575|  4334|   13.27|
+|Class I Obese   |Low    |M      |        2217|      593|  2810|   21.10|
+|Class II Obese  |Low    |M      |         840|      336|  1176|   28.57|
+|Class III Obese |Low    |M      |         391|      192|   583|   32.93|
+|Underweight     |High   |M      |          63|        3|    66|    4.54|
+|Normal          |High   |M      |        1411|      151|  1562|    9.67|
+|Overweight      |High   |M      |        2268|      371|  2639|   14.06|
+|Class I Obese   |High   |M      |        1392|      448|  1840|   24.35|
+|Class II Obese  |High   |M      |         571|      292|   863|   33.84|
+|Class III Obese |High   |M      |         324|      199|   523|   38.05|
 
 ``` r
 ggplot(diabetes.bmi.stress.counts,
@@ -352,10 +352,10 @@ Table: Diabetes Rates by Obese or not and Stress
 
 |BMI_cat.Ob.NonOb |Stress | NonDiabetes| Diabetes| Total| Percent|
 |:----------------|:------|-----------:|--------:|-----:|-------:|
-|Non-Obese        |Low    |       12418|     1178| 13596|    8.66|
-|Obese            |Low    |        7167|     2056|  9223|   22.29|
-|Non-Obese        |High   |        8344|      901|  9245|    9.75|
-|Obese            |High   |        5490|     2006|  7496|   26.76|
+|Non-Obese        |Low    |       12329|     1197| 13526|    8.85|
+|Obese            |Low    |        7251|     2032|  9283|   21.89|
+|Non-Obese        |High   |        8324|      922|  9246|    9.97|
+|Obese            |High   |        5481|     1982|  7463|   26.56|
 
 ``` r
 ggplot(diabetes.BMI_cat.Ob.NonOb.stress.counts,
@@ -395,14 +395,14 @@ Table: Diabetes Rates by Obese or not and Stress
 
 |BMI_cat.Ob.NonOb |Stress |Gender | NonDiabetes| Diabetes| Total| Percent|
 |:----------------|:------|:------|-----------:|--------:|-----:|-------:|
-|Non-Obese        |Low    |F      |        6445|      413|  6858|    6.02|
-|Obese            |Low    |F      |        3751|      925|  4676|   19.78|
-|Non-Obese        |High   |F      |        4575|      391|  4966|    7.87|
-|Obese            |High   |F      |        3222|     1050|  4272|   24.58|
-|Non-Obese        |Low    |M      |        5973|      765|  6738|   11.35|
-|Obese            |Low    |M      |        3416|     1131|  4547|   24.87|
-|Non-Obese        |High   |M      |        3769|      510|  4279|   11.92|
-|Obese            |High   |M      |        2268|      956|  3224|   29.65|
+|Non-Obese        |Low    |F      |        6394|      426|  6820|    6.25|
+|Obese            |Low    |F      |        3803|      911|  4714|   19.32|
+|Non-Obese        |High   |F      |        4582|      397|  4979|    7.97|
+|Obese            |High   |F      |        3194|     1043|  4237|   24.62|
+|Non-Obese        |Low    |M      |        5935|      771|  6706|   11.50|
+|Obese            |Low    |M      |        3448|     1121|  4569|   24.54|
+|Non-Obese        |High   |M      |        3742|      525|  4267|   12.30|
+|Obese            |High   |M      |        2287|      939|  3226|   29.11|
 
 ``` r
 ggplot(diabetes.BMI_cat.Ob.NonOb.stress.counts,
@@ -505,8 +505,8 @@ Table: Logistic regression of obese vs non-obese on diabetes
 
 |term                  | estimate| std.error| statistic| p.value|
 |:---------------------|--------:|---------:|---------:|-------:|
-|(Intercept)           |    -2.19|     0.018|    -124.7|       0|
-|BMI_cat.Ob.NonObObese |     1.13|     0.023|      49.9|       0|
+|(Intercept)           |    -2.28|     0.023|     -99.8|       0|
+|BMI_cat.Ob.NonObObese |     1.12|     0.029|      38.5|       0|
 
 ``` r
 anova(obesity.glm1,test="Chisq") %>% tidy %>%
@@ -519,8 +519,8 @@ Table: Logistic regression of obese vs non-obese on diabetes,
 
 |term             | df| deviance| df.residual| residual.deviance| p.value|
 |:----------------|--:|--------:|-----------:|-----------------:|-------:|
-|NULL             | NA|       NA|       61792|             55529|      NA|
-|BMI_cat.Ob.NonOb |  1|     2624|       61791|             52905|       0|
+|NULL             | NA|       NA|       39517|             34113|      NA|
+|BMI_cat.Ob.NonOb |  1|     1570|       39516|             32543|       0|
 
 ``` r
 #adding in stress as a modifier, this is model 1
@@ -539,10 +539,10 @@ Table: Logistic regression of obese vs non-obese on diabetes, with stress as a m
 
 |term                             | estimate| std.error| statistic| p.value|
 |:--------------------------------|--------:|---------:|---------:|-------:|
-|(Intercept)                      |   -2.355|     0.030|    -77.26| 0.00000|
-|BMI_cat.Ob.NonObObese            |    1.107|     0.039|     28.06| 0.00000|
-|StressHigh                       |    0.130|     0.046|      2.79| 0.00531|
-|BMI_cat.Ob.NonObObese:StressHigh |    0.112|     0.059|      1.91| 0.05622|
+|(Intercept)                      |   -2.332|     0.030|    -77.03| 0.00000|
+|BMI_cat.Ob.NonObObese            |    1.060|     0.039|     26.95| 0.00000|
+|StressHigh                       |    0.132|     0.046|      2.86| 0.00422|
+|BMI_cat.Ob.NonObObese:StressHigh |    0.123|     0.059|      2.10| 0.03570|
 
 ``` r
 anova(obesity.glm2,test="Chisq") %>% tidy %>%
@@ -555,10 +555,10 @@ Table: Logistic regression of obese vs non-obese on diabetes, with stress as a m
 
 |term                    | df| deviance| df.residual| residual.deviance|  p.value|
 |:-----------------------|--:|--------:|-----------:|-----------------:|--------:|
-|NULL                    | NA|       NA|       39559|             34154|       NA|
-|BMI_cat.Ob.NonOb        |  1|     1686|       39558|             32468| 0.00e+00|
-|Stress                  |  1|       49|       39557|             32419| 2.78e-12|
-|BMI_cat.Ob.NonOb:Stress |  1|        4|       39556|             32416| 5.60e-02|
+|NULL                    | NA|       NA|       39517|             34113|       NA|
+|BMI_cat.Ob.NonOb        |  1|     1570|       39516|             32543| 0.00e+00|
+|Stress                  |  1|       53|       39515|             32490| 3.30e-13|
+|BMI_cat.Ob.NonOb:Stress |  1|        4|       39514|             32486| 3.56e-02|
 
 ``` r
 #adding in age 
@@ -575,13 +575,13 @@ obesity.glm3 %>%
 
 Table: Logistic regression of obese vs non-obese on diabetes, with stress as a modifier and age as a covariate
 
-|term                             | estimate| std.error| statistic|   p.value|
-|:--------------------------------|--------:|---------:|---------:|---------:|
-|(Intercept)                      |   -4.797|     0.072|    -66.19| 0.0000000|
-|BMI_cat.Ob.NonObObese            |    1.149|     0.040|     28.41| 0.0000000|
-|StressHigh                       |    0.212|     0.047|      4.47| 0.0000077|
-|age                              |    0.042|     0.001|     40.07| 0.0000000|
-|BMI_cat.Ob.NonObObese:StressHigh |    0.130|     0.060|      2.15| 0.0312009|
+|term                             | estimate| std.error| statistic|    p.value|
+|:--------------------------------|--------:|---------:|---------:|----------:|
+|(Intercept)                      |   -4.756|     0.072|    -66.05| 0.00000000|
+|BMI_cat.Ob.NonObObese            |    1.098|     0.040|     27.24| 0.00000000|
+|StressHigh                       |    0.212|     0.047|      4.50| 0.00000674|
+|age                              |    0.042|     0.001|     40.01| 0.00000000|
+|BMI_cat.Ob.NonObObese:StressHigh |    0.146|     0.060|      2.42| 0.01535965|
 
 ``` r
 anova(obesity.glm3,test="Chisq") %>% tidy %>%
@@ -594,11 +594,11 @@ Table: Logistic regression of obese vs non-obese on diabetes, with stress as a m
 
 |term                    | df| deviance| df.residual| residual.deviance|  p.value|
 |:-----------------------|--:|--------:|-----------:|-----------------:|--------:|
-|NULL                    | NA|       NA|       39559|             34154|       NA|
-|BMI_cat.Ob.NonOb        |  1|     1686|       39558|             32468| 0.00e+00|
-|Stress                  |  1|       49|       39557|             32419| 2.78e-12|
-|age                     |  1|     1840|       39556|             30579| 0.00e+00|
-|BMI_cat.Ob.NonOb:Stress |  1|        5|       39555|             30575| 3.11e-02|
+|NULL                    | NA|       NA|       39517|             34113|       NA|
+|BMI_cat.Ob.NonOb        |  1|     1570|       39516|             32543| 0.00e+00|
+|Stress                  |  1|       53|       39515|             32490| 3.30e-13|
+|age                     |  1|     1833|       39514|             30657| 0.00e+00|
+|BMI_cat.Ob.NonOb:Stress |  1|        6|       39513|             30651| 1.53e-02|
 
 ``` r
 #adding in sex and obesity x sex
@@ -617,13 +617,13 @@ Table: Logistic regression of obese vs non-obese on diabetes, with stress as a m
 
 |term                             | estimate| std.error| statistic|  p.value|
 |:--------------------------------|--------:|---------:|---------:|--------:|
-|(Intercept)                      |   -4.991|     0.077|    -64.63| 0.00e+00|
-|BMI_cat.Ob.NonObObese            |    1.350|     0.054|     25.00| 0.00e+00|
-|StressHigh                       |    0.230|     0.048|      4.82| 1.43e-06|
-|GenderM                          |    0.451|     0.048|      9.38| 6.50e-21|
-|age                              |    0.041|     0.001|     38.80| 0.00e+00|
-|BMI_cat.Ob.NonObObese:StressHigh |    0.117|     0.061|      1.94| 5.26e-02|
-|BMI_cat.Ob.NonObObese:GenderM    |   -0.348|     0.061|     -5.72| 1.07e-08|
+|(Intercept)                      |   -4.957|     0.077|    -64.54| 0.00e+00|
+|BMI_cat.Ob.NonObObese            |    1.311|     0.054|     24.39| 0.00e+00|
+|StressHigh                       |    0.230|     0.047|      4.87| 1.14e-06|
+|GenderM                          |    0.457|     0.048|      9.59| 9.18e-22|
+|age                              |    0.041|     0.001|     38.79| 0.00e+00|
+|BMI_cat.Ob.NonObObese:StressHigh |    0.131|     0.060|      2.17| 2.97e-02|
+|BMI_cat.Ob.NonObObese:GenderM    |   -0.371|     0.061|     -6.12| 9.51e-10|
 
 ``` r
 anova(obesity.glm4,test="Chisq") %>% tidy %>%
@@ -636,13 +636,13 @@ Table: Logistic regression of obese vs non-obese on diabetes, with stress as a m
 
 |term                    | df| deviance| df.residual| residual.deviance|  p.value|
 |:-----------------------|--:|--------:|-----------:|-----------------:|--------:|
-|NULL                    | NA|       NA|       39559|             34154|       NA|
-|BMI_cat.Ob.NonOb        |  1|     1686|       39558|             32468| 0.00e+00|
-|Stress                  |  1|       49|       39557|             32419| 2.78e-12|
-|Gender                  |  1|      190|       39556|             32230| 3.28e-43|
-|age                     |  1|     1714|       39555|             30516| 0.00e+00|
-|BMI_cat.Ob.NonOb:Stress |  1|        5|       39554|             30511| 2.35e-02|
-|BMI_cat.Ob.NonOb:Gender |  1|       33|       39553|             30478| 9.52e-09|
+|NULL                    | NA|       NA|       39517|             34113|       NA|
+|BMI_cat.Ob.NonOb        |  1|     1570|       39516|             32543| 0.00e+00|
+|Stress                  |  1|       53|       39515|             32490| 3.30e-13|
+|Gender                  |  1|      186|       39514|             32304| 2.35e-42|
+|age                     |  1|     1708|       39513|             30596| 0.00e+00|
+|BMI_cat.Ob.NonOb:Stress |  1|        6|       39512|             30590| 1.17e-02|
+|BMI_cat.Ob.NonOb:Gender |  1|       38|       39511|             30552| 8.33e-10|
 
 ``` r
 #adding in race and ethnicity
@@ -661,17 +661,17 @@ Table: Logistic regression of obese vs non-obese on diabetes, with stress as a m
 
 |term                             | estimate| std.error| statistic|  p.value|
 |:--------------------------------|--------:|---------:|---------:|--------:|
-|(Intercept)                      |   -5.135|     0.079|    -64.86| 0.00e+00|
-|BMI_cat.Ob.NonObObese            |    1.344|     0.054|     24.79| 0.00e+00|
-|StressHigh                       |    0.225|     0.048|      4.72| 2.36e-06|
-|GenderM                          |    0.453|     0.048|      9.40| 5.45e-21|
-|age                              |    0.043|     0.001|     39.68| 0.00e+00|
-|Race.EthnicityAsian              |    0.672|     0.137|      4.92| 8.80e-07|
-|Race.EthnicityBlack              |    0.663|     0.063|     10.49| 1.00e-25|
-|Race.EthnicityHispanic/Latino    |    0.366|     0.107|      3.42| 6.33e-04|
-|Race.EthnicityOther              |    0.038|     0.084|      0.45| 6.54e-01|
-|BMI_cat.Ob.NonObObese:StressHigh |    0.117|     0.061|      1.93| 5.37e-02|
-|BMI_cat.Ob.NonObObese:GenderM    |   -0.336|     0.061|     -5.52| 3.40e-08|
+|(Intercept)                      |   -5.096|     0.079|    -64.76| 0.00e+00|
+|BMI_cat.Ob.NonObObese            |    1.302|     0.054|     24.13| 0.00e+00|
+|StressHigh                       |    0.223|     0.047|      4.72| 2.35e-06|
+|GenderM                          |    0.459|     0.048|      9.60| 7.71e-22|
+|age                              |    0.042|     0.001|     39.63| 0.00e+00|
+|Race.EthnicityAsian              |    0.601|     0.137|      4.38| 1.20e-05|
+|Race.EthnicityBlack              |    0.668|     0.063|     10.57| 4.07e-26|
+|Race.EthnicityHispanic/Latino    |    0.364|     0.107|      3.40| 6.62e-04|
+|Race.EthnicityOther              |    0.044|     0.084|      0.52| 6.05e-01|
+|BMI_cat.Ob.NonObObese:StressHigh |    0.134|     0.060|      2.22| 2.66e-02|
+|BMI_cat.Ob.NonObObese:GenderM    |   -0.359|     0.061|     -5.91| 3.35e-09|
 
 ``` r
 anova(obesity.glm5,test="Chisq") %>% tidy %>%
@@ -684,14 +684,14 @@ Table: Logistic regression of obese vs non-obese on diabetes, with stress as a m
 
 |term                    | df| deviance| df.residual| residual.deviance|  p.value|
 |:-----------------------|--:|--------:|-----------:|-----------------:|--------:|
-|NULL                    | NA|       NA|       39559|             34154|       NA|
-|BMI_cat.Ob.NonOb        |  1|     1686|       39558|             32468| 0.00e+00|
-|Stress                  |  1|       49|       39557|             32419| 2.78e-12|
-|Gender                  |  1|      190|       39556|             32230| 3.28e-43|
-|age                     |  1|     1714|       39555|             30516| 0.00e+00|
-|Race.Ethnicity          |  4|      130|       39551|             30386| 3.74e-27|
-|BMI_cat.Ob.NonOb:Stress |  1|        5|       39550|             30381| 2.49e-02|
-|BMI_cat.Ob.NonOb:Gender |  1|       31|       39549|             30350| 3.07e-08|
+|NULL                    | NA|       NA|       39517|             34113|       NA|
+|BMI_cat.Ob.NonOb        |  1|     1570|       39516|             32543| 0.00e+00|
+|Stress                  |  1|       53|       39515|             32490| 3.30e-13|
+|Gender                  |  1|      186|       39514|             32304| 2.35e-42|
+|age                     |  1|     1708|       39513|             30596| 0.00e+00|
+|Race.Ethnicity          |  4|      128|       39509|             30469| 1.27e-26|
+|BMI_cat.Ob.NonOb:Stress |  1|        7|       39508|             30462| 1.07e-02|
+|BMI_cat.Ob.NonOb:Gender |  1|       35|       39507|             30427| 2.98e-09|
 
 ``` r
 #adding in neighborhood disadvantage
@@ -710,18 +710,18 @@ Table: Logistic regression of obese vs non-obese on diabetes, with stress as a m
 
 |term                             | estimate| std.error| statistic|  p.value|
 |:--------------------------------|--------:|---------:|---------:|--------:|
-|(Intercept)                      |   -5.477|     0.090|    -60.87| 0.00e+00|
-|BMI_cat.Ob.NonObObese            |    1.319|     0.056|     23.38| 0.00e+00|
-|StressHigh                       |    0.205|     0.050|      4.11| 3.99e-05|
-|GenderM                          |    0.448|     0.050|      8.92| 4.65e-19|
-|age                              |    0.044|     0.001|     38.67| 0.00e+00|
-|Race.EthnicityAsian              |    0.698|     0.142|      4.91| 9.20e-07|
-|Race.EthnicityBlack              |    0.492|     0.068|      7.24| 4.61e-13|
-|Race.EthnicityHispanic/Latino    |    0.360|     0.111|      3.25| 1.16e-03|
-|Race.EthnicityOther              |    0.008|     0.088|      0.09| 9.25e-01|
-|disadvantage13_17_qrtl           |    0.156|     0.015|     10.26| 1.07e-24|
-|BMI_cat.Ob.NonObObese:StressHigh |    0.122|     0.063|      1.93| 5.34e-02|
-|BMI_cat.Ob.NonObObese:GenderM    |   -0.318|     0.063|     -5.01| 5.36e-07|
+|(Intercept)                      |   -5.445|     0.090|    -60.82| 0.00e+00|
+|BMI_cat.Ob.NonObObese            |    1.282|     0.056|     22.84| 0.00e+00|
+|StressHigh                       |    0.212|     0.049|      4.29| 1.78e-05|
+|GenderM                          |    0.454|     0.050|      9.13| 6.97e-20|
+|age                              |    0.043|     0.001|     38.60| 0.00e+00|
+|Race.EthnicityAsian              |    0.625|     0.143|      4.36| 1.27e-05|
+|Race.EthnicityBlack              |    0.491|     0.068|      7.21| 5.47e-13|
+|Race.EthnicityHispanic/Latino    |    0.360|     0.111|      3.25| 1.14e-03|
+|Race.EthnicityOther              |    0.013|     0.088|      0.15| 8.83e-01|
+|disadvantage13_17_qrtl           |    0.159|     0.015|     10.45| 1.45e-25|
+|BMI_cat.Ob.NonObObese:StressHigh |    0.124|     0.063|      1.97| 4.94e-02|
+|BMI_cat.Ob.NonObObese:GenderM    |   -0.340|     0.063|     -5.38| 7.29e-08|
 
 ``` r
 anova(obesity.glm6,test="Chisq") %>% tidy %>%
@@ -734,15 +734,15 @@ Table: Logistic regression of obese vs non-obese on diabetes, with stress as a m
 
 |term                    | df| deviance| df.residual| residual.deviance|  p.value|
 |:-----------------------|--:|--------:|-----------:|-----------------:|--------:|
-|NULL                    | NA|       NA|       36392|             31591|       NA|
-|BMI_cat.Ob.NonOb        |  1|     1553|       36391|             30038| 0.00e+00|
-|Stress                  |  1|       49|       36390|             29988| 2.12e-12|
-|Gender                  |  1|      172|       36389|             29816| 2.37e-39|
-|age                     |  1|     1580|       36388|             28236| 0.00e+00|
-|Race.Ethnicity          |  4|      124|       36384|             28111| 5.94e-26|
-|disadvantage13_17_qrtl  |  1|      107|       36383|             28005| 4.53e-25|
-|BMI_cat.Ob.NonOb:Stress |  1|        5|       36382|             28000| 2.76e-02|
-|BMI_cat.Ob.NonOb:Gender |  1|       25|       36381|             27974| 4.96e-07|
+|NULL                    | NA|       NA|       36356|             31555|       NA|
+|BMI_cat.Ob.NonOb        |  1|     1444|       36355|             30111| 0.00e+00|
+|Stress                  |  1|       54|       36354|             30058| 2.57e-13|
+|Gender                  |  1|      169|       36353|             29889| 1.37e-38|
+|age                     |  1|     1572|       36352|             28317| 0.00e+00|
+|Race.Ethnicity          |  4|      122|       36348|             28195| 2.37e-25|
+|disadvantage13_17_qrtl  |  1|      111|       36347|             28084| 5.35e-26|
+|BMI_cat.Ob.NonOb:Stress |  1|        5|       36346|             28079| 2.44e-02|
+|BMI_cat.Ob.NonOb:Gender |  1|       29|       36345|             28050| 6.64e-08|
 
 ``` r
 obesity.glm6 %>%
@@ -756,18 +756,18 @@ Table: Exponentiated logistic regression of obese vs non-obese on diabetes, with
 
 |term                             | estimate| std.error| statistic|  p.value|
 |:--------------------------------|--------:|---------:|---------:|--------:|
-|(Intercept)                      |    0.004|     0.090|    -60.87| 0.00e+00|
-|BMI_cat.Ob.NonObObese            |    3.739|     0.056|     23.38| 0.00e+00|
-|StressHigh                       |    1.227|     0.050|      4.11| 3.99e-05|
-|GenderM                          |    1.566|     0.050|      8.92| 4.65e-19|
-|age                              |    1.044|     0.001|     38.67| 0.00e+00|
-|Race.EthnicityAsian              |    2.010|     0.142|      4.91| 9.20e-07|
-|Race.EthnicityBlack              |    1.636|     0.068|      7.24| 4.61e-13|
-|Race.EthnicityHispanic/Latino    |    1.434|     0.111|      3.25| 1.16e-03|
-|Race.EthnicityOther              |    1.008|     0.088|      0.09| 9.25e-01|
-|disadvantage13_17_qrtl           |    1.169|     0.015|     10.26| 1.07e-24|
-|BMI_cat.Ob.NonObObese:StressHigh |    1.130|     0.063|      1.93| 5.34e-02|
-|BMI_cat.Ob.NonObObese:GenderM    |    0.727|     0.063|     -5.01| 5.36e-07|
+|(Intercept)                      |    0.004|     0.090|    -60.82| 0.00e+00|
+|BMI_cat.Ob.NonObObese            |    3.602|     0.056|     22.84| 0.00e+00|
+|StressHigh                       |    1.236|     0.049|      4.29| 1.78e-05|
+|GenderM                          |    1.575|     0.050|      9.13| 6.97e-20|
+|age                              |    1.044|     0.001|     38.60| 0.00e+00|
+|Race.EthnicityAsian              |    1.867|     0.143|      4.36| 1.27e-05|
+|Race.EthnicityBlack              |    1.633|     0.068|      7.21| 5.47e-13|
+|Race.EthnicityHispanic/Latino    |    1.434|     0.111|      3.25| 1.14e-03|
+|Race.EthnicityOther              |    1.013|     0.088|      0.15| 8.83e-01|
+|disadvantage13_17_qrtl           |    1.173|     0.015|     10.45| 1.45e-25|
+|BMI_cat.Ob.NonObObese:StressHigh |    1.131|     0.063|      1.97| 4.94e-02|
+|BMI_cat.Ob.NonObObese:GenderM    |    0.712|     0.063|     -5.38| 7.29e-08|
 
 ### Effects of Stress in Lean vs Obese Groups
 
@@ -786,8 +786,8 @@ Table: Logistic regression of effects of stress in people with obesity
 
 |term        | estimate| std.error| statistic|  p.value|
 |:-----------|--------:|---------:|---------:|--------:|
-|(Intercept) |   -1.249|     0.025|    -49.91| 0.00e+00|
-|StressHigh  |    0.242|     0.036|      6.69| 2.18e-11|
+|(Intercept) |   -1.272|     0.025|    -50.68| 0.00e+00|
+|StressHigh  |    0.255|     0.036|      7.02| 2.14e-12|
 
 ``` r
 glm(Type2Diabetes~Stress, 
@@ -803,8 +803,8 @@ Table: Logistic regression of effects of stress in people with obesity
 
 |term        | estimate| std.error| statistic|  p.value|
 |:-----------|--------:|---------:|---------:|--------:|
-|(Intercept) |   -1.249|     0.025|    -49.91| 0.00e+00|
-|StressHigh  |    0.242|     0.036|      6.69| 2.18e-11|
+|(Intercept) |   -1.272|     0.025|    -50.68| 0.00e+00|
+|StressHigh  |    0.255|     0.036|      7.02| 2.14e-12|
 
 ``` r
 glm(Type2Diabetes~Stress, 
@@ -820,8 +820,8 @@ Table: Logistic regression of effects of stress in people with obesity (exponent
 
 |term        | estimate| std.error| statistic|  p.value|
 |:-----------|--------:|---------:|---------:|--------:|
-|(Intercept) |    0.287|     0.025|    -49.91| 0.00e+00|
-|StressHigh  |    1.274|     0.036|      6.69| 2.18e-11|
+|(Intercept) |     0.28|     0.025|    -50.68| 0.00e+00|
+|StressHigh  |     1.29|     0.036|      7.02| 2.14e-12|
 
 ``` r
 glm(Type2Diabetes~Stress, 
@@ -837,8 +837,8 @@ Table: Logistic regression of effects of stress in people without obesity
 
 |term   | df| deviance| df.residual| residual.deviance| p.value|
 |:------|--:|--------:|-----------:|-----------------:|-------:|
-|NULL   | NA|       NA|       22840|             13928|      NA|
-|Stress |  1|     7.73|       22839|             13920|       0|
+|NULL   | NA|       NA|       22771|             14098|      NA|
+|Stress |  1|     8.14|       22770|             14090|       0|
 
 ``` r
 glm(Type2Diabetes~Stress, 
@@ -854,8 +854,8 @@ Table: Logistic regression of effects of stress in people without obesity
 
 |term        | estimate| std.error| statistic| p.value|
 |:-----------|--------:|---------:|---------:|-------:|
-|(Intercept) |    -2.35|     0.030|    -77.26| 0.00000|
-|StressHigh  |     0.13|     0.046|      2.79| 0.00531|
+|(Intercept) |   -2.332|     0.030|    -77.03| 0.00000|
+|StressHigh  |    0.132|     0.046|      2.86| 0.00422|
 
 ``` r
 glm(Type2Diabetes~Stress, 
@@ -871,8 +871,8 @@ Table: Logistic regression of effects of stress in people without obesity (expon
 
 |term        | estimate| std.error| statistic| p.value|
 |:-----------|--------:|---------:|---------:|-------:|
-|(Intercept) |    0.095|     0.030|    -77.26| 0.00000|
-|StressHigh  |    1.138|     0.046|      2.79| 0.00531|
+|(Intercept) |    0.097|     0.030|    -77.03| 0.00000|
+|StressHigh  |    1.141|     0.046|      2.86| 0.00422|
 
 ### Testing for the Interaction Between Gender and Obesity-BMI
 
@@ -901,16 +901,16 @@ Table: Logistic regression of obese vs non-obese on diabetes, with gender and st
 
 |term                           | df| deviance| df.residual| residual.deviance| p.value|
 |:------------------------------|--:|--------:|-----------:|-----------------:|-------:|
-|NULL                           | NA|       NA|       39559|             34154|      NA|
-|BMI_cat.Ob.NonOb               |  1|  1686.16|       39558|             32468|   0.000|
-|Stress                         |  1|    48.84|       39557|             32419|   0.000|
-|Gender                         |  1|   189.94|       39556|             32230|   0.000|
-|age                            |  1|  1713.78|       39555|             30516|   0.000|
-|Race.Ethnicity                 |  4|   130.08|       39551|             30386|   0.000|
-|BMI_cat.Ob.NonOb:Stress        |  1|     5.03|       39550|             30381|   0.025|
-|BMI_cat.Ob.NonOb:Gender        |  1|    30.66|       39549|             30350|   0.000|
-|Stress:Gender                  |  1|     2.13|       39548|             30348|   0.144|
-|BMI_cat.Ob.NonOb:Stress:Gender |  1|     2.39|       39547|             30345|   0.122|
+|NULL                           | NA|       NA|       39517|             34113|      NA|
+|BMI_cat.Ob.NonOb               |  1| 1570.129|       39516|             32543|   0.000|
+|Stress                         |  1|   53.020|       39515|             32490|   0.000|
+|Gender                         |  1|  186.017|       39514|             32304|   0.000|
+|age                            |  1| 1707.702|       39513|             30596|   0.000|
+|Race.Ethnicity                 |  4|  127.596|       39509|             30469|   0.000|
+|BMI_cat.Ob.NonOb:Stress        |  1|    6.508|       39508|             30462|   0.011|
+|BMI_cat.Ob.NonOb:Gender        |  1|   35.199|       39507|             30427|   0.000|
+|Stress:Gender                  |  1|    2.405|       39506|             30425|   0.121|
+|BMI_cat.Ob.NonOb:Stress:Gender |  1|    0.908|       39505|             30424|   0.341|
 
 ``` r
 gender.int.model %>%
@@ -924,19 +924,19 @@ Table: Logistic regression of obese vs non-obese on diabetes, with gender and st
 
 |term                                     | estimate| std.error| statistic| p.value|
 |:----------------------------------------|--------:|---------:|---------:|-------:|
-|(Intercept)                              |   -5.191|     0.084|   -61.792|   0.000|
-|BMI_cat.Ob.NonObObese                    |    1.397|     0.064|    21.799|   0.000|
-|StressHigh                               |    0.346|     0.074|     4.652|   0.000|
-|GenderM                                  |    0.544|     0.065|     8.387|   0.000|
-|age                                      |    0.043|     0.001|    39.657|   0.000|
-|Race.EthnicityAsian                      |    0.674|     0.137|     4.933|   0.000|
-|Race.EthnicityBlack                      |    0.662|     0.063|    10.482|   0.000|
-|Race.EthnicityHispanic/Latino            |    0.368|     0.107|     3.436|   0.001|
-|Race.EthnicityOther                      |    0.039|     0.084|     0.458|   0.647|
-|BMI_cat.Ob.NonObObese:StressHigh         |    0.004|     0.091|     0.043|   0.966|
-|BMI_cat.Ob.NonObObese:GenderM            |   -0.419|     0.083|    -5.062|   0.000|
-|StressHigh:GenderM                       |   -0.205|     0.097|    -2.114|   0.035|
-|BMI_cat.Ob.NonObObese:StressHigh:GenderM |    0.189|     0.123|     1.545|   0.122|
+|(Intercept)                              |   -5.140|     0.083|   -61.674|   0.000|
+|BMI_cat.Ob.NonObObese                    |    1.334|     0.064|    20.987|   0.000|
+|StressHigh                               |    0.320|     0.074|     4.342|   0.000|
+|GenderM                                  |    0.531|     0.064|     8.277|   0.000|
+|age                                      |    0.042|     0.001|    39.614|   0.000|
+|Race.EthnicityAsian                      |    0.604|     0.137|     4.394|   0.000|
+|Race.EthnicityBlack                      |    0.668|     0.063|    10.573|   0.000|
+|Race.EthnicityHispanic/Latino            |    0.366|     0.107|     3.421|   0.001|
+|Race.EthnicityOther                      |    0.044|     0.084|     0.526|   0.599|
+|BMI_cat.Ob.NonObObese:StressHigh         |    0.061|     0.091|     0.674|   0.500|
+|BMI_cat.Ob.NonObObese:GenderM            |   -0.409|     0.082|    -4.957|   0.000|
+|StressHigh:GenderM                       |   -0.164|     0.096|    -1.706|   0.088|
+|BMI_cat.Ob.NonObObese:StressHigh:GenderM |    0.116|     0.122|     0.953|   0.341|
 
 ``` r
 anova(gender.int.model.null,gender.int.model,test="Chisq") %>% 
@@ -950,8 +950,8 @@ Table: Chi squared test of model with and without a gender interaction term
 
 | Resid. Df| Resid. Dev| Df| Deviance| Pr(>Chi)|
 |---------:|----------:|--:|--------:|--------:|
-|     39550|      30381| NA|       NA|       NA|
-|     39547|      30345|  3|       35| 1.12e-07|
+|     39508|      30462| NA|       NA|       NA|
+|     39505|      30424|  3|       39|  2.2e-08|
 
 Then did this asking for gender moderation of the stress effect only in each obese category using a stratification approach
 
@@ -970,15 +970,15 @@ Table: Logistic regression of effects of gender on stress in people with obesity
 
 |term                          | estimate| std.error| statistic| p.value|
 |:-----------------------------|--------:|---------:|---------:|-------:|
-|(Intercept)                   |   -3.599|     0.091|   -39.525|   0.000|
-|age                           |    0.039|     0.001|    27.485|   0.000|
-|Race.EthnicityAsian           |    0.087|     0.304|     0.285|   0.775|
-|Race.EthnicityBlack           |    0.551|     0.077|     7.195|   0.000|
-|Race.EthnicityHispanic/Latino |    0.409|     0.130|     3.156|   0.002|
-|Race.EthnicityOther           |   -0.025|     0.108|    -0.228|   0.820|
-|StressHigh                    |    0.344|     0.053|     6.544|   0.000|
-|GenderM                       |    0.133|     0.052|     2.562|   0.010|
-|StressHigh:GenderM            |   -0.015|     0.075|    -0.205|   0.837|
+|(Intercept)                   |   -3.619|     0.091|   -39.773|   0.000|
+|age                           |    0.039|     0.001|    27.463|   0.000|
+|Race.EthnicityAsian           |    0.189|     0.280|     0.677|   0.498|
+|Race.EthnicityBlack           |    0.537|     0.077|     6.962|   0.000|
+|Race.EthnicityHispanic/Latino |    0.362|     0.131|     2.768|   0.006|
+|Race.EthnicityOther           |   -0.029|     0.109|    -0.265|   0.791|
+|StressHigh                    |    0.375|     0.053|     7.112|   0.000|
+|GenderM                       |    0.131|     0.052|     2.514|   0.012|
+|StressHigh:GenderM            |   -0.048|     0.075|    -0.646|   0.519|
 
 ``` r
 glm(Type2Diabetes~age+Race.Ethnicity+Stress+Gender+Stress:Gender, 
@@ -994,15 +994,15 @@ Table: Logistic regression of effects of gender on stress in people with obesity
 
 |term                          | estimate| std.error| statistic| p.value|
 |:-----------------------------|--------:|---------:|---------:|-------:|
-|(Intercept)                   |   -3.599|     0.091|   -39.525|   0.000|
-|age                           |    0.039|     0.001|    27.485|   0.000|
-|Race.EthnicityAsian           |    0.087|     0.304|     0.285|   0.775|
-|Race.EthnicityBlack           |    0.551|     0.077|     7.195|   0.000|
-|Race.EthnicityHispanic/Latino |    0.409|     0.130|     3.156|   0.002|
-|Race.EthnicityOther           |   -0.025|     0.108|    -0.228|   0.820|
-|StressHigh                    |    0.344|     0.053|     6.544|   0.000|
-|GenderM                       |    0.133|     0.052|     2.562|   0.010|
-|StressHigh:GenderM            |   -0.015|     0.075|    -0.205|   0.837|
+|(Intercept)                   |   -3.619|     0.091|   -39.773|   0.000|
+|age                           |    0.039|     0.001|    27.463|   0.000|
+|Race.EthnicityAsian           |    0.189|     0.280|     0.677|   0.498|
+|Race.EthnicityBlack           |    0.537|     0.077|     6.962|   0.000|
+|Race.EthnicityHispanic/Latino |    0.362|     0.131|     2.768|   0.006|
+|Race.EthnicityOther           |   -0.029|     0.109|    -0.265|   0.791|
+|StressHigh                    |    0.375|     0.053|     7.112|   0.000|
+|GenderM                       |    0.131|     0.052|     2.514|   0.012|
+|StressHigh:GenderM            |   -0.048|     0.075|    -0.646|   0.519|
 
 ``` r
 glm(Type2Diabetes~age+Race.Ethnicity+Stress+Gender+Stress:Gender, 
@@ -1018,12 +1018,12 @@ Table: Logistic regression of effects of gender on stress in people without obes
 
 |term           | df| deviance| df.residual| residual.deviance| p.value|
 |:--------------|--:|--------:|-----------:|-----------------:|-------:|
-|NULL           | NA|       NA|       22840|             13928|      NA|
-|age            |  1|   990.64|       22839|             12937|   0.000|
-|Race.Ethnicity |  4|    83.49|       22835|             12854|   0.000|
-|Stress         |  1|    20.03|       22834|             12834|   0.000|
-|Gender         |  1|    84.97|       22833|             12749|   0.000|
-|Stress:Gender  |  1|     4.37|       22832|             12745|   0.037|
+|NULL           | NA|       NA|       22771|             14098|      NA|
+|age            |  1|   981.78|       22770|             13116|   0.000|
+|Race.Ethnicity |  4|    85.76|       22766|             13030|   0.000|
+|Stress         |  1|    19.56|       22765|             13011|   0.000|
+|Gender         |  1|    89.50|       22764|             12921|   0.000|
+|Stress:Gender  |  1|     2.92|       22763|             12918|   0.088|
 
 ``` r
 glm(Type2Diabetes~age+Race.Ethnicity+Stress+Gender+Stress:Gender, 
@@ -1039,15 +1039,15 @@ Table: Logistic regression of effects of gender on stress in people without obes
 
 |term                          | estimate| std.error| statistic| p.value|
 |:-----------------------------|--------:|---------:|---------:|-------:|
-|(Intercept)                   |   -5.453|     0.115|    -47.62|   0.000|
-|age                           |    0.047|     0.002|     28.55|   0.000|
-|Race.EthnicityAsian           |    0.897|     0.152|      5.89|   0.000|
-|Race.EthnicityBlack           |    0.879|     0.109|      8.06|   0.000|
-|Race.EthnicityHispanic/Latino |    0.262|     0.195|      1.34|   0.180|
-|Race.EthnicityOther           |    0.148|     0.135|      1.10|   0.272|
-|StressHigh                    |    0.351|     0.075|      4.70|   0.000|
-|GenderM                       |    0.533|     0.065|      8.18|   0.000|
-|StressHigh:GenderM            |   -0.204|     0.097|     -2.09|   0.037|
+|(Intercept)                   |   -5.388|     0.113|    -47.58|   0.000|
+|age                           |    0.046|     0.002|     28.52|   0.000|
+|Race.EthnicityAsian           |    0.797|     0.157|      5.08|   0.000|
+|Race.EthnicityBlack           |    0.917|     0.107|      8.58|   0.000|
+|Race.EthnicityHispanic/Latino |    0.359|     0.187|      1.92|   0.056|
+|Race.EthnicityOther           |    0.162|     0.132|      1.23|   0.220|
+|StressHigh                    |    0.324|     0.074|      4.38|   0.000|
+|GenderM                       |    0.523|     0.064|      8.12|   0.000|
+|StressHigh:GenderM            |   -0.165|     0.097|     -1.71|   0.088|
 
 Based on this added a Gender:BMI term to all models
 
@@ -1075,28 +1075,28 @@ Table: Logistic regression of obese vs non-obese on diabetes, with gender and ra
 
 |term                                                           | estimate| std.error| statistic| p.value|
 |:--------------------------------------------------------------|--------:|---------:|---------:|-------:|
-|(Intercept)                                                    |   -5.008|     0.076|   -66.131|   0.000|
-|BMI_cat.Ob.NonObObese                                          |    1.169|     0.043|    27.218|   0.000|
-|StressHigh                                                     |    0.189|     0.051|     3.703|   0.000|
-|GenderM                                                        |    0.243|     0.030|     8.189|   0.000|
-|age                                                            |    0.043|     0.001|    39.614|   0.000|
-|Race.EthnicityAsian                                            |    0.752|     0.195|     3.866|   0.000|
-|Race.EthnicityBlack                                            |    0.790|     0.153|     5.144|   0.000|
-|Race.EthnicityHispanic/Latino                                  |   -0.329|     0.345|    -0.954|   0.340|
-|Race.EthnicityOther                                            |    0.101|     0.177|     0.574|   0.566|
-|BMI_cat.Ob.NonObObese:StressHigh                               |    0.142|     0.065|     2.192|   0.028|
-|BMI_cat.Ob.NonObObese:Race.EthnicityAsian                      |   -0.845|     0.532|    -1.588|   0.112|
-|BMI_cat.Ob.NonObObese:Race.EthnicityBlack                      |   -0.271|     0.190|    -1.431|   0.152|
-|BMI_cat.Ob.NonObObese:Race.EthnicityHispanic/Latino            |    0.733|     0.392|     1.871|   0.061|
-|BMI_cat.Ob.NonObObese:Race.EthnicityOther                      |   -0.290|     0.234|    -1.237|   0.216|
-|StressHigh:Race.EthnicityAsian                                 |    0.172|     0.304|     0.565|   0.572|
-|StressHigh:Race.EthnicityBlack                                 |    0.114|     0.215|     0.528|   0.597|
-|StressHigh:Race.EthnicityHispanic/Latino                       |    0.897|     0.419|     2.140|   0.032|
-|StressHigh:Race.EthnicityOther                                 |    0.101|     0.270|     0.374|   0.708|
-|BMI_cat.Ob.NonObObese:StressHigh:Race.EthnicityAsian           |    0.205|     0.701|     0.292|   0.770|
-|BMI_cat.Ob.NonObObese:StressHigh:Race.EthnicityBlack           |    0.022|     0.264|     0.084|   0.933|
-|BMI_cat.Ob.NonObObese:StressHigh:Race.EthnicityHispanic/Latino |   -0.816|     0.493|    -1.655|   0.098|
-|BMI_cat.Ob.NonObObese:StressHigh:Race.EthnicityOther           |    0.245|     0.347|     0.706|   0.480|
+|(Intercept)                                                    |   -4.964|     0.075|   -66.007|   0.000|
+|BMI_cat.Ob.NonObObese                                          |    1.123|     0.043|    26.229|   0.000|
+|StressHigh                                                     |    0.190|     0.051|     3.769|   0.000|
+|GenderM                                                        |    0.237|     0.030|     7.987|   0.000|
+|age                                                            |    0.042|     0.001|    39.536|   0.000|
+|Race.EthnicityAsian                                            |    0.695|     0.200|     3.475|   0.001|
+|Race.EthnicityBlack                                            |    0.835|     0.151|     5.512|   0.000|
+|Race.EthnicityHispanic/Latino                                  |   -0.185|     0.329|    -0.563|   0.574|
+|Race.EthnicityOther                                            |    0.143|     0.171|     0.839|   0.402|
+|BMI_cat.Ob.NonObObese:StressHigh                               |    0.150|     0.064|     2.330|   0.020|
+|BMI_cat.Ob.NonObObese:Race.EthnicityAsian                      |   -0.850|     0.496|    -1.712|   0.087|
+|BMI_cat.Ob.NonObObese:Race.EthnicityBlack                      |   -0.345|     0.188|    -1.833|   0.067|
+|BMI_cat.Ob.NonObObese:Race.EthnicityHispanic/Latino            |    0.505|     0.378|     1.335|   0.182|
+|BMI_cat.Ob.NonObObese:Race.EthnicityOther                      |   -0.346|     0.232|    -1.491|   0.136|
+|StressHigh:Race.EthnicityAsian                                 |    0.072|     0.314|     0.230|   0.818|
+|StressHigh:Race.EthnicityBlack                                 |    0.097|     0.211|     0.459|   0.646|
+|StressHigh:Race.EthnicityHispanic/Latino                       |    0.812|     0.401|     2.025|   0.043|
+|StressHigh:Race.EthnicityOther                                 |    0.041|     0.266|     0.155|   0.877|
+|BMI_cat.Ob.NonObObese:StressHigh:Race.EthnicityAsian           |    0.600|     0.662|     0.907|   0.364|
+|BMI_cat.Ob.NonObObese:StressHigh:Race.EthnicityBlack           |    0.067|     0.261|     0.258|   0.796|
+|BMI_cat.Ob.NonObObese:StressHigh:Race.EthnicityHispanic/Latino |   -0.660|     0.479|    -1.378|   0.168|
+|BMI_cat.Ob.NonObObese:StressHigh:Race.EthnicityOther           |    0.322|     0.345|     0.934|   0.350|
 
 ``` r
 race.int.model %>% anova %>% tidy %>%
@@ -1109,16 +1109,16 @@ Table: Logistic regression of obese vs non-obese on diabetes, with gender and ra
 
 |term                                   | df| deviance| df.residual| residual.deviance| p.value|
 |:--------------------------------------|--:|--------:|-----------:|-----------------:|-------:|
-|NULL                                   | NA|       NA|       39559|             34154|      NA|
-|BMI_cat.Ob.NonOb                       |  1|  1686.16|       39558|             32468|   0.000|
-|Stress                                 |  1|    48.84|       39557|             32419|   0.000|
-|Gender                                 |  1|   189.94|       39556|             32230|   0.000|
-|age                                    |  1|  1713.78|       39555|             30516|   0.000|
-|Race.Ethnicity                         |  4|   130.08|       39551|             30386|   0.000|
-|BMI_cat.Ob.NonOb:Stress                |  1|     5.03|       39550|             30381|   0.025|
-|BMI_cat.Ob.NonOb:Race.Ethnicity        |  4|    10.04|       39546|             30371|   0.040|
-|Stress:Race.Ethnicity                  |  4|     5.56|       39542|             30365|   0.235|
-|BMI_cat.Ob.NonOb:Stress:Race.Ethnicity |  4|     3.51|       39538|             30362|   0.477|
+|NULL                                   | NA|       NA|       39517|             34113|      NA|
+|BMI_cat.Ob.NonOb                       |  1|  1570.13|       39516|             32543|   0.000|
+|Stress                                 |  1|    53.02|       39515|             32490|   0.000|
+|Gender                                 |  1|   186.02|       39514|             32304|   0.000|
+|age                                    |  1|  1707.70|       39513|             30596|   0.000|
+|Race.Ethnicity                         |  4|   127.60|       39509|             30469|   0.000|
+|BMI_cat.Ob.NonOb:Stress                |  1|     6.51|       39508|             30462|   0.011|
+|BMI_cat.Ob.NonOb:Race.Ethnicity        |  4|     9.02|       39504|             30453|   0.061|
+|Stress:Race.Ethnicity                  |  4|     6.04|       39500|             30447|   0.196|
+|BMI_cat.Ob.NonOb:Stress:Race.Ethnicity |  4|     3.80|       39496|             30443|   0.434|
 
 ``` r
 anova(race.int.model.null,race.int.model) %>% 
@@ -1131,8 +1131,8 @@ Table: Chi squared test of model with and without a gender interaction term
 
 | Resid. Df| Resid. Dev| Df| Deviance| Pr(>Chi)|
 |---------:|----------:|--:|--------:|--------:|
-|     39550|      30381| NA|       NA|       NA|
-|     39538|      30362| 12|     19.1|    0.086|
+|     39508|      30462| NA|       NA|       NA|
+|     39496|      30443| 12|     18.9|    0.092|
 
 Then did this asking about racial moderation of the stress effect only in each obese category using a stratification approach
 
@@ -1151,12 +1151,12 @@ Table: Logistic regression of effects of race on stress in people with obesity
 
 |term                  | df| deviance| df.residual| residual.deviance| p.value|
 |:---------------------|--:|--------:|-----------:|-----------------:|-------:|
-|NULL                  | NA|       NA|       16718|             18540|      NA|
-|age                   |  1|   814.90|       16717|             17725|   0.000|
-|Race.Ethnicity        |  4|    57.23|       16713|             17668|   0.000|
-|Stress                |  1|    77.76|       16712|             17590|   0.000|
-|Gender                |  1|    11.10|       16711|             17579|   0.001|
-|Race.Ethnicity:Stress |  4|     3.64|       16707|             17576|   0.456|
+|NULL                  | NA|       NA|       16745|             18445|      NA|
+|age                   |  1|   813.62|       16744|             17632|   0.000|
+|Race.Ethnicity        |  4|    52.44|       16740|             17579|   0.000|
+|Stress                |  1|    85.00|       16739|             17494|   0.000|
+|Gender                |  1|     8.11|       16738|             17486|   0.004|
+|Race.Ethnicity:Stress |  4|     5.23|       16734|             17481|   0.265|
 
 ``` r
 glm(Type2Diabetes~age+Race.Ethnicity+Stress+Gender+Stress:Race.Ethnicity, 
@@ -1172,18 +1172,18 @@ Table: Logistic regression of effects of race on stress in people with obesity
 
 |term                                     | estimate| std.error| statistic| p.value|
 |:----------------------------------------|--------:|---------:|---------:|-------:|
-|(Intercept)                              |   -3.585|     0.089|   -40.092|   0.000|
-|age                                      |    0.039|     0.001|    27.487|   0.000|
-|Race.EthnicityAsian                      |   -0.140|     0.493|    -0.283|   0.777|
-|Race.EthnicityBlack                      |    0.476|     0.111|     4.276|   0.000|
-|Race.EthnicityHispanic/Latino            |    0.366|     0.186|     1.970|   0.049|
-|Race.EthnicityOther                      |   -0.189|     0.153|    -1.232|   0.218|
-|StressHigh                               |    0.313|     0.040|     7.857|   0.000|
-|GenderM                                  |    0.125|     0.038|     3.312|   0.001|
-|Race.EthnicityAsian:StressHigh           |    0.387|     0.628|     0.617|   0.537|
-|Race.EthnicityBlack:StressHigh           |    0.143|     0.152|     0.940|   0.347|
-|Race.EthnicityHispanic/Latino:StressHigh |    0.086|     0.258|     0.332|   0.740|
-|Race.EthnicityOther:StressHigh           |    0.340|     0.216|     1.572|   0.116|
+|(Intercept)                              |   -3.596|     0.089|   -40.260|   0.000|
+|age                                      |    0.039|     0.001|    27.480|   0.000|
+|Race.EthnicityAsian                      |   -0.188|     0.452|    -0.416|   0.678|
+|Race.EthnicityBlack                      |    0.450|     0.112|     4.010|   0.000|
+|Race.EthnicityHispanic/Latino            |    0.284|     0.186|     1.528|   0.127|
+|Race.EthnicityOther                      |   -0.203|     0.156|    -1.296|   0.195|
+|StressHigh                               |    0.324|     0.040|     8.088|   0.000|
+|GenderM                                  |    0.107|     0.038|     2.833|   0.005|
+|Race.EthnicityAsian:StressHigh           |    0.670|     0.579|     1.157|   0.247|
+|Race.EthnicityBlack:StressHigh           |    0.168|     0.153|     1.098|   0.272|
+|Race.EthnicityHispanic/Latino:StressHigh |    0.155|     0.261|     0.595|   0.552|
+|Race.EthnicityOther:StressHigh           |    0.354|     0.218|     1.621|   0.105|
 
 ``` r
 glm(Type2Diabetes~age+Race.Ethnicity+Stress+Gender+Stress:Race.Ethnicity, 
@@ -1199,12 +1199,12 @@ Table: Logistic regression of effects of race on stress in people without obesit
 
 |term                  | df| deviance| df.residual| residual.deviance| p.value|
 |:---------------------|--:|--------:|-----------:|-----------------:|-------:|
-|NULL                  | NA|       NA|       22840|             13928|      NA|
-|age                   |  1|   990.64|       22839|             12937|   0.000|
-|Race.Ethnicity        |  4|    83.49|       22835|             12854|   0.000|
-|Stress                |  1|    20.03|       22834|             12834|   0.000|
-|Gender                |  1|    84.97|       22833|             12749|   0.000|
-|Race.Ethnicity:Stress |  4|     4.98|       22829|             12744|   0.289|
+|NULL                  | NA|       NA|       22771|             14098|      NA|
+|age                   |  1|   981.78|       22770|             13116|   0.000|
+|Race.Ethnicity        |  4|    85.76|       22766|             13030|   0.000|
+|Stress                |  1|    19.56|       22765|             13011|   0.000|
+|Gender                |  1|    89.50|       22764|             12921|   0.000|
+|Race.Ethnicity:Stress |  4|     4.03|       22760|             12917|   0.402|
 
 ``` r
 glm(Type2Diabetes~age+Race.Ethnicity+Stress+Gender+Stress:Race.Ethnicity, 
@@ -1220,18 +1220,18 @@ Table: Logistic regression of effects of race on stress in people without obesit
 
 |term                                     | estimate| std.error| statistic| p.value|
 |:----------------------------------------|--------:|---------:|---------:|-------:|
-|(Intercept)                              |   -5.383|     0.111|   -48.390|   0.000|
-|age                                      |    0.047|     0.002|    28.514|   0.000|
-|Race.EthnicityAsian                      |    0.825|     0.197|     4.194|   0.000|
-|Race.EthnicityBlack                      |    0.818|     0.155|     5.279|   0.000|
-|Race.EthnicityHispanic/Latino            |   -0.254|     0.347|    -0.732|   0.464|
-|Race.EthnicityOther                      |    0.101|     0.178|     0.568|   0.570|
-|StressHigh                               |    0.204|     0.051|     3.984|   0.000|
-|GenderM                                  |    0.442|     0.049|     9.099|   0.000|
-|Race.EthnicityAsian:StressHigh           |    0.170|     0.307|     0.553|   0.580|
-|Race.EthnicityBlack:StressHigh           |    0.126|     0.217|     0.580|   0.562|
-|Race.EthnicityHispanic/Latino:StressHigh |    0.852|     0.422|     2.018|   0.044|
-|Race.EthnicityOther:StressHigh           |    0.106|     0.272|     0.389|   0.697|
+|(Intercept)                              |   -5.329|     0.110|   -48.416|   0.000|
+|age                                      |    0.046|     0.002|    28.469|   0.000|
+|Race.EthnicityAsian                      |    0.768|     0.202|     3.798|   0.000|
+|Race.EthnicityBlack                      |    0.866|     0.153|     5.663|   0.000|
+|Race.EthnicityHispanic/Latino            |   -0.106|     0.331|    -0.321|   0.748|
+|Race.EthnicityOther                      |    0.143|     0.172|     0.834|   0.404|
+|StressHigh                               |    0.207|     0.051|     4.066|   0.000|
+|GenderM                                  |    0.449|     0.048|     9.346|   0.000|
+|Race.EthnicityAsian:StressHigh           |    0.061|     0.317|     0.192|   0.848|
+|Race.EthnicityBlack:StressHigh           |    0.102|     0.213|     0.481|   0.631|
+|Race.EthnicityHispanic/Latino:StressHigh |    0.765|     0.404|     1.893|   0.058|
+|Race.EthnicityOther:StressHigh           |    0.037|     0.268|     0.138|   0.890|
 
 Finally did this using only Black and White as comparator groups to simplify.
 
@@ -1255,17 +1255,17 @@ Table: Logistic regression of obese vs non-obese on diabetes, with gender and ra
 
 |term                                                 | estimate| std.error| statistic| p.value|
 |:----------------------------------------------------|--------:|---------:|---------:|-------:|
-|(Intercept)                                          |   -5.122|     0.082|   -62.257|   0.000|
-|BMI_cat.Ob.NonObObese                                |    1.367|     0.057|    23.903|   0.000|
-|StressHigh                                           |    0.199|     0.051|     3.885|   0.000|
-|GenderM                                              |    0.469|     0.050|     9.357|   0.000|
-|age                                                  |    0.042|     0.001|    37.940|   0.000|
-|Race.EthnicityBlack                                  |    0.792|     0.154|     5.139|   0.000|
-|BMI_cat.Ob.NonObObese:StressHigh                     |    0.122|     0.065|     1.884|   0.060|
-|BMI_cat.Ob.NonObObese:GenderM                        |   -0.339|     0.063|    -5.361|   0.000|
-|BMI_cat.Ob.NonObObese:Race.EthnicityBlack            |   -0.294|     0.190|    -1.545|   0.122|
-|StressHigh:Race.EthnicityBlack                       |    0.118|     0.216|     0.546|   0.585|
-|BMI_cat.Ob.NonObObese:StressHigh:Race.EthnicityBlack |    0.025|     0.264|     0.095|   0.924|
+|(Intercept)                                          |   -5.088|     0.082|   -62.158|   0.000|
+|BMI_cat.Ob.NonObObese                                |    1.333|     0.057|    23.432|   0.000|
+|StressHigh                                           |    0.201|     0.051|     3.973|   0.000|
+|GenderM                                              |    0.474|     0.050|     9.539|   0.000|
+|age                                                  |    0.042|     0.001|    37.903|   0.000|
+|Race.EthnicityBlack                                  |    0.840|     0.152|     5.527|   0.000|
+|BMI_cat.Ob.NonObObese:StressHigh                     |    0.129|     0.065|     2.000|   0.046|
+|BMI_cat.Ob.NonObObese:GenderM                        |   -0.362|     0.063|    -5.747|   0.000|
+|BMI_cat.Ob.NonObObese:Race.EthnicityBlack            |   -0.371|     0.189|    -1.967|   0.049|
+|StressHigh:Race.EthnicityBlack                       |    0.097|     0.212|     0.456|   0.648|
+|BMI_cat.Ob.NonObObese:StressHigh:Race.EthnicityBlack |    0.073|     0.262|     0.279|   0.780|
 
 ``` r
 anova(race.int.model.null,race.int.model) %>% 
@@ -1278,8 +1278,8 @@ Table: Chi squared test of model with and without a race interaction term, using
 
 | Resid. Df| Resid. Dev| Df| Deviance| Pr(>Chi)|
 |---------:|----------:|--:|--------:|--------:|
-|     36929|      28450| NA|       NA|       NA|
-|     36926|      28445|  3|      5.5|    0.138|
+|     36888|      28523| NA|       NA|       NA|
+|     36885|      28515|  3|     7.72|    0.052|
 
 # Subgroup Analyses
 
@@ -1363,18 +1363,18 @@ Table: Stratified BMI:Stress interaction terms by race/ethnicity and gender
 
 | estimate| std.error| statistic| p.value|Group           |
 |--------:|---------:|---------:|-------:|:---------------|
-|    0.117|     0.061|     1.929|   0.054|All             |
-|    0.119|     0.065|     1.837|   0.066|White           |
-|    0.181|     0.257|     0.702|   0.483|Black           |
-|   -0.587|     0.503|    -1.169|   0.243|Hispanic/Latino |
-|    0.375|     0.723|     0.518|   0.605|Asian           |
-|    0.362|     0.338|     1.072|   0.284|Other           |
-|    0.193|     0.082|     2.347|   0.019|Male            |
-|    0.002|     0.091|     0.023|   0.981|Female          |
-|    0.117|     0.111|     1.050|   0.294|SES 1           |
-|    0.137|     0.116|     1.184|   0.236|SES 2           |
-|    0.182|     0.130|     1.395|   0.163|SES 3           |
-|   -0.035|     0.175|    -0.202|   0.840|SES 4           |
+|    0.134|     0.060|     2.217|   0.027|All             |
+|    0.126|     0.065|     1.954|   0.051|White           |
+|    0.234|     0.254|     0.920|   0.358|Black           |
+|   -0.381|     0.489|    -0.778|   0.436|Hispanic/Latino |
+|    0.846|     0.689|     1.227|   0.220|Asian           |
+|    0.432|     0.337|     1.280|   0.200|Other           |
+|    0.177|     0.082|     2.161|   0.031|Male            |
+|    0.059|     0.091|     0.654|   0.513|Female          |
+|    0.079|     0.111|     0.711|   0.477|SES 1           |
+|    0.083|     0.115|     0.718|   0.473|SES 2           |
+|    0.247|     0.131|     1.892|   0.059|SES 3           |
+|    0.083|     0.173|     0.479|   0.632|SES 4           |
 
 ``` r
 ggplot(subgroup.analyses, aes(y=estimate,
@@ -1419,12 +1419,12 @@ Table: Logistic regression of obesity on diabetes
 
 |term                   | estimate| std.error| statistic|  p.value|
 |:----------------------|--------:|---------:|---------:|--------:|
-|(Intercept)            |    -3.33|     0.247|    -13.48| 2.01e-41|
-|BMI_catNormal          |     0.69|     0.249|      2.77| 5.65e-03|
-|BMI_catOverweight      |     1.40|     0.248|      5.66| 1.55e-08|
-|BMI_catClass I Obese   |     2.00|     0.248|      8.07| 6.85e-16|
-|BMI_catClass II Obese  |     2.37|     0.248|      9.54| 1.43e-21|
-|BMI_catClass III Obese |     2.71|     0.248|     10.92| 9.12e-28|
+|(Intercept)            |    -3.74|     0.337|    -11.07| 1.68e-28|
+|BMI_catNormal          |     1.05|     0.340|      3.09| 2.02e-03|
+|BMI_catOverweight      |     1.72|     0.338|      5.08| 3.85e-07|
+|BMI_catClass I Obese   |     2.32|     0.338|      6.85| 7.16e-12|
+|BMI_catClass II Obese  |     2.72|     0.339|      8.02| 1.05e-15|
+|BMI_catClass III Obese |     2.98|     0.339|      8.78| 1.67e-18|
 
 ``` r
 anova(obesity.glm1,test="Chisq") %>% tidy %>%
@@ -1437,8 +1437,8 @@ Table: Logistic regression of obesity on diabetes,
 
 |term    | df| deviance| df.residual| residual.deviance| p.value|
 |:-------|--:|--------:|-----------:|-----------------:|-------:|
-|NULL    | NA|       NA|       61792|             55529|      NA|
-|BMI_cat |  5|     3429|       61787|             52100|       0|
+|NULL    | NA|       NA|       39517|             34113|      NA|
+|BMI_cat |  5|     2021|       39512|             32092|       0|
 
 ``` r
 #adding in stress as a modifier
@@ -1457,18 +1457,18 @@ Table: Logistic regression of obesity on diabetes, with stress as a modifier
 
 |term                              | estimate| std.error| statistic|  p.value|
 |:---------------------------------|--------:|---------:|---------:|--------:|
-|(Intercept)                       |    -3.76|     0.581|     -6.47| 9.72e-11|
-|BMI_catNormal                     |     0.91|     0.584|      1.56| 1.18e-01|
-|BMI_catOverweight                 |     1.68|     0.582|      2.89| 3.84e-03|
-|BMI_catClass I Obese              |     2.26|     0.582|      3.88| 1.04e-04|
-|BMI_catClass II Obese             |     2.65|     0.583|      4.54| 5.51e-06|
-|BMI_catClass III Obese            |     2.94|     0.584|      5.04| 4.64e-07|
-|StressHigh                        |     0.58|     0.715|      0.81| 4.20e-01|
-|BMI_catNormal:StressHigh          |    -0.37|     0.720|     -0.51| 6.12e-01|
-|BMI_catOverweight:StressHigh      |    -0.47|     0.717|     -0.65| 5.13e-01|
-|BMI_catClass I Obese:StressHigh   |    -0.34|     0.717|     -0.48| 6.32e-01|
-|BMI_catClass II Obese:StressHigh  |    -0.35|     0.718|     -0.49| 6.24e-01|
-|BMI_catClass III Obese:StressHigh |    -0.38|     0.719|     -0.52| 6.01e-01|
+|(Intercept)                       |    -4.06|     0.582|     -6.97| 3.07e-12|
+|BMI_catNormal                     |     1.28|     0.585|      2.19| 2.82e-02|
+|BMI_catOverweight                 |     2.00|     0.583|      3.42| 6.18e-04|
+|BMI_catClass I Obese              |     2.54|     0.583|      4.35| 1.36e-05|
+|BMI_catClass II Obese             |     2.94|     0.584|      5.03| 5.00e-07|
+|BMI_catClass III Obese            |     3.20|     0.585|      5.47| 4.47e-08|
+|StressHigh                        |     0.54|     0.715|      0.75| 4.51e-01|
+|BMI_catNormal:StressHigh          |    -0.33|     0.719|     -0.45| 6.50e-01|
+|BMI_catOverweight:StressHigh      |    -0.43|     0.717|     -0.60| 5.51e-01|
+|BMI_catClass I Obese:StressHigh   |    -0.30|     0.717|     -0.41| 6.78e-01|
+|BMI_catClass II Obese:StressHigh  |    -0.31|     0.718|     -0.43| 6.70e-01|
+|BMI_catClass III Obese:StressHigh |    -0.33|     0.718|     -0.46| 6.48e-01|
 
 ``` r
 anova(obesity.glm2,test="Chisq") %>% tidy %>%
@@ -1481,10 +1481,10 @@ Table: Logistic regression of obese vs non-obese on diabetes, with stress as a m
 
 |term           | df| deviance| df.residual| residual.deviance|  p.value|
 |:--------------|--:|--------:|-----------:|-----------------:|--------:|
-|NULL           | NA|       NA|       39559|             34154|       NA|
-|BMI_cat        |  5|     2155|       39554|             31999| 0.00e+00|
-|Stress         |  1|       44|       39553|             31955| 3.10e-11|
-|BMI_cat:Stress |  5|        3|       39548|             31952| 6.29e-01|
+|NULL           | NA|       NA|       39517|             34113|       NA|
+|BMI_cat        |  5|     2021|       39512|             32092| 0.00e+00|
+|Stress         |  1|       48|       39511|             32045| 5.23e-12|
+|BMI_cat:Stress |  5|        4|       39506|             32041| 6.04e-01|
 
 ``` r
 #adding in age and gender as covariates as a modifier
@@ -1503,25 +1503,25 @@ Table: Logistic regression of obesity on diabetes, with stress as a modifier and
 
 |term                              | estimate| std.error| statistic|  p.value|
 |:---------------------------------|--------:|---------:|---------:|--------:|
-|(Intercept)                       |    -5.95|     0.602|     -9.88| 4.84e-23|
-|BMI_catNormal                     |     0.39|     0.603|      0.65| 5.17e-01|
-|BMI_catOverweight                 |     1.14|     0.601|      1.90| 5.73e-02|
-|BMI_catClass I Obese              |     1.76|     0.601|      2.94| 3.32e-03|
-|BMI_catClass II Obese             |     2.28|     0.601|      3.80| 1.46e-04|
-|BMI_catClass III Obese            |     2.79|     0.602|      4.64| 3.43e-06|
-|StressHigh                        |     0.72|     0.727|      1.00| 3.19e-01|
-|GenderM                           |    -1.23|     1.072|     -1.14| 2.53e-01|
-|age                               |     0.04|     0.001|     39.53| 0.00e+00|
-|BMI_catNormal:StressHigh          |    -0.43|     0.732|     -0.59| 5.57e-01|
-|BMI_catOverweight:StressHigh      |    -0.51|     0.729|     -0.70| 4.85e-01|
-|BMI_catClass I Obese:StressHigh   |    -0.38|     0.729|     -0.52| 6.01e-01|
-|BMI_catClass II Obese:StressHigh  |    -0.39|     0.730|     -0.53| 5.94e-01|
-|BMI_catClass III Obese:StressHigh |    -0.41|     0.731|     -0.56| 5.75e-01|
-|BMI_catNormal:GenderM             |     1.83|     1.076|      1.70| 8.84e-02|
-|BMI_catOverweight:GenderM         |     1.49|     1.074|      1.39| 1.65e-01|
-|BMI_catClass I Obese:GenderM      |     1.49|     1.074|      1.39| 1.65e-01|
-|BMI_catClass II Obese:GenderM     |     1.47|     1.074|      1.36| 1.73e-01|
-|BMI_catClass III Obese:GenderM    |     1.38|     1.075|      1.29| 1.98e-01|
+|(Intercept)                       |    -6.51|     0.637|    -10.22| 1.58e-24|
+|BMI_catNormal                     |     1.02|     0.637|      1.59| 1.11e-01|
+|BMI_catOverweight                 |     1.74|     0.635|      2.73| 6.28e-03|
+|BMI_catClass I Obese              |     2.33|     0.635|      3.67| 2.44e-04|
+|BMI_catClass II Obese             |     2.83|     0.636|      4.45| 8.41e-06|
+|BMI_catClass III Obese            |     3.33|     0.636|      5.23| 1.65e-07|
+|StressHigh                        |     0.59|     0.720|      0.82| 4.10e-01|
+|GenderM                           |     0.30|     0.722|      0.41| 6.79e-01|
+|age                               |     0.04|     0.001|     39.50| 0.00e+00|
+|BMI_catNormal:StressHigh          |    -0.30|     0.725|     -0.41| 6.83e-01|
+|BMI_catOverweight:StressHigh      |    -0.38|     0.722|     -0.53| 5.98e-01|
+|BMI_catClass I Obese:StressHigh   |    -0.25|     0.722|     -0.34| 7.33e-01|
+|BMI_catClass II Obese:StressHigh  |    -0.24|     0.723|     -0.34| 7.35e-01|
+|BMI_catClass III Obese:StressHigh |    -0.26|     0.724|     -0.37| 7.15e-01|
+|BMI_catNormal:GenderM             |     0.31|     0.727|      0.43| 6.67e-01|
+|BMI_catOverweight:GenderM         |    -0.04|     0.724|     -0.05| 9.60e-01|
+|BMI_catClass I Obese:GenderM      |    -0.06|     0.724|     -0.09| 9.31e-01|
+|BMI_catClass II Obese:GenderM     |    -0.07|     0.725|     -0.09| 9.26e-01|
+|BMI_catClass III Obese:GenderM    |    -0.18|     0.726|     -0.25| 8.01e-01|
 
 ``` r
 anova(obesity.glm3,test="Chisq") %>% tidy %>%
@@ -1534,13 +1534,13 @@ Table: Logistic regression of obesity on diabetes, with stress as a modifier and
 
 |term           | df| deviance| df.residual| residual.deviance|  p.value|
 |:--------------|--:|--------:|-----------:|-----------------:|--------:|
-|NULL           | NA|       NA|       39559|             34154|       NA|
-|BMI_cat        |  5|     2155|       39554|             31999| 0.00e+00|
-|Stress         |  1|       44|       39553|             31955| 3.10e-11|
-|Gender         |  1|      212|       39552|             31743| 5.75e-48|
-|age            |  1|     1794|       39551|             29949| 0.00e+00|
-|BMI_cat:Stress |  5|        3|       39546|             29945| 6.27e-01|
-|BMI_cat:Gender |  5|       19|       39541|             29926| 1.58e-03|
+|NULL           | NA|       NA|       39517|             34113|       NA|
+|BMI_cat        |  5|     2021|       39512|             32092| 0.00e+00|
+|Stress         |  1|       48|       39511|             32045| 5.23e-12|
+|Gender         |  1|      206|       39510|             31838| 8.85e-47|
+|age            |  1|     1788|       39509|             30050| 0.00e+00|
+|BMI_cat:Stress |  5|        4|       39504|             30046| 5.51e-01|
+|BMI_cat:Gender |  5|       20|       39499|             30025| 1.04e-03|
 
 ``` r
 #adding in race and ethnicity
@@ -1559,29 +1559,29 @@ Table: Logistic regression of obesity on diabetes, with stress as a modifier and
 
 |term                              | estimate| std.error| statistic|  p.value|
 |:---------------------------------|--------:|---------:|---------:|--------:|
-|(Intercept)                       |    -6.11|     0.602|    -10.14| 3.52e-24|
-|BMI_catNormal                     |     0.39|     0.603|      0.65| 5.17e-01|
-|BMI_catOverweight                 |     1.15|     0.600|      1.91| 5.64e-02|
-|BMI_catClass I Obese              |     1.77|     0.600|      2.94| 3.25e-03|
-|BMI_catClass II Obese             |     2.29|     0.601|      3.81| 1.39e-04|
-|BMI_catClass III Obese            |     2.79|     0.601|      4.64| 3.47e-06|
-|StressHigh                        |     0.73|     0.727|      1.01| 3.15e-01|
-|GenderM                           |    -1.22|     1.072|     -1.13| 2.57e-01|
-|age                               |     0.04|     0.001|     40.41| 0.00e+00|
-|Race.EthnicityAsian               |     0.82|     0.138|      5.94| 2.90e-09|
-|Race.EthnicityBlack               |     0.63|     0.064|      9.85| 6.99e-23|
-|Race.EthnicityHispanic/Latino     |     0.39|     0.108|      3.64| 2.76e-04|
-|Race.EthnicityOther               |     0.04|     0.085|      0.41| 6.80e-01|
-|BMI_catNormal:StressHigh          |    -0.44|     0.732|     -0.60| 5.51e-01|
-|BMI_catOverweight:StressHigh      |    -0.52|     0.729|     -0.72| 4.74e-01|
-|BMI_catClass I Obese:StressHigh   |    -0.39|     0.729|     -0.54| 5.90e-01|
-|BMI_catClass II Obese:StressHigh  |    -0.40|     0.730|     -0.55| 5.80e-01|
-|BMI_catClass III Obese:StressHigh |    -0.42|     0.731|     -0.57| 5.68e-01|
-|BMI_catNormal:GenderM             |     1.82|     1.076|      1.69| 9.06e-02|
-|BMI_catOverweight:GenderM         |     1.48|     1.074|      1.38| 1.67e-01|
-|BMI_catClass I Obese:GenderM      |     1.49|     1.074|      1.39| 1.65e-01|
-|BMI_catClass II Obese:GenderM     |     1.46|     1.075|      1.36| 1.73e-01|
-|BMI_catClass III Obese:GenderM    |     1.39|     1.075|      1.30| 1.95e-01|
+|(Intercept)                       |    -6.65|     0.637|    -10.43| 1.83e-25|
+|BMI_catNormal                     |     1.01|     0.638|      1.58| 1.14e-01|
+|BMI_catOverweight                 |     1.73|     0.636|      2.72| 6.49e-03|
+|BMI_catClass I Obese              |     2.32|     0.635|      3.65| 2.62e-04|
+|BMI_catClass II Obese             |     2.83|     0.636|      4.45| 8.74e-06|
+|BMI_catClass III Obese            |     3.31|     0.636|      5.20| 1.97e-07|
+|StressHigh                        |     0.60|     0.720|      0.83| 4.06e-01|
+|GenderM                           |     0.31|     0.722|      0.44| 6.63e-01|
+|age                               |     0.04|     0.001|     40.34| 0.00e+00|
+|Race.EthnicityAsian               |     0.74|     0.138|      5.34| 9.13e-08|
+|Race.EthnicityBlack               |     0.63|     0.064|      9.80| 1.09e-22|
+|Race.EthnicityHispanic/Latino     |     0.40|     0.108|      3.68| 2.34e-04|
+|Race.EthnicityOther               |     0.03|     0.085|      0.39| 6.93e-01|
+|BMI_catNormal:StressHigh          |    -0.30|     0.725|     -0.42| 6.76e-01|
+|BMI_catOverweight:StressHigh      |    -0.39|     0.722|     -0.55| 5.84e-01|
+|BMI_catClass I Obese:StressHigh   |    -0.26|     0.722|     -0.36| 7.22e-01|
+|BMI_catClass II Obese:StressHigh  |    -0.26|     0.723|     -0.35| 7.24e-01|
+|BMI_catClass III Obese:StressHigh |    -0.27|     0.724|     -0.37| 7.09e-01|
+|BMI_catNormal:GenderM             |     0.29|     0.727|      0.40| 6.87e-01|
+|BMI_catOverweight:GenderM         |    -0.05|     0.725|     -0.06| 9.48e-01|
+|BMI_catClass I Obese:GenderM      |    -0.07|     0.724|     -0.09| 9.25e-01|
+|BMI_catClass II Obese:GenderM     |    -0.08|     0.726|     -0.11| 9.14e-01|
+|BMI_catClass III Obese:GenderM    |    -0.18|     0.727|     -0.24| 8.09e-01|
 
 ``` r
 anova(obesity.glm4,test="Chisq") %>% tidy %>%
@@ -1594,14 +1594,14 @@ Table: Logistic regression of obesity on diabetes, with stress as a modifier and
 
 |term           | df| deviance| df.residual| residual.deviance|  p.value|
 |:--------------|--:|--------:|-----------:|-----------------:|--------:|
-|NULL           | NA|       NA|       39559|             34154|       NA|
-|BMI_cat        |  5|     2155|       39554|             31999| 0.00e+00|
-|Stress         |  1|       44|       39553|             31955| 3.10e-11|
-|Gender         |  1|      212|       39552|             31743| 5.75e-48|
-|age            |  1|     1794|       39551|             29949| 0.00e+00|
-|Race.Ethnicity |  4|      128|       39547|             29821| 1.09e-26|
-|BMI_cat:Stress |  5|        3|       39542|             29818| 6.27e-01|
-|BMI_cat:Gender |  5|       18|       39537|             29799| 2.90e-03|
+|NULL           | NA|       NA|       39517|             34113|       NA|
+|BMI_cat        |  5|     2021|       39512|             32092| 0.00e+00|
+|Stress         |  1|       48|       39511|             32045| 5.23e-12|
+|Gender         |  1|      206|       39510|             31838| 8.85e-47|
+|age            |  1|     1788|       39509|             30050| 0.00e+00|
+|Race.Ethnicity |  4|      122|       39505|             29927| 1.62e-25|
+|BMI_cat:Stress |  5|        4|       39500|             29923| 5.13e-01|
+|BMI_cat:Gender |  5|       19|       39495|             29905| 2.29e-03|
 
 ``` r
 #adding in neighborhood
@@ -1620,30 +1620,30 @@ Table: Logistic regression of obesity on diabetes, with stress as a modifier and
 
 |term                              | estimate| std.error| statistic|  p.value|
 |:---------------------------------|--------:|---------:|---------:|--------:|
-|(Intercept)                       |    -6.36|     0.608|    -10.46| 1.33e-25|
-|BMI_catNormal                     |     0.36|     0.607|      0.60| 5.49e-01|
-|BMI_catOverweight                 |     1.06|     0.605|      1.75| 7.94e-02|
-|BMI_catClass I Obese              |     1.69|     0.605|      2.79| 5.30e-03|
-|BMI_catClass II Obese             |     2.19|     0.606|      3.61| 3.02e-04|
-|BMI_catClass III Obese            |     2.70|     0.606|      4.47| 8.00e-06|
-|StressHigh                        |     0.69|     0.729|      0.95| 3.41e-01|
-|GenderM                           |    -1.24|     1.074|     -1.16| 2.48e-01|
-|age                               |     0.05|     0.001|     39.34| 0.00e+00|
-|Race.EthnicityAsian               |     0.84|     0.143|      5.87| 4.42e-09|
-|Race.EthnicityBlack               |     0.48|     0.069|      6.91| 4.88e-12|
-|Race.EthnicityHispanic/Latino     |     0.39|     0.112|      3.51| 4.45e-04|
-|Race.EthnicityOther               |     0.00|     0.089|      0.05| 9.64e-01|
-|disadvantage13_17_qrtl            |     0.14|     0.015|      9.34| 1.01e-20|
-|BMI_catNormal:StressHigh          |    -0.42|     0.735|     -0.58| 5.64e-01|
-|BMI_catOverweight:StressHigh      |    -0.50|     0.731|     -0.68| 4.95e-01|
-|BMI_catClass I Obese:StressHigh   |    -0.37|     0.731|     -0.51| 6.13e-01|
-|BMI_catClass II Obese:StressHigh  |    -0.38|     0.733|     -0.52| 6.06e-01|
-|BMI_catClass III Obese:StressHigh |    -0.39|     0.733|     -0.53| 5.93e-01|
-|BMI_catNormal:GenderM             |     1.80|     1.078|      1.67| 9.51e-02|
-|BMI_catOverweight:GenderM         |     1.53|     1.076|      1.42| 1.55e-01|
-|BMI_catClass I Obese:GenderM      |     1.53|     1.076|      1.42| 1.56e-01|
-|BMI_catClass II Obese:GenderM     |     1.50|     1.077|      1.39| 1.64e-01|
-|BMI_catClass III Obese:GenderM    |     1.43|     1.077|      1.32| 1.85e-01|
+|(Intercept)                       |    -7.44|     0.779|     -9.55| 1.27e-21|
+|BMI_catNormal                     |     1.51|     0.778|      1.94| 5.25e-02|
+|BMI_catOverweight                 |     2.19|     0.776|      2.82| 4.81e-03|
+|BMI_catClass I Obese              |     2.78|     0.776|      3.58| 3.40e-04|
+|BMI_catClass II Obese             |     3.27|     0.777|      4.21| 2.51e-05|
+|BMI_catClass III Obese            |     3.76|     0.777|      4.84| 1.30e-06|
+|StressHigh                        |     1.03|     0.828|      1.24| 2.14e-01|
+|GenderM                           |     0.51|     0.748|      0.69| 4.93e-01|
+|age                               |     0.05|     0.001|     39.26| 0.00e+00|
+|Race.EthnicityAsian               |     0.76|     0.144|      5.27| 1.34e-07|
+|Race.EthnicityBlack               |     0.47|     0.069|      6.80| 1.02e-11|
+|Race.EthnicityHispanic/Latino     |     0.40|     0.112|      3.56| 3.76e-04|
+|Race.EthnicityOther               |     0.00|     0.089|      0.05| 9.60e-01|
+|disadvantage13_17_qrtl            |     0.15|     0.015|      9.49| 2.37e-21|
+|BMI_catNormal:StressHigh          |    -0.76|     0.833|     -0.91| 3.63e-01|
+|BMI_catOverweight:StressHigh      |    -0.83|     0.831|     -1.00| 3.18e-01|
+|BMI_catClass I Obese:StressHigh   |    -0.71|     0.830|     -0.86| 3.91e-01|
+|BMI_catClass II Obese:StressHigh  |    -0.69|     0.832|     -0.84| 4.04e-01|
+|BMI_catClass III Obese:StressHigh |    -0.72|     0.832|     -0.87| 3.85e-01|
+|BMI_catNormal:GenderM             |     0.08|     0.754|      0.11| 9.12e-01|
+|BMI_catOverweight:GenderM         |    -0.24|     0.751|     -0.32| 7.48e-01|
+|BMI_catClass I Obese:GenderM      |    -0.25|     0.751|     -0.33| 7.42e-01|
+|BMI_catClass II Obese:GenderM     |    -0.28|     0.752|     -0.37| 7.08e-01|
+|BMI_catClass III Obese:GenderM    |    -0.36|     0.753|     -0.47| 6.36e-01|
 
 ``` r
 anova(obesity.glm5,test="Chisq") %>% tidy %>%
@@ -1656,15 +1656,15 @@ Table: Logistic regression of obesity on diabetes, with stress as a modifier and
 
 |term                   | df| deviance| df.residual| residual.deviance|  p.value|
 |:----------------------|--:|--------:|-----------:|-----------------:|--------:|
-|NULL                   | NA|       NA|       36392|             31591|       NA|
-|BMI_cat                |  5|     1984|       36387|             29608| 0.00e+00|
-|Stress                 |  1|       45|       36386|             29562| 1.70e-11|
-|Gender                 |  1|      195|       36385|             29367| 2.38e-44|
-|age                    |  1|     1659|       36384|             27708| 0.00e+00|
-|Race.Ethnicity         |  4|      123|       36380|             27585| 1.26e-25|
-|disadvantage13_17_qrtl |  1|       88|       36379|             27498| 8.04e-21|
-|BMI_cat:Stress         |  5|        3|       36374|             27494| 6.49e-01|
-|BMI_cat:Gender         |  5|       13|       36369|             27481| 2.21e-02|
+|NULL                   | NA|       NA|       36356|             31555|       NA|
+|BMI_cat                |  5|     1854|       36351|             29702| 0.00e+00|
+|Stress                 |  1|       49|       36350|             29653| 3.06e-12|
+|Gender                 |  1|      190|       36349|             29463| 3.73e-43|
+|age                    |  1|     1651|       36348|             27812| 0.00e+00|
+|Race.Ethnicity         |  4|      118|       36344|             27695| 1.70e-24|
+|disadvantage13_17_qrtl |  1|       91|       36343|             27603| 1.25e-21|
+|BMI_cat:Stress         |  5|        4|       36338|             27599| 5.70e-01|
+|BMI_cat:Gender         |  5|       15|       36333|             27584| 8.44e-03|
 
 ### Diabetes Rates by Quartiles
 
@@ -1688,38 +1688,38 @@ Table: Diabetes Rates by BMI and Stress Quartile
 
 |BMI_cat.obese |Stress.quartile |Gender | NonDiabetes| Diabetes| Total| Percent|
 |:-------------|:---------------|:------|-----------:|--------:|-----:|-------:|
-|Underweight   |Q1              |F      |          70|        3|    73|    4.11|
-|Normal        |Q1              |F      |        2760|      114|  2874|    3.97|
-|Overweight    |Q1              |F      |        2560|      229|  2789|    8.21|
-|Obese         |Q1              |F      |        3121|      757|  3878|   19.52|
-|Underweight   |Q2              |F      |          81|        3|    84|    3.57|
-|Normal        |Q2              |F      |        2120|      107|  2227|    4.80|
-|Overweight    |Q2              |F      |        2024|      222|  2246|    9.88|
-|Obese         |Q2              |F      |        2779|      840|  3619|   23.21|
-|Underweight   |Q3              |F      |          30|        2|    32|    6.25|
-|Normal        |Q3              |F      |         631|       28|   659|    4.25|
-|Overweight    |Q3              |F      |         599|       80|   679|   11.78|
-|Obese         |Q3              |F      |         960|      344|  1304|   26.38|
-|Underweight   |Q4              |F      |           3|        0|     3|    0.00|
-|Normal        |Q4              |F      |          70|        6|    76|    7.89|
-|Overweight    |Q4              |F      |          72|       10|    82|   12.20|
-|Obese         |Q4              |F      |         113|       34|   147|   23.13|
-|Underweight   |Q1              |M      |          28|        0|    28|    0.00|
-|Normal        |Q1              |M      |        1815|      154|  1969|    7.82|
-|Overweight    |Q1              |M      |        3297|      494|  3791|   13.03|
-|Obese         |Q1              |M      |        2911|      955|  3866|   24.70|
-|Underweight   |Q2              |M      |          45|        1|    46|    2.17|
-|Normal        |Q2              |M      |        1308|      121|  1429|    8.47|
-|Overweight    |Q2              |M      |        2338|      350|  2688|   13.02|
-|Obese         |Q2              |M      |        2145|      859|  3004|   28.59|
-|Underweight   |Q3              |M      |          15|        0|    15|    0.00|
-|Normal        |Q3              |M      |         330|       36|   366|    9.84|
-|Overweight    |Q3              |M      |         486|       97|   583|   16.64|
-|Obese         |Q3              |M      |         567|      244|   811|   30.09|
-|Underweight   |Q4              |M      |           2|        0|     2|    0.00|
-|Normal        |Q4              |M      |          38|       10|    48|   20.83|
-|Overweight    |Q4              |M      |          40|       12|    52|   23.08|
-|Obese         |Q4              |M      |          61|       29|    90|   32.22|
+|Underweight   |Q1              |F      |          91|        3|    94|    3.19|
+|Normal        |Q1              |F      |        2745|      119|  2864|    4.16|
+|Overweight    |Q1              |F      |        2515|      236|  2751|    8.58|
+|Obese         |Q1              |F      |        3158|      744|  3902|   19.07|
+|Underweight   |Q2              |F      |         123|        0|   123|    0.00|
+|Normal        |Q2              |F      |        2086|      116|  2202|    5.27|
+|Overweight    |Q2              |F      |        2016|      223|  2239|    9.96|
+|Obese         |Q2              |F      |        2772|      832|  3604|   23.09|
+|Underweight   |Q3              |F      |          37|        3|    40|    7.50|
+|Normal        |Q3              |F      |         624|       27|   651|    4.15|
+|Overweight    |Q3              |F      |         602|       80|   682|   11.73|
+|Obese         |Q3              |F      |         949|      344|  1293|   26.61|
+|Underweight   |Q4              |F      |           5|        0|     5|    0.00|
+|Normal        |Q4              |F      |          68|        8|    76|   10.53|
+|Overweight    |Q4              |F      |          64|        8|    72|   11.11|
+|Obese         |Q4              |F      |         118|       34|   152|   22.37|
+|Underweight   |Q1              |M      |          46|        0|    46|    0.00|
+|Normal        |Q1              |M      |        1820|      167|  1987|    8.40|
+|Overweight    |Q1              |M      |        3256|      490|  3746|   13.08|
+|Obese         |Q1              |M      |        2929|      944|  3873|   24.37|
+|Underweight   |Q2              |M      |          54|        2|    56|    3.57|
+|Normal        |Q2              |M      |        1333|      134|  1467|    9.13|
+|Overweight    |Q2              |M      |        2266|      352|  2618|   13.45|
+|Obese         |Q2              |M      |        2168|      840|  3008|   27.93|
+|Underweight   |Q3              |M      |          17|        1|    18|    5.56|
+|Normal        |Q3              |M      |         338|       37|   375|    9.87|
+|Overweight    |Q3              |M      |         462|       89|   551|   16.15|
+|Obese         |Q3              |M      |         581|      249|   830|   30.00|
+|Underweight   |Q4              |M      |           4|        0|     4|    0.00|
+|Normal        |Q4              |M      |          38|        9|    47|   19.15|
+|Overweight    |Q4              |M      |          43|       15|    58|   25.86|
+|Obese         |Q4              |M      |          57|       27|    84|   32.14|
 
 ``` r
 ggplot(diabetes.bmi.stress.quartile.counts,
@@ -1762,22 +1762,22 @@ Table: Diabetes Rates by BMI and Stress
 
 |BMI_cat.obese |Stress |Gender | NonDiabetes| Diabetes| Total| Percent|
 |:-------------|:------|:------|-----------:|--------:|-----:|-------:|
-|Underweight   |Low    |F      |          90|        3|    93|    3.23|
-|Normal        |Low    |F      |        3301|      134|  3435|    3.90|
-|Overweight    |Low    |F      |        3054|      276|  3330|    8.29|
-|Obese         |Low    |F      |        3751|      925|  4676|   19.78|
-|Underweight   |High   |F      |          94|        5|    99|    5.05|
-|Normal        |High   |F      |        2280|      121|  2401|    5.04|
-|Overweight    |High   |F      |        2201|      265|  2466|   10.75|
-|Obese         |High   |F      |        3222|     1050|  4272|   24.58|
-|Underweight   |Low    |M      |          39|        0|    39|    0.00|
-|Normal        |Low    |M      |        2112|      180|  2292|    7.85|
-|Overweight    |Low    |M      |        3822|      585|  4407|   13.27|
-|Obese         |Low    |M      |        3416|     1131|  4547|   24.87|
-|Underweight   |High   |M      |          51|        1|    52|    1.92|
-|Normal        |High   |M      |        1379|      141|  1520|    9.28|
-|Overweight    |High   |M      |        2339|      368|  2707|   13.59|
-|Obese         |High   |M      |        2268|      956|  3224|   29.65|
+|Underweight   |Low    |F      |         116|        3|   119|    2.52|
+|Normal        |Low    |F      |        3283|      140|  3423|    4.09|
+|Overweight    |Low    |F      |        2995|      283|  3278|    8.63|
+|Obese         |Low    |F      |        3803|      911|  4714|   19.32|
+|Underweight   |High   |F      |         140|        3|   143|    2.10|
+|Normal        |High   |F      |        2240|      130|  2370|    5.49|
+|Overweight    |High   |F      |        2202|      264|  2466|   10.71|
+|Obese         |High   |F      |        3194|     1043|  4237|   24.62|
+|Underweight   |Low    |M      |          58|        0|    58|    0.00|
+|Normal        |Low    |M      |        2118|      196|  2314|    8.47|
+|Overweight    |Low    |M      |        3759|      575|  4334|   13.27|
+|Obese         |Low    |M      |        3448|     1121|  4569|   24.54|
+|Underweight   |High   |M      |          63|        3|    66|    4.54|
+|Normal        |High   |M      |        1411|      151|  1562|    9.67|
+|Overweight    |High   |M      |        2268|      371|  2639|   14.06|
+|Obese         |High   |M      |        2287|      939|  3226|   29.11|
 
 ``` r
 ggplot(diabetes.bmi.stress.gender.counts,
@@ -1819,10 +1819,10 @@ Table: Logistic regression of obese vs non-obese on diabetes
 
 |term                    | estimate| std.error| statistic|  p.value|
 |:-----------------------|--------:|---------:|---------:|--------:|
-|(Intercept)             |    -3.33|     0.247|    -13.48| 2.01e-41|
-|BMI_cat.obeseNormal     |     0.69|     0.249|      2.77| 5.65e-03|
-|BMI_cat.obeseOverweight |     1.40|     0.248|      5.66| 1.55e-08|
-|BMI_cat.obeseObese      |     2.26|     0.247|      9.15| 5.78e-20|
+|(Intercept)             |    -3.74|     0.337|    -11.07| 1.68e-28|
+|BMI_cat.obeseNormal     |     1.05|     0.340|      3.09| 2.02e-03|
+|BMI_cat.obeseOverweight |     1.72|     0.338|      5.08| 3.85e-07|
+|BMI_cat.obeseObese      |     2.58|     0.338|      7.64| 2.16e-14|
 
 ``` r
 anova(obesity.glm1,test="Chisq") %>% tidy %>%
@@ -1835,8 +1835,8 @@ Table: Logistic regression of obesity on diabetes,
 
 |term          | df| deviance| df.residual| residual.deviance| p.value|
 |:-------------|--:|--------:|-----------:|-----------------:|-------:|
-|NULL          | NA|       NA|       61792|             55529|      NA|
-|BMI_cat.obese |  3|     3017|       61789|             52512|       0|
+|NULL          | NA|       NA|       39517|             34113|      NA|
+|BMI_cat.obese |  3|     1793|       39514|             32320|       0|
 
 ``` r
 #adding in stress as a modifier
@@ -1855,14 +1855,14 @@ Table: Logistic regression of obesity on diabetes, with stress as a modifier
 
 |term                               | estimate| std.error| statistic|  p.value|
 |:----------------------------------|--------:|---------:|---------:|--------:|
-|(Intercept)                        |    -3.76|     0.581|     -6.47| 9.72e-11|
-|BMI_cat.obeseNormal                |     0.91|     0.584|      1.56| 1.18e-01|
-|BMI_cat.obeseOverweight            |     1.68|     0.582|      2.89| 3.84e-03|
-|BMI_cat.obeseObese                 |     2.51|     0.582|      4.32| 1.57e-05|
-|StressHigh                         |     0.58|     0.715|      0.81| 4.20e-01|
-|BMI_cat.obeseNormal:StressHigh     |    -0.37|     0.720|     -0.51| 6.12e-01|
-|BMI_cat.obeseOverweight:StressHigh |    -0.47|     0.717|     -0.65| 5.13e-01|
-|BMI_cat.obeseObese:StressHigh      |    -0.33|     0.716|     -0.47| 6.41e-01|
+|(Intercept)                        |    -4.06|     0.582|     -6.97| 3.07e-12|
+|BMI_cat.obeseNormal                |     1.28|     0.585|      2.19| 2.82e-02|
+|BMI_cat.obeseOverweight            |     2.00|     0.583|      3.42| 6.18e-04|
+|BMI_cat.obeseObese                 |     2.79|     0.583|      4.78| 1.71e-06|
+|StressHigh                         |     0.54|     0.715|      0.75| 4.51e-01|
+|BMI_cat.obeseNormal:StressHigh     |    -0.33|     0.719|     -0.45| 6.50e-01|
+|BMI_cat.obeseOverweight:StressHigh |    -0.43|     0.717|     -0.60| 5.51e-01|
+|BMI_cat.obeseObese:StressHigh      |    -0.28|     0.715|     -0.40| 6.91e-01|
 
 ``` r
 anova(obesity.glm2,test="Chisq") %>% tidy %>%
@@ -1875,10 +1875,10 @@ Table: Logistic regression of obesity on diabetes, with stress as a modifier
 
 |term                 | df| deviance| df.residual| residual.deviance|  p.value|
 |:--------------------|--:|--------:|-----------:|-----------------:|--------:|
-|NULL                 | NA|       NA|       39559|             34154|       NA|
-|BMI_cat.obese        |  3|     1919|       39556|             32235| 0.00e+00|
-|Stress               |  1|       51|       39555|             32185| 1.11e-12|
-|BMI_cat.obese:Stress |  3|        4|       39552|             32180| 2.22e-01|
+|NULL                 | NA|       NA|       39517|             34113|       NA|
+|BMI_cat.obese        |  3|     1793|       39514|             32320| 0.00e+00|
+|Stress               |  1|       55|       39513|             32265| 9.53e-14|
+|BMI_cat.obese:Stress |  3|        5|       39510|             32260| 1.83e-01|
 
 ``` r
 #adding in age and gender as covariates as a modifier
@@ -1897,19 +1897,19 @@ Table: Logistic regression of obesity on diabetes, with stress as a modifier and
 
 |term                               | estimate| std.error| statistic|  p.value|
 |:----------------------------------|--------:|---------:|---------:|--------:|
-|(Intercept)                        |    -5.80|     0.602|     -9.64| 5.23e-22|
-|BMI_cat.obeseNormal                |     0.39|     0.603|      0.64| 5.22e-01|
-|BMI_cat.obeseOverweight            |     1.14|     0.600|      1.90| 5.76e-02|
-|BMI_cat.obeseObese                 |     2.18|     0.599|      3.64| 2.68e-04|
-|StressHigh                         |     0.72|     0.726|      0.99| 3.23e-01|
-|GenderM                            |    -1.23|     1.072|     -1.15| 2.50e-01|
-|age                                |     0.04|     0.001|     38.16| 0.00e+00|
-|BMI_cat.obeseNormal:StressHigh     |    -0.43|     0.732|     -0.58| 5.59e-01|
-|BMI_cat.obeseOverweight:StressHigh |    -0.51|     0.728|     -0.70| 4.86e-01|
-|BMI_cat.obeseObese:StressHigh      |    -0.37|     0.727|     -0.51| 6.09e-01|
-|BMI_cat.obeseNormal:GenderM        |     1.85|     1.075|      1.72| 8.61e-02|
-|BMI_cat.obeseOverweight:GenderM    |     1.50|     1.073|      1.40| 1.61e-01|
-|BMI_cat.obeseObese:GenderM         |     1.34|     1.072|      1.25| 2.12e-01|
+|(Intercept)                        |    -6.36|     0.636|    -10.00| 1.51e-23|
+|BMI_cat.obeseNormal                |     1.01|     0.637|      1.58| 1.13e-01|
+|BMI_cat.obeseOverweight            |     1.73|     0.635|      2.72| 6.43e-03|
+|BMI_cat.obeseObese                 |     2.73|     0.633|      4.31| 1.60e-05|
+|StressHigh                         |     0.59|     0.719|      0.82| 4.14e-01|
+|GenderM                            |     0.29|     0.721|      0.40| 6.91e-01|
+|age                                |     0.04|     0.001|     38.21| 0.00e+00|
+|BMI_cat.obeseNormal:StressHigh     |    -0.29|     0.724|     -0.41| 6.85e-01|
+|BMI_cat.obeseOverweight:StressHigh |    -0.38|     0.721|     -0.53| 6.00e-01|
+|BMI_cat.obeseObese:StressHigh      |    -0.23|     0.720|     -0.32| 7.53e-01|
+|BMI_cat.obeseNormal:GenderM        |     0.33|     0.726|      0.45| 6.50e-01|
+|BMI_cat.obeseOverweight:GenderM    |    -0.02|     0.724|     -0.02| 9.80e-01|
+|BMI_cat.obeseObese:GenderM         |    -0.20|     0.722|     -0.28| 7.83e-01|
 
 ``` r
 anova(obesity.glm3,test="Chisq") %>% tidy %>%
@@ -1922,13 +1922,13 @@ Table: Logistic regression of obesity on diabetes, with stress as a modifier and
 
 |term                 | df| deviance| df.residual| residual.deviance|  p.value|
 |:--------------------|--:|--------:|-----------:|-----------------:|--------:|
-|NULL                 | NA|       NA|       39559|             34154|       NA|
-|BMI_cat.obese        |  3|     1919|       39556|             32235| 0.00e+00|
-|Stress               |  1|       51|       39555|             32185| 1.11e-12|
-|Gender               |  1|      154|       39554|             32031| 2.02e-35|
-|age                  |  1|     1647|       39553|             30384| 0.00e+00|
-|BMI_cat.obese:Stress |  3|        5|       39550|             30379| 1.70e-01|
-|BMI_cat.obese:Gender |  3|       33|       39547|             30346| 4.06e-07|
+|NULL                 | NA|       NA|       39517|             34113|       NA|
+|BMI_cat.obese        |  3|     1793|       39514|             32320| 0.00e+00|
+|Stress               |  1|       55|       39513|             32265| 9.53e-14|
+|Gender               |  1|      153|       39512|             32112| 3.93e-35|
+|age                  |  1|     1647|       39511|             30464| 0.00e+00|
+|BMI_cat.obese:Stress |  3|        6|       39508|             30458| 1.08e-01|
+|BMI_cat.obese:Gender |  3|       34|       39505|             30424| 1.64e-07|
 
 ``` r
 #adding in race and ethnicity
@@ -1947,23 +1947,23 @@ Table: Logistic regression of obesity on diabetes, with stress as a modifier and
 
 |term                               | estimate| std.error| statistic|  p.value|
 |:----------------------------------|--------:|---------:|---------:|--------:|
-|(Intercept)                        |    -5.95|     0.601|     -9.89| 4.54e-23|
-|BMI_cat.obeseNormal                |     0.39|     0.602|      0.64| 5.23e-01|
-|BMI_cat.obeseOverweight            |     1.14|     0.600|      1.90| 5.74e-02|
-|BMI_cat.obeseObese                 |     2.18|     0.598|      3.64| 2.72e-04|
-|StressHigh                         |     0.72|     0.726|      1.00| 3.19e-01|
-|GenderM                            |    -1.23|     1.072|     -1.14| 2.52e-01|
-|age                                |     0.04|     0.001|     39.06| 0.00e+00|
-|Race.EthnicityAsian                |     0.73|     0.138|      5.33| 9.89e-08|
-|Race.EthnicityBlack                |     0.65|     0.063|     10.29| 7.50e-25|
-|Race.EthnicityHispanic/Latino      |     0.37|     0.107|      3.43| 6.12e-04|
-|Race.EthnicityOther                |     0.04|     0.085|      0.47| 6.39e-01|
-|BMI_cat.obeseNormal:StressHigh     |    -0.43|     0.732|     -0.59| 5.53e-01|
-|BMI_cat.obeseOverweight:StressHigh |    -0.52|     0.728|     -0.71| 4.75e-01|
-|BMI_cat.obeseObese:StressHigh      |    -0.38|     0.727|     -0.53| 5.99e-01|
-|BMI_cat.obeseNormal:GenderM        |     1.84|     1.076|      1.71| 8.78e-02|
-|BMI_cat.obeseOverweight:GenderM    |     1.50|     1.074|      1.40| 1.62e-01|
-|BMI_cat.obeseObese:GenderM         |     1.34|     1.073|      1.25| 2.10e-01|
+|(Intercept)                        |    -6.49|     0.637|    -10.20| 1.93e-24|
+|BMI_cat.obeseNormal                |     1.00|     0.637|      1.57| 1.16e-01|
+|BMI_cat.obeseOverweight            |     1.72|     0.635|      2.71| 6.72e-03|
+|BMI_cat.obeseObese                 |     2.72|     0.634|      4.29| 1.80e-05|
+|StressHigh                         |     0.59|     0.719|      0.82| 4.11e-01|
+|GenderM                            |     0.30|     0.722|      0.42| 6.76e-01|
+|age                                |     0.04|     0.001|     39.08| 0.00e+00|
+|Race.EthnicityAsian                |     0.65|     0.138|      4.72| 2.35e-06|
+|Race.EthnicityBlack                |     0.65|     0.063|     10.37| 3.43e-25|
+|Race.EthnicityHispanic/Latino      |     0.37|     0.107|      3.43| 6.01e-04|
+|Race.EthnicityOther                |     0.05|     0.084|      0.54| 5.92e-01|
+|BMI_cat.obeseNormal:StressHigh     |    -0.30|     0.724|     -0.41| 6.79e-01|
+|BMI_cat.obeseOverweight:StressHigh |    -0.39|     0.721|     -0.54| 5.87e-01|
+|BMI_cat.obeseObese:StressHigh      |    -0.23|     0.720|     -0.33| 7.44e-01|
+|BMI_cat.obeseNormal:GenderM        |     0.31|     0.727|      0.43| 6.70e-01|
+|BMI_cat.obeseOverweight:GenderM    |    -0.03|     0.724|     -0.04| 9.71e-01|
+|BMI_cat.obeseObese:GenderM         |    -0.20|     0.723|     -0.28| 7.81e-01|
 
 ``` r
 anova(obesity.glm4,test="Chisq") %>% tidy %>%
@@ -1976,14 +1976,14 @@ Table: Logistic regression of obesity on diabetes, with stress as a modifier and
 
 |term                 | df| deviance| df.residual| residual.deviance|  p.value|
 |:--------------------|--:|--------:|-----------:|-----------------:|--------:|
-|NULL                 | NA|       NA|       39559|             34154|       NA|
-|BMI_cat.obese        |  3|     1919|       39556|             32235| 0.00e+00|
-|Stress               |  1|       51|       39555|             32185| 1.11e-12|
-|Gender               |  1|      154|       39554|             32031| 2.02e-35|
-|age                  |  1|     1647|       39553|             30384| 0.00e+00|
-|Race.Ethnicity       |  4|      130|       39549|             30254| 4.61e-27|
-|BMI_cat.obese:Stress |  3|        5|       39546|             30249| 1.68e-01|
-|BMI_cat.obese:Gender |  3|       30|       39543|             30219| 1.10e-06|
+|NULL                 | NA|       NA|       39517|             34113|       NA|
+|BMI_cat.obese        |  3|     1793|       39514|             32320| 0.00e+00|
+|Stress               |  1|       55|       39513|             32265| 9.53e-14|
+|Gender               |  1|      153|       39512|             32112| 3.93e-35|
+|age                  |  1|     1647|       39511|             30464| 0.00e+00|
+|Race.Ethnicity       |  4|      126|       39507|             30338| 2.35e-26|
+|BMI_cat.obese:Stress |  3|        6|       39504|             30332| 9.34e-02|
+|BMI_cat.obese:Gender |  3|       32|       39501|             30300| 5.32e-07|
 
 ``` r
 glm(Type2Diabetes~BMI_cat.obese+Stress+Stress:BMI_cat.obese+Gender+BMI_cat.obese:Gender+age+Race.Ethnicity+disadvantage13_17_qrtl, 
@@ -2001,24 +2001,24 @@ Table: Logistic regression of obesity on diabetes, with stress as a modifier and
 
 |term                               | estimate| std.error| statistic|  p.value|
 |:----------------------------------|--------:|---------:|---------:|--------:|
-|(Intercept)                        |    -6.24|     0.607|    -10.27| 9.91e-25|
-|BMI_cat.obeseNormal                |     0.36|     0.607|      0.59| 5.52e-01|
-|BMI_cat.obeseOverweight            |     1.06|     0.604|      1.75| 8.02e-02|
-|BMI_cat.obeseObese                 |     2.09|     0.603|      3.47| 5.12e-04|
-|StressHigh                         |     0.68|     0.728|      0.94| 3.47e-01|
-|GenderM                            |    -1.26|     1.074|     -1.17| 2.42e-01|
+|(Intercept)                        |    -7.32|     0.778|     -9.41| 5.04e-21|
+|BMI_cat.obeseNormal                |     1.50|     0.778|      1.93| 5.32e-02|
+|BMI_cat.obeseOverweight            |     2.18|     0.776|      2.81| 4.93e-03|
+|BMI_cat.obeseObese                 |     3.17|     0.775|      4.10| 4.20e-05|
+|StressHigh                         |     1.02|     0.828|      1.23| 2.18e-01|
+|GenderM                            |     0.50|     0.748|      0.67| 5.06e-01|
 |age                                |     0.04|     0.001|     38.11| 0.00e+00|
-|Race.EthnicityAsian                |     0.76|     0.143|      5.28| 1.29e-07|
-|Race.EthnicityBlack                |     0.48|     0.068|      7.08| 1.48e-12|
-|Race.EthnicityHispanic/Latino      |     0.36|     0.111|      3.25| 1.17e-03|
-|Race.EthnicityOther                |     0.01|     0.088|      0.11| 9.13e-01|
-|disadvantage13_17_qrtl             |     0.16|     0.015|     10.31| 6.63e-25|
-|BMI_cat.obeseNormal:StressHigh     |    -0.42|     0.734|     -0.57| 5.67e-01|
-|BMI_cat.obeseOverweight:StressHigh |    -0.50|     0.731|     -0.68| 4.97e-01|
-|BMI_cat.obeseObese:StressHigh      |    -0.36|     0.729|     -0.49| 6.23e-01|
-|BMI_cat.obeseNormal:GenderM        |     1.82|     1.078|      1.69| 9.14e-02|
-|BMI_cat.obeseOverweight:GenderM    |     1.55|     1.076|      1.44| 1.48e-01|
-|BMI_cat.obeseObese:GenderM         |     1.39|     1.075|      1.29| 1.96e-01|
+|Race.EthnicityAsian                |     0.67|     0.144|      4.68| 2.84e-06|
+|Race.EthnicityBlack                |     0.48|     0.068|      7.05| 1.83e-12|
+|Race.EthnicityHispanic/Latino      |     0.36|     0.111|      3.27| 1.09e-03|
+|Race.EthnicityOther                |     0.02|     0.088|      0.18| 8.58e-01|
+|disadvantage13_17_qrtl             |     0.16|     0.015|     10.45| 1.44e-25|
+|BMI_cat.obeseNormal:StressHigh     |    -0.75|     0.833|     -0.91| 3.65e-01|
+|BMI_cat.obeseOverweight:StressHigh |    -0.83|     0.830|     -0.99| 3.20e-01|
+|BMI_cat.obeseObese:StressHigh      |    -0.69|     0.829|     -0.83| 4.08e-01|
+|BMI_cat.obeseNormal:GenderM        |     0.10|     0.753|      0.13| 8.93e-01|
+|BMI_cat.obeseOverweight:GenderM    |    -0.22|     0.750|     -0.29| 7.71e-01|
+|BMI_cat.obeseObese:GenderM         |    -0.38|     0.749|     -0.51| 6.09e-01|
 
 ``` r
 anova(obesity.glm5,test="Chisq") %>% tidy %>%
@@ -2031,15 +2031,15 @@ Table: Logistic regression of obesity on diabetes, with stress as a modifier and
 
 |term                   | df| deviance| df.residual| residual.deviance|  p.value|
 |:----------------------|--:|--------:|-----------:|-----------------:|--------:|
-|NULL                   | NA|       NA|       36392|             31591|       NA|
-|BMI_cat.obese          |  3|     1754|       36389|             29837| 0.00e+00|
-|Stress                 |  1|       51|       36388|             29786| 7.45e-13|
-|Gender                 |  1|      141|       36387|             29645| 1.49e-32|
-|age                    |  1|     1522|       36386|             28122| 0.00e+00|
-|Race.Ethnicity         |  4|      124|       36382|             27998| 6.22e-26|
-|disadvantage13_17_qrtl |  1|      108|       36381|             27890| 3.11e-25|
-|BMI_cat.obese:Stress   |  3|        5|       36378|             27886| 1.95e-01|
-|BMI_cat.obese:Gender   |  3|       24|       36375|             27862| 3.17e-05|
+|NULL                   | NA|       NA|       36356|             31555|       NA|
+|BMI_cat.obese          |  3|     1637|       36353|             29919| 0.00e+00|
+|Stress                 |  1|       56|       36352|             29863| 6.92e-14|
+|Gender                 |  1|      140|       36351|             29723| 2.69e-32|
+|age                    |  1|     1520|       36350|             28202| 0.00e+00|
+|Race.Ethnicity         |  4|      121|       36346|             28082| 3.83e-25|
+|disadvantage13_17_qrtl |  1|      112|       36345|             27970| 4.42e-26|
+|BMI_cat.obese:Stress   |  3|        5|       36342|             27965| 1.41e-01|
+|BMI_cat.obese:Gender   |  3|       27|       36339|             27938| 6.91e-06|
 
 
 ## Logistic Regressions for Obese/Non-Obese - Stress as Linear Covariate
@@ -2063,18 +2063,18 @@ Table: Logistic regression of obese vs non-obese on diabetes, with continuous st
 
 |term                            | estimate| std.error| statistic|  p.value|
 |:-------------------------------|--------:|---------:|---------:|--------:|
-|(Intercept)                     |    -5.63|     0.096|    -58.67| 0.00e+00|
-|BMI_cat.Ob.NonObObese           |     1.33|     0.069|     19.36| 1.54e-83|
-|Stress_d1                       |     0.04|     0.007|      5.82| 5.84e-09|
-|GenderM                         |     0.46|     0.050|      9.06| 1.35e-19|
-|age                             |     0.04|     0.001|     39.00| 0.00e+00|
-|Race.EthnicityAsian             |     0.71|     0.142|      4.97| 6.83e-07|
-|Race.EthnicityBlack             |     0.50|     0.068|      7.34| 2.09e-13|
-|Race.EthnicityHispanic/Latino   |     0.35|     0.111|      3.19| 1.40e-03|
-|Race.EthnicityOther             |     0.01|     0.088|      0.12| 9.03e-01|
-|disadvantage13_17_qrtl          |     0.15|     0.015|      9.93| 3.04e-23|
-|BMI_cat.Ob.NonObObese:Stress_d1 |     0.01|     0.009|      0.94| 3.46e-01|
-|BMI_cat.Ob.NonObObese:GenderM   |    -0.32|     0.064|     -5.03| 5.03e-07|
+|(Intercept)                     |    -5.59|     0.095|    -58.60| 0.00e+00|
+|BMI_cat.Ob.NonObObese           |     1.28|     0.068|     18.74| 2.25e-78|
+|Stress_d1                       |     0.04|     0.007|      5.77| 7.87e-09|
+|GenderM                         |     0.46|     0.050|      9.26| 2.03e-20|
+|age                             |     0.04|     0.001|     38.93| 0.00e+00|
+|Race.EthnicityAsian             |     0.63|     0.143|      4.41| 1.05e-05|
+|Race.EthnicityBlack             |     0.50|     0.068|      7.32| 2.42e-13|
+|Race.EthnicityHispanic/Latino   |     0.35|     0.111|      3.20| 1.39e-03|
+|Race.EthnicityOther             |     0.02|     0.088|      0.17| 8.63e-01|
+|disadvantage13_17_qrtl          |     0.15|     0.015|     10.13| 4.11e-24|
+|BMI_cat.Ob.NonObObese:Stress_d1 |     0.01|     0.009|      1.21| 2.28e-01|
+|BMI_cat.Ob.NonObObese:GenderM   |    -0.34|     0.063|     -5.39| 7.12e-08|
 
 ``` r
 anova(obesity.glm4,test="Chisq") %>% tidy %>%
@@ -2087,15 +2087,15 @@ Table: Logistic regression of obese vs non-obese on diabetes, with continuous st
 
 |term                       | df| deviance| df.residual| residual.deviance|  p.value|
 |:--------------------------|--:|--------:|-----------:|-----------------:|--------:|
-|NULL                       | NA|       NA|       36392|             31591|       NA|
-|BMI_cat.Ob.NonOb           |  1|     1553|       36391|             30038| 0.00e+00|
-|Stress_d1                  |  1|       45|       36390|             29992| 1.54e-11|
-|Gender                     |  1|      176|       36389|             29816| 3.85e-40|
-|age                        |  1|     1617|       36388|             28199| 0.00e+00|
-|Race.Ethnicity             |  4|      125|       36384|             28074| 4.63e-26|
-|disadvantage13_17_qrtl     |  1|      100|       36383|             27974| 1.34e-23|
-|BMI_cat.Ob.NonOb:Stress_d1 |  1|        2|       36382|             27972| 1.86e-01|
-|BMI_cat.Ob.NonOb:Gender    |  1|       25|       36381|             27947| 4.65e-07|
+|NULL                       | NA|       NA|       36356|             31555|       NA|
+|BMI_cat.Ob.NonOb           |  1|     1444|       36355|             30111| 0.00e+00|
+|Stress_d1                  |  1|       48|       36354|             30063| 4.06e-12|
+|Gender                     |  1|      172|       36353|             29891| 2.22e-39|
+|age                        |  1|     1609|       36352|             28282| 0.00e+00|
+|Race.Ethnicity             |  4|      122|       36348|             28159| 1.85e-25|
+|disadvantage13_17_qrtl     |  1|      104|       36347|             28055| 1.66e-24|
+|BMI_cat.Ob.NonOb:Stress_d1 |  1|        3|       36346|             28052| 1.06e-01|
+|BMI_cat.Ob.NonOb:Gender    |  1|       29|       36345|             28023| 6.49e-08|
 
 ## Logistic Regressions for Obese/Non-Obese - Stress as Discrete Covariate
 
@@ -2118,48 +2118,48 @@ Table: Logistic regression of obese vs non-obese on diabetes, with discrete stre
 
 |term                                         | estimate| std.error| statistic|  p.value|
 |:--------------------------------------------|--------:|---------:|---------:|--------:|
-|(Intercept)                                  |    -5.52|     0.111|    -49.95| 0.00e+00|
-|BMI_cat.Ob.NonObObese                        |     1.28|     0.100|     12.82| 1.35e-37|
-|as.factor(Stress_d1)1                        |    -0.14|     0.106|     -1.32| 1.88e-01|
-|as.factor(Stress_d1)2                        |     0.01|     0.105|      0.09| 9.27e-01|
-|as.factor(Stress_d1)3                        |    -0.06|     0.117|     -0.55| 5.81e-01|
-|as.factor(Stress_d1)4                        |     0.06|     0.105|      0.58| 5.59e-01|
-|as.factor(Stress_d1)5                        |     0.07|     0.108|      0.67| 5.00e-01|
-|as.factor(Stress_d1)6                        |     0.07|     0.110|      0.66| 5.06e-01|
-|as.factor(Stress_d1)7                        |     0.14|     0.111|      1.28| 1.99e-01|
-|as.factor(Stress_d1)8                        |     0.09|     0.096|      0.95| 3.42e-01|
-|as.factor(Stress_d1)9                        |     0.18|     0.134|      1.36| 1.75e-01|
-|as.factor(Stress_d1)10                       |     0.50|     0.147|      3.38| 7.23e-04|
-|as.factor(Stress_d1)11                       |     0.41|     0.196|      2.09| 3.67e-02|
-|as.factor(Stress_d1)12                       |     0.79|     0.226|      3.52| 4.28e-04|
-|as.factor(Stress_d1)13                       |     0.92|     0.280|      3.29| 1.00e-03|
-|as.factor(Stress_d1)14                       |     1.55|     0.314|      4.94| 7.77e-07|
-|as.factor(Stress_d1)15                       |     0.57|     0.625|      0.91| 3.65e-01|
-|as.factor(Stress_d1)16                       |     0.57|     0.772|      0.73| 4.64e-01|
-|GenderM                                      |     0.46|     0.050|      9.13| 6.74e-20|
-|age                                          |     0.04|     0.001|     39.04| 0.00e+00|
-|Race.EthnicityAsian                          |     0.71|     0.142|      5.02| 5.26e-07|
+|(Intercept)                                  |    -5.49|     0.110|    -49.91| 0.00e+00|
+|BMI_cat.Ob.NonObObese                        |     1.26|     0.100|     12.62| 1.71e-36|
+|as.factor(Stress_d1)1                        |    -0.12|     0.105|     -1.13| 2.59e-01|
+|as.factor(Stress_d1)2                        |    -0.01|     0.105|     -0.06| 9.54e-01|
+|as.factor(Stress_d1)3                        |    -0.06|     0.116|     -0.48| 6.31e-01|
+|as.factor(Stress_d1)4                        |     0.08|     0.104|      0.81| 4.18e-01|
+|as.factor(Stress_d1)5                        |     0.06|     0.108|      0.55| 5.80e-01|
+|as.factor(Stress_d1)6                        |     0.07|     0.109|      0.64| 5.23e-01|
+|as.factor(Stress_d1)7                        |     0.24|     0.108|      2.21| 2.73e-02|
+|as.factor(Stress_d1)8                        |     0.10|     0.096|      0.99| 3.20e-01|
+|as.factor(Stress_d1)9                        |     0.19|     0.133|      1.43| 1.53e-01|
+|as.factor(Stress_d1)10                       |     0.49|     0.147|      3.34| 8.42e-04|
+|as.factor(Stress_d1)11                       |     0.24|     0.208|      1.17| 2.41e-01|
+|as.factor(Stress_d1)12                       |     0.67|     0.228|      2.94| 3.27e-03|
+|as.factor(Stress_d1)13                       |     0.97|     0.273|      3.54| 3.95e-04|
+|as.factor(Stress_d1)14                       |     1.50|     0.314|      4.78| 1.75e-06|
+|as.factor(Stress_d1)15                       |     0.61|     0.628|      0.98| 3.29e-01|
+|as.factor(Stress_d1)16                       |     0.90|     0.645|      1.40| 1.63e-01|
+|GenderM                                      |     0.46|     0.050|      9.30| 1.41e-20|
+|age                                          |     0.04|     0.001|     38.96| 0.00e+00|
+|Race.EthnicityAsian                          |     0.64|     0.143|      4.47| 7.81e-06|
 |Race.EthnicityBlack                          |     0.51|     0.068|      7.42| 1.20e-13|
-|Race.EthnicityHispanic/Latino                |     0.36|     0.111|      3.24| 1.20e-03|
-|Race.EthnicityOther                          |     0.01|     0.088|      0.17| 8.67e-01|
-|disadvantage13_17_qrtl                       |     0.15|     0.015|      9.81| 9.91e-23|
-|BMI_cat.Ob.NonObObese:as.factor(Stress_d1)1  |     0.08|     0.138|      0.60| 5.45e-01|
-|BMI_cat.Ob.NonObObese:as.factor(Stress_d1)2  |     0.02|     0.139|      0.14| 8.90e-01|
-|BMI_cat.Ob.NonObObese:as.factor(Stress_d1)3  |     0.19|     0.149|      1.28| 1.99e-01|
-|BMI_cat.Ob.NonObObese:as.factor(Stress_d1)4  |    -0.06|     0.137|     -0.43| 6.67e-01|
-|BMI_cat.Ob.NonObObese:as.factor(Stress_d1)5  |     0.07|     0.140|      0.52| 6.00e-01|
-|BMI_cat.Ob.NonObObese:as.factor(Stress_d1)6  |     0.19|     0.141|      1.32| 1.87e-01|
-|BMI_cat.Ob.NonObObese:as.factor(Stress_d1)7  |     0.27|     0.142|      1.91| 5.60e-02|
-|BMI_cat.Ob.NonObObese:as.factor(Stress_d1)8  |     0.15|     0.125|      1.21| 2.24e-01|
-|BMI_cat.Ob.NonObObese:as.factor(Stress_d1)9  |     0.28|     0.166|      1.71| 8.69e-02|
-|BMI_cat.Ob.NonObObese:as.factor(Stress_d1)10 |     0.12|     0.187|      0.62| 5.33e-01|
-|BMI_cat.Ob.NonObObese:as.factor(Stress_d1)11 |     0.08|     0.241|      0.34| 7.36e-01|
-|BMI_cat.Ob.NonObObese:as.factor(Stress_d1)12 |    -0.20|     0.284|     -0.70| 4.86e-01|
-|BMI_cat.Ob.NonObObese:as.factor(Stress_d1)13 |    -0.15|     0.363|     -0.42| 6.75e-01|
-|BMI_cat.Ob.NonObObese:as.factor(Stress_d1)14 |    -1.26|     0.466|     -2.70| 6.85e-03|
-|BMI_cat.Ob.NonObObese:as.factor(Stress_d1)15 |     0.09|     0.717|      0.13| 9.00e-01|
-|BMI_cat.Ob.NonObObese:as.factor(Stress_d1)16 |     0.07|     0.920|      0.08| 9.40e-01|
-|BMI_cat.Ob.NonObObese:GenderM                |    -0.32|     0.064|     -5.07| 3.92e-07|
+|Race.EthnicityHispanic/Latino                |     0.36|     0.111|      3.22| 1.27e-03|
+|Race.EthnicityOther                          |     0.02|     0.088|      0.22| 8.28e-01|
+|disadvantage13_17_qrtl                       |     0.15|     0.015|      9.99| 1.67e-23|
+|BMI_cat.Ob.NonObObese:as.factor(Stress_d1)1  |     0.04|     0.138|      0.28| 7.81e-01|
+|BMI_cat.Ob.NonObObese:as.factor(Stress_d1)2  |     0.04|     0.139|      0.29| 7.73e-01|
+|BMI_cat.Ob.NonObObese:as.factor(Stress_d1)3  |     0.16|     0.149|      1.09| 2.74e-01|
+|BMI_cat.Ob.NonObObese:as.factor(Stress_d1)4  |    -0.11|     0.137|     -0.79| 4.29e-01|
+|BMI_cat.Ob.NonObObese:as.factor(Stress_d1)5  |     0.08|     0.140|      0.57| 5.70e-01|
+|BMI_cat.Ob.NonObObese:as.factor(Stress_d1)6  |     0.20|     0.140|      1.42| 1.56e-01|
+|BMI_cat.Ob.NonObObese:as.factor(Stress_d1)7  |     0.13|     0.140|      0.93| 3.52e-01|
+|BMI_cat.Ob.NonObObese:as.factor(Stress_d1)8  |     0.14|     0.124|      1.13| 2.58e-01|
+|BMI_cat.Ob.NonObObese:as.factor(Stress_d1)9  |     0.28|     0.165|      1.72| 8.60e-02|
+|BMI_cat.Ob.NonObObese:as.factor(Stress_d1)10 |     0.13|     0.187|      0.67| 5.00e-01|
+|BMI_cat.Ob.NonObObese:as.factor(Stress_d1)11 |     0.29|     0.249|      1.16| 2.45e-01|
+|BMI_cat.Ob.NonObObese:as.factor(Stress_d1)12 |     0.02|     0.286|      0.07| 9.48e-01|
+|BMI_cat.Ob.NonObObese:as.factor(Stress_d1)13 |    -0.24|     0.359|     -0.68| 4.96e-01|
+|BMI_cat.Ob.NonObObese:as.factor(Stress_d1)14 |    -1.18|     0.466|     -2.53| 1.16e-02|
+|BMI_cat.Ob.NonObObese:as.factor(Stress_d1)15 |     0.05|     0.720|      0.06| 9.49e-01|
+|BMI_cat.Ob.NonObObese:as.factor(Stress_d1)16 |    -0.37|     0.843|     -0.44| 6.60e-01|
+|BMI_cat.Ob.NonObObese:GenderM                |    -0.34|     0.063|     -5.41| 6.34e-08|
 
 ``` r
 anova(obesity.glm4,test="Chisq") %>% tidy %>%
@@ -2172,15 +2172,15 @@ Table: Logistic regression of obese vs non-obese on diabetes, with discrete stre
 
 |term                                  | df| deviance| df.residual| residual.deviance|  p.value|
 |:-------------------------------------|--:|--------:|-----------:|-----------------:|--------:|
-|NULL                                  | NA|       NA|       36392|             31591|       NA|
-|BMI_cat.Ob.NonOb                      |  1|     1553|       36391|             30038| 0.00e+00|
-|as.factor(Stress_d1)                  | 16|       69|       36375|             29969| 1.37e-08|
-|Gender                                |  1|      175|       36374|             29793| 4.98e-40|
-|age                                   |  1|     1622|       36373|             28171| 0.00e+00|
-|Race.Ethnicity                        |  4|      126|       36369|             28045| 2.39e-26|
-|disadvantage13_17_qrtl                |  1|       98|       36368|             27946| 3.29e-23|
-|BMI_cat.Ob.NonOb:as.factor(Stress_d1) | 16|       21|       36352|             27925| 1.74e-01|
-|BMI_cat.Ob.NonOb:Gender               |  1|       26|       36351|             27899| 3.61e-07|
+|NULL                                  | NA|       NA|       36356|             31555|       NA|
+|BMI_cat.Ob.NonOb                      |  1|     1444|       36355|             30111| 0.00e+00|
+|as.factor(Stress_d1)                  | 16|       74|       36339|             30037| 1.96e-09|
+|Gender                                |  1|      172|       36338|             29866| 3.31e-39|
+|age                                   |  1|     1615|       36337|             28251| 0.00e+00|
+|Race.Ethnicity                        |  4|      123|       36333|             28128| 1.02e-25|
+|disadvantage13_17_qrtl                |  1|      102|       36332|             28025| 4.52e-24|
+|BMI_cat.Ob.NonOb:as.factor(Stress_d1) | 16|       20|       36316|             28005| 2.29e-01|
+|BMI_cat.Ob.NonOb:Gender               |  1|       29|       36315|             27976| 5.77e-08|
 
 
 ## Logistic Regressions for Obese/Non-Obese - Stress as Quartile
@@ -2204,22 +2204,22 @@ Table: Logistic regression of obese vs non-obese on diabetes, with discrete stre
 
 |term                                               | estimate| std.error| statistic|  p.value|
 |:--------------------------------------------------|--------:|---------:|---------:|--------:|
-|(Intercept)                                        |    -5.53|     0.092|    -60.32| 0.00e+00|
-|BMI_cat.Ob.NonObObese                              |     1.32|     0.060|     22.10| 0.00e+00|
-|as.factor(Stress.quartile)Q2                       |     0.12|     0.053|      2.19| 2.84e-02|
-|as.factor(Stress.quartile)Q3                       |     0.40|     0.081|      4.88| 1.07e-06|
-|as.factor(Stress.quartile)Q4                       |     1.08|     0.189|      5.72| 1.05e-08|
-|GenderM                                            |     0.46|     0.050|      9.09| 9.47e-20|
-|age                                                |     0.04|     0.001|     39.00| 0.00e+00|
-|Race.EthnicityAsian                                |     0.72|     0.142|      5.05| 4.40e-07|
-|Race.EthnicityBlack                                |     0.51|     0.068|      7.42| 1.15e-13|
-|Race.EthnicityHispanic/Latino                      |     0.36|     0.111|      3.23| 1.24e-03|
-|Race.EthnicityOther                                |     0.01|     0.088|      0.16| 8.76e-01|
-|disadvantage13_17_qrtl                             |     0.15|     0.015|      9.91| 3.61e-23|
-|BMI_cat.Ob.NonObObese:as.factor(Stress.quartile)Q2 |     0.13|     0.068|      1.87| 6.10e-02|
-|BMI_cat.Ob.NonObObese:as.factor(Stress.quartile)Q3 |     0.11|     0.101|      1.05| 2.92e-01|
-|BMI_cat.Ob.NonObObese:as.factor(Stress.quartile)Q4 |    -0.48|     0.247|     -1.94| 5.21e-02|
-|BMI_cat.Ob.NonObObese:GenderM                      |    -0.32|     0.064|     -5.07| 3.89e-07|
+|(Intercept)                                        |    -5.50|     0.091|    -60.24| 0.00e+00|
+|BMI_cat.Ob.NonObObese                              |     1.28|     0.059|     21.51| 0.00e+00|
+|as.factor(Stress.quartile)Q2                       |     0.13|     0.053|      2.43| 1.50e-02|
+|as.factor(Stress.quartile)Q3                       |     0.35|     0.082|      4.33| 1.48e-05|
+|as.factor(Stress.quartile)Q4                       |     1.11|     0.185|      5.99| 2.13e-09|
+|GenderM                                            |     0.46|     0.050|      9.28| 1.70e-20|
+|age                                                |     0.04|     0.001|     38.95| 0.00e+00|
+|Race.EthnicityAsian                                |     0.65|     0.143|      4.51| 6.52e-06|
+|Race.EthnicityBlack                                |     0.51|     0.068|      7.42| 1.20e-13|
+|Race.EthnicityHispanic/Latino                      |     0.36|     0.111|      3.24| 1.20e-03|
+|Race.EthnicityOther                                |     0.02|     0.088|      0.22| 8.23e-01|
+|disadvantage13_17_qrtl                             |     0.15|     0.015|     10.09| 5.90e-24|
+|BMI_cat.Ob.NonObObese:as.factor(Stress.quartile)Q2 |     0.12|     0.068|      1.73| 8.43e-02|
+|BMI_cat.Ob.NonObObese:as.factor(Stress.quartile)Q3 |     0.18|     0.101|      1.81| 7.01e-02|
+|BMI_cat.Ob.NonObObese:as.factor(Stress.quartile)Q4 |    -0.52|     0.245|     -2.10| 3.54e-02|
+|BMI_cat.Ob.NonObObese:GenderM                      |    -0.34|     0.063|     -5.43| 5.73e-08|
 
 ``` r
 anova(obesity.glm4,test="Chisq") %>% tidy %>%
@@ -2232,15 +2232,15 @@ Table: Logistic regression of obese vs non-obese on diabetes, with discrete stre
 
 |term                                        | df| deviance| df.residual| residual.deviance|  p.value|
 |:-------------------------------------------|--:|--------:|-----------:|-----------------:|--------:|
-|NULL                                        | NA|       NA|       36392|             31591|       NA|
-|BMI_cat.Ob.NonOb                            |  1|     1553|       36391|             30038| 0.00e+00|
-|as.factor(Stress.quartile)                  |  3|       52|       36388|             29986| 2.81e-11|
-|Gender                                      |  1|      176|       36387|             29809| 3.10e-40|
-|age                                         |  1|     1617|       36386|             28193| 0.00e+00|
-|Race.Ethnicity                              |  4|      127|       36382|             28065| 1.36e-26|
-|disadvantage13_17_qrtl                      |  1|      100|       36381|             27965| 1.46e-23|
-|BMI_cat.Ob.NonOb:as.factor(Stress.quartile) |  3|        9|       36378|             27956| 2.89e-02|
-|BMI_cat.Ob.NonOb:Gender                     |  1|       26|       36377|             27930| 3.59e-07|
+|NULL                                        | NA|       NA|       36356|             31555|       NA|
+|BMI_cat.Ob.NonOb                            |  1|     1444|       36355|             30111| 0.00e+00|
+|as.factor(Stress.quartile)                  |  3|       55|       36352|             30056| 7.11e-12|
+|Gender                                      |  1|      173|       36351|             29884| 1.89e-39|
+|age                                         |  1|     1610|       36350|             28274| 0.00e+00|
+|Race.Ethnicity                              |  4|      125|       36346|             28149| 5.47e-26|
+|disadvantage13_17_qrtl                      |  1|      104|       36345|             28045| 1.88e-24|
+|BMI_cat.Ob.NonOb:as.factor(Stress.quartile) |  3|       11|       36342|             28034| 9.33e-03|
+|BMI_cat.Ob.NonOb:Gender                     |  1|       30|       36341|             28004| 5.21e-08|
 
 ## Logistic Regressions for BMI as a Continuous Variable
 
@@ -2263,18 +2263,18 @@ Table: Logistic regression of BMI as a continuous variable on diabetes.
 
 |term                          | estimate| std.error| statistic|  p.value|
 |:-----------------------------|--------:|---------:|---------:|--------:|
-|(Intercept)                   |    -7.78|     0.145|    -53.54| 0.00e+00|
-|BMI                           |     0.09|     0.003|     26.41| 0.00e+00|
-|StressHigh                    |     0.16|     0.138|      1.14| 2.56e-01|
-|GenderM                       |     0.24|     0.141|      1.70| 8.98e-02|
-|age                           |     0.05|     0.001|     40.16| 0.00e+00|
-|Race.EthnicityAsian           |     0.81|     0.142|      5.67| 1.44e-08|
-|Race.EthnicityBlack           |     0.49|     0.069|      7.08| 1.40e-12|
-|Race.EthnicityHispanic/Latino |     0.41|     0.112|      3.67| 2.46e-04|
-|Race.EthnicityOther           |     0.00|     0.089|     -0.01| 9.89e-01|
-|disadvantage13_17_qrtl        |     0.14|     0.015|      9.02| 1.80e-19|
-|BMI:StressHigh                |     0.00|     0.004|      0.91| 3.62e-01|
-|BMI:GenderM                   |     0.00|     0.004|      0.57| 5.68e-01|
+|(Intercept)                   |    -7.61|     0.142|    -53.47| 0.00e+00|
+|BMI                           |     0.09|     0.003|     25.73| 0.00e+00|
+|StressHigh                    |     0.14|     0.135|      1.05| 2.91e-01|
+|GenderM                       |     0.33|     0.137|      2.43| 1.49e-02|
+|age                           |     0.05|     0.001|     40.04| 0.00e+00|
+|Race.EthnicityAsian           |     0.73|     0.143|      5.13| 2.91e-07|
+|Race.EthnicityBlack           |     0.49|     0.069|      7.05| 1.78e-12|
+|Race.EthnicityHispanic/Latino |     0.40|     0.112|      3.54| 4.01e-04|
+|Race.EthnicityOther           |     0.01|     0.089|      0.07| 9.46e-01|
+|disadvantage13_17_qrtl        |     0.14|     0.015|      9.22| 3.00e-20|
+|BMI:StressHigh                |     0.00|     0.004|      1.08| 2.79e-01|
+|BMI:GenderM                   |     0.00|     0.004|     -0.18| 8.57e-01|
 
 ``` r
 anova(obesity.glm4,test="Chisq") %>% tidy %>%
@@ -2287,15 +2287,15 @@ Table: Logistic regression of BMI as a continuous variable on diabetes.
 
 |term                   | df| deviance| df.residual| residual.deviance|  p.value|
 |:----------------------|--:|--------:|-----------:|-----------------:|--------:|
-|NULL                   | NA|       NA|       36392|             31591|       NA|
-|BMI                    |  1|     1815|       36391|             29776| 0.00e+00|
-|Stress                 |  1|       43|       36390|             29733| 4.83e-11|
-|Gender                 |  1|      236|       36389|             29497| 2.95e-53|
-|age                    |  1|     1753|       36388|             27744| 0.00e+00|
-|Race.Ethnicity         |  4|      122|       36384|             27622| 2.05e-25|
-|disadvantage13_17_qrtl |  1|       81|       36383|             27541| 2.67e-19|
-|BMI:Stress             |  1|        1|       36382|             27540| 3.76e-01|
-|BMI:Gender             |  1|        0|       36381|             27540| 5.68e-01|
+|NULL                   | NA|       NA|       36356|             31555|       NA|
+|BMI                    |  1|     1697|       36355|             29858| 0.00e+00|
+|Stress                 |  1|       46|       36354|             29813| 1.38e-11|
+|Gender                 |  1|      228|       36353|             29584| 1.47e-51|
+|age                    |  1|     1744|       36352|             27841| 0.00e+00|
+|Race.Ethnicity         |  4|      118|       36348|             27723| 1.69e-24|
+|disadvantage13_17_qrtl |  1|       84|       36347|             27639| 4.07e-20|
+|BMI:Stress             |  1|        1|       36346|             27638| 2.75e-01|
+|BMI:Gender             |  1|        0|       36345|             27637| 8.57e-01|
 
 
 # Summary of Covariates
@@ -2316,12 +2316,10 @@ Table: Number of participants by group
 
 |Stress |BMI_cat.Ob.NonOb |     n|
 |:------|:----------------|-----:|
-|Low    |Non-Obese        | 13596|
-|Low    |Obese            |  9223|
-|High   |Non-Obese        |  9245|
-|High   |Obese            |  7496|
-|NA     |Non-Obese        | 12972|
-|NA     |Obese            |  9261|
+|Low    |Non-Obese        | 13526|
+|Low    |Obese            |  9283|
+|High   |Non-Obese        |  9246|
+|High   |Obese            |  7463|
 
 ``` r
 combined.data %>%
@@ -2338,14 +2336,14 @@ Table: Number of participants by group and gender
 
 |Stress |BMI_cat.Ob.NonOb |Gender |    n|
 |:------|:----------------|:------|----:|
-|Low    |Non-Obese        |F      | 6858|
-|Low    |Non-Obese        |M      | 6738|
-|Low    |Obese            |F      | 4676|
-|Low    |Obese            |M      | 4547|
-|High   |Non-Obese        |F      | 4966|
-|High   |Non-Obese        |M      | 4279|
-|High   |Obese            |F      | 4272|
-|High   |Obese            |M      | 3224|
+|Low    |Non-Obese        |F      | 6820|
+|Low    |Non-Obese        |M      | 6706|
+|Low    |Obese            |F      | 4714|
+|Low    |Obese            |M      | 4569|
+|High   |Non-Obese        |F      | 4979|
+|High   |Non-Obese        |M      | 4267|
+|High   |Obese            |F      | 4237|
+|High   |Obese            |M      | 3226|
 
 ``` r
 combined.data %>%
@@ -2362,26 +2360,26 @@ Table: Number of participants by group and race/ethnicity
 
 |Stress |BMI_cat.Ob.NonOb |Race.Ethnicity  |     n|
 |:------|:----------------|:---------------|-----:|
-|Low    |Non-Obese        |White           | 12211|
-|Low    |Non-Obese        |Asian           |   314|
-|Low    |Non-Obese        |Black           |   394|
-|Low    |Non-Obese        |Hispanic/Latino |   249|
-|Low    |Non-Obese        |Other           |   428|
-|Low    |Obese            |White           |  8221|
-|Low    |Obese            |Asian           |    36|
-|Low    |Obese            |Black           |   484|
-|Low    |Obese            |Hispanic/Latino |   180|
-|Low    |Obese            |Other           |   302|
-|High   |Non-Obese        |White           |  8181|
-|High   |Non-Obese        |Asian           |   184|
-|High   |Non-Obese        |Black           |   386|
-|High   |Non-Obese        |Hispanic/Latino |   185|
-|High   |Non-Obese        |Other           |   309|
-|High   |Obese            |White           |  6585|
-|High   |Obese            |Asian           |    41|
-|High   |Obese            |Black           |   475|
-|High   |Obese            |Hispanic/Latino |   163|
-|High   |Obese            |Other           |   232|
+|Low    |Non-Obese        |White           | 12151|
+|Low    |Non-Obese        |Asian           |   306|
+|Low    |Non-Obese        |Black           |   393|
+|Low    |Non-Obese        |Hispanic/Latino |   243|
+|Low    |Non-Obese        |Other           |   433|
+|Low    |Obese            |White           |  8273|
+|Low    |Obese            |Asian           |    43|
+|Low    |Obese            |Black           |   483|
+|Low    |Obese            |Hispanic/Latino |   186|
+|Low    |Obese            |Other           |   298|
+|High   |Non-Obese        |White           |  8182|
+|High   |Non-Obese        |Asian           |   185|
+|High   |Non-Obese        |Black           |   389|
+|High   |Non-Obese        |Hispanic/Latino |   187|
+|High   |Non-Obese        |Other           |   303|
+|High   |Obese            |White           |  6556|
+|High   |Obese            |Asian           |    42|
+|High   |Obese            |Black           |   469|
+|High   |Obese            |Hispanic/Latino |   160|
+|High   |Obese            |Other           |   236|
 
 ``` r
 combined.data %>%
@@ -2400,10 +2398,10 @@ Table: Average BMI, stress and age of participants by group
 
 |Stress |BMI_cat.Ob.NonOb | BMI_mean| age_mean| Stress_d1_mean| BMI_sd| age_sd| Stress_d1_sd| BMI_n| age_n| Stress_d1_n|
 |:------|:----------------|--------:|--------:|--------------:|------:|------:|------------:|-----:|-----:|-----------:|
-|Low    |Non-Obese        |     25.3|     53.1|           2.33|   2.94|   17.7|         1.75| 13596| 13596|       13596|
-|Low    |Obese            |     36.0|     54.7|           2.43|   5.72|   14.6|         1.75|  9223|  9223|        9223|
-|High   |Non-Obese        |     25.2|     51.0|           8.04|   3.09|   17.8|         1.78|  9245|  9245|        9245|
-|High   |Obese            |     36.6|     52.6|           8.16|   6.00|   14.6|         1.85|  7496|  7496|        7496|
+|Low    |Non-Obese        |     25.2|     53.1|           2.33|   3.00|   17.6|         1.74| 13526| 13526|       13526|
+|Low    |Obese            |     36.1|     54.6|           2.44|   5.97|   14.7|         1.75|  9283|  9283|        9283|
+|High   |Non-Obese        |     25.1|     51.1|           8.04|   3.15|   17.7|         1.78|  9246|  9246|        9246|
+|High   |Obese            |     36.7|     52.6|           8.16|   6.24|   14.7|         1.85|  7463|  7463|        7463|
 
 ``` r
 combined.data %>%
@@ -2422,11 +2420,66 @@ Table: Average BMI,stress and age of participants by group,complete cases
 
 |Stress |BMI_cat.Ob.NonOb | BMI_mean| age_mean| Stress_d1_mean| BMI_sd| age_sd| Stress_d1_sd| BMI_n| age_n| Stress_d1_n|
 |:------|:----------------|--------:|--------:|--------------:|------:|------:|------------:|-----:|-----:|-----------:|
-|Low    |Non-Obese        |     25.3|     53.1|           2.33|   2.94|   17.7|         1.75| 13596| 13596|       13596|
-|Low    |Obese            |     36.0|     54.7|           2.43|   5.72|   14.6|         1.75|  9223|  9223|        9223|
-|High   |Non-Obese        |     25.2|     51.0|           8.04|   3.09|   17.8|         1.78|  9245|  9245|        9245|
-|High   |Obese            |     36.6|     52.6|           8.16|   6.00|   14.6|         1.85|  7496|  7496|        7496|
+|Low    |Non-Obese        |     25.2|     53.1|           2.33|   3.00|   17.6|         1.74| 13526| 13526|       13526|
+|Low    |Obese            |     36.1|     54.6|           2.44|   5.97|   14.7|         1.75|  9283|  9283|        9283|
+|High   |Non-Obese        |     25.1|     51.1|           8.04|   3.15|   17.7|         1.78|  9246|  9246|        9246|
+|High   |Obese            |     36.7|     52.6|           8.16|   6.24|   14.7|         1.85|  7463|  7463|        7463|
 
+
+# CSV Output
+
+
+``` r
+# Writes multivariate_data.csv: BMI×Stress interaction term (BMI_cat.Ob.NonObObese:StressHigh)
+# across the 5 stepwise models for Type 2 Diabetes.
+# Models are re-specified here explicitly because obesity.glm* variables are overwritten
+# by later sensitivity analysis chunks.
+library(purrr)
+
+stepwise.models <- list(
+  "T2D ~ Obesity * Stress" =
+    glm(Type2Diabetes ~ BMI_cat.Ob.NonOb + Stress + Stress:BMI_cat.Ob.NonOb,
+        family = "binomial", data = combined.data),
+  "Model 1 + Age" =
+    glm(Type2Diabetes ~ BMI_cat.Ob.NonOb + Stress + Stress:BMI_cat.Ob.NonOb + age,
+        family = "binomial", data = combined.data),
+  "Model 2 + Gender * Obesity" =
+    glm(Type2Diabetes ~ BMI_cat.Ob.NonOb + Stress + Stress:BMI_cat.Ob.NonOb + Gender + BMI_cat.Ob.NonOb:Gender + age,
+        family = "binomial", data = combined.data),
+  "Model 3 + Race/Ethnicity" =
+    glm(Type2Diabetes ~ BMI_cat.Ob.NonOb + Stress + Stress:BMI_cat.Ob.NonOb + Gender + BMI_cat.Ob.NonOb:Gender + age + Race.Ethnicity,
+        family = "binomial", data = combined.data),
+  "Model 4 + SES" =
+    glm(Type2Diabetes ~ BMI_cat.Ob.NonOb + Stress + Stress:BMI_cat.Ob.NonOb + Gender + BMI_cat.Ob.NonOb:Gender + age + Race.Ethnicity + disadvantage13_17_qrtl,
+        family = "binomial", data = combined.data)
+)
+
+multivariate.results <- imap_dfr(stepwise.models, function(model, name) {
+  model %>%
+    tidy() %>%
+    filter(term == "BMI_cat.Ob.NonObObese:StressHigh") %>%
+    select(estimate, std.error, p.value) %>%
+    mutate(Model = name)
+}) %>%
+  select(Model, beta = estimate, se = std.error, `p-value` = p.value)
+
+write_csv(multivariate.results, "multivariate_data.csv")
+kable(multivariate.results,
+      caption = "Obesity×Stress interaction term (BMI_cat.Ob.NonObObese:StressHigh) across stepwise models for Type 2 Diabetes",
+      digits = c(0, 3, 3, 3))
+```
+
+
+
+Table: Obesity×Stress interaction term (BMI_cat.Ob.NonObObese:StressHigh) across stepwise models for Type 2 Diabetes
+
+|Model                      |  beta|    se| p-value|
+|:--------------------------|-----:|-----:|-------:|
+|T2D ~ Obesity * Stress     | 0.123| 0.059|   0.036|
+|Model 1 + Age              | 0.146| 0.060|   0.015|
+|Model 2 + Gender * Obesity | 0.131| 0.060|   0.030|
+|Model 3 + Race/Ethnicity   | 0.134| 0.060|   0.027|
+|Model 4 + SES              | 0.124| 0.063|   0.049|
 
 # Session Information
 
@@ -2459,20 +2512,20 @@ sessionInfo()
 ## [1] stats     graphics  grDevices utils     datasets  methods   base     
 ## 
 ## other attached packages:
-## [1] ggplot2_3.5.1 forcats_1.0.0 broom_1.0.6   tidyr_1.3.1   dplyr_1.1.4  
-## [6] readr_2.1.5   knitr_1.48   
+## [1] purrr_1.0.2   ggplot2_3.5.1 forcats_1.0.0 broom_1.0.12  tidyr_1.3.1  
+## [6] dplyr_1.2.0   readr_2.1.5   knitr_1.48   
 ## 
 ## loaded via a namespace (and not attached):
-##  [1] bit_4.0.5         gtable_0.3.5      jsonlite_1.8.8    highr_0.11       
+##  [1] bit_4.0.5         gtable_0.3.6      jsonlite_1.8.8    highr_0.11       
 ##  [5] compiler_4.4.3    crayon_1.5.3      tidyselect_1.2.1  stringr_1.5.1    
 ##  [9] parallel_4.4.3    jquerylib_0.1.4   scales_1.3.0      yaml_2.3.9       
 ## [13] fastmap_1.2.0     R6_2.5.1          labeling_0.4.3    generics_0.1.3   
 ## [17] backports_1.5.0   tibble_3.2.1      munsell_0.5.1     bslib_0.7.0      
-## [21] pillar_1.9.0      tzdb_0.4.0        rlang_1.1.4       utf8_1.2.4       
+## [21] pillar_1.9.0      tzdb_0.4.0        rlang_1.1.7       utf8_1.2.4       
 ## [25] stringi_1.8.4     cachem_1.1.0      xfun_0.45         sass_0.4.9       
 ## [29] bit64_4.0.5       cli_3.6.3         withr_3.0.0       magrittr_2.0.3   
 ## [33] grid_4.4.3        digest_0.6.36     vroom_1.6.5       hms_1.1.3        
-## [37] lifecycle_1.0.4   vctrs_0.6.5       evaluate_0.24.0   glue_1.8.0       
+## [37] lifecycle_1.0.5   vctrs_0.7.1       evaluate_0.24.0   glue_1.8.0       
 ## [41] farver_2.1.2      colorspace_2.1-0  fansi_1.0.6       rmarkdown_2.27   
-## [45] purrr_1.0.2       tools_4.4.3       pkgconfig_2.0.3   htmltools_0.5.8.1
+## [45] tools_4.4.3       pkgconfig_2.0.3   htmltools_0.5.8.1
 ```

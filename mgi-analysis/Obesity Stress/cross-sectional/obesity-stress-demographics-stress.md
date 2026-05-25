@@ -60,7 +60,7 @@ combined.data <- read_csv(input.file) %>% #set reference values for each group
 ```
 
 ```
-## Rows: 61793 Columns: 43
+## Rows: 39518 Columns: 43
 ```
 
 ```
@@ -94,10 +94,10 @@ Table: Number of participants by high or low stress
 
 | Stress|     n|  Pct|
 |------:|-----:|----:|
-|      0| 22819| 57.7|
-|      1| 16741| 42.3|
+|      0| 22809| 57.7|
+|      1| 16709| 42.3|
 
-Loaded in the cleaned data from data-combined.csv. This script can be found in /nfs/turbo/precision-health/DataDirect/HUM00219435 - Obesity as a modifier of chronic psy/2023-03-14/2150 - Obesity and Stress - Cohort - DeID - 2023-03-14 and was most recently run on Tue Jul 29 16:36:32 2025. This dataset has 39560 values.
+Loaded in the cleaned data from data-combined.csv. This script can be found in /nfs/turbo/precision-health/DataDirect/HUM00219435 - Obesity as a modifier of chronic psy/2023-03-14/2150 - Obesity and Stress - Cohort - DeID - 2023-03-14 and was most recently run on Wed May 20 21:46:06 2026. This dataset has 39518 values.
 
 Performed univariate analyses on the categorical associations with stress incidence. Treated both age and BMI as both linear and categorical variables.
 
@@ -144,11 +144,11 @@ Table: Number of participants by stress and race/ethnicity
 
 |Race.Ethnicity  |    No|   Yes| Prevalence|
 |:---------------|-----:|-----:|----------:|
-|White           | 20432| 14766|       42.0|
-|Asian           |   350|   225|       39.1|
-|Black           |   878|   861|       49.5|
-|Hispanic/Latino |   429|   348|       44.8|
-|Other           |   730|   541|       42.6|
+|White           | 20424| 14738|       41.9|
+|Asian           |   349|   227|       39.4|
+|Black           |   876|   858|       49.5|
+|Hispanic/Latino |   429|   347|       44.7|
+|Other           |   731|   539|       42.4|
 
 
 ``` r
@@ -170,8 +170,8 @@ Table: Binomial regression of ethicity on stress
 
 |term           | df| deviance| df.residual| residual.deviance|  p.value|
 |:--------------|--:|--------:|-----------:|-----------------:|--------:|
-|NULL           | NA|       NA|       39559|             53904|       NA|
-|Race.Ethnicity |  4|       43|       39555|             53862| 1.16e-08|
+|NULL           | NA|       NA|       39517|             53838|       NA|
+|Race.Ethnicity |  4|       42|       39513|             53796| 1.52e-08|
 
 ``` r
 race.glm %>% 
@@ -186,11 +186,11 @@ Table: Binomial regression estimates of ethicity on stress incidence, exponentia
 
 |term                          | estimate| std.error| statistic|  p.value|
 |:-----------------------------|--------:|---------:|---------:|--------:|
-|(Intercept)                   |     0.72|     0.011|    -30.07| 0.00e+00|
-|Race.EthnicityAsian           |     0.89|     0.086|     -1.36| 1.74e-01|
-|Race.EthnicityBlack           |     1.36|     0.049|      6.21| 5.36e-10|
-|Race.EthnicityHispanic/Latino |     1.12|     0.073|      1.58| 1.13e-01|
-|Race.EthnicityOther           |     1.03|     0.058|      0.44| 6.63e-01|
+|(Intercept)                   |     0.72|     0.011|    -30.19| 0.00e+00|
+|Race.EthnicityAsian           |     0.90|     0.086|     -1.21| 2.27e-01|
+|Race.EthnicityBlack           |     1.36|     0.049|      6.21| 5.45e-10|
+|Race.EthnicityHispanic/Latino |     1.12|     0.073|      1.56| 1.18e-01|
+|Race.EthnicityOther           |     1.02|     0.058|      0.37| 7.09e-01|
 
 ## By Gender
 
@@ -236,8 +236,8 @@ Table: Number of participants by stress and gender
 
 |Gender |    No|  Yes| Prevalence|
 |:------|-----:|----:|----------:|
-|F      | 11534| 9238|       44.5|
-|M      | 11285| 7503|       39.9|
+|F      | 11534| 9216|       44.4|
+|M      | 11275| 7493|       39.9|
 
 ## Interaction Between Gender and BMI
 
@@ -272,10 +272,10 @@ Table: Prevalence of stress by obesity and gender
 
 |Gender |BMI_cat.Ob.NonOb |   No|  Yes| Prevalence|
 |:------|:----------------|----:|----:|----------:|
-|F      |Non-Obese        | 6858| 4966|       42.0|
-|F      |Obese            | 4676| 4272|       47.7|
-|M      |Non-Obese        | 6738| 4279|       38.8|
-|M      |Obese            | 4547| 3224|       41.5|
+|F      |Non-Obese        | 6820| 4979|       42.2|
+|F      |Obese            | 4714| 4237|       47.3|
+|M      |Non-Obese        | 6706| 4267|       38.9|
+|M      |Obese            | 4569| 3226|       41.4|
 
 ``` r
 gender.bmi.glm %>% 
@@ -291,10 +291,10 @@ Table: Binomial regression of gender:BMI interaction on stress incidence
 
 |term                    | df| deviance| df.residual| residual.deviance|  p.value|
 |:-----------------------|--:|--------:|-----------:|-----------------:|--------:|
-|NULL                    | NA|       NA|       39559|             53904|       NA|
-|Gender                  |  1|       83|       39558|             53821| 7.02e-20|
-|BMI_cat.Ob.NonOb        |  1|       73|       39557|             53748| 1.64e-17|
-|Gender:BMI_cat.Ob.NonOb |  1|        9|       39556|             53740| 3.09e-03|
+|NULL                    | NA|       NA|       39517|             53838|       NA|
+|Gender                  |  1|       81|       39516|             53757| 1.77e-19|
+|BMI_cat.Ob.NonOb        |  1|       60|       39515|             53697| 9.95e-15|
+|Gender:BMI_cat.Ob.NonOb |  1|        6|       39514|             53690| 1.19e-02|
 
 ``` r
 gender.bmi.glm %>% 
@@ -309,10 +309,10 @@ Table: Binomial regression estimates of gender:BMI on stress incidence, exponent
 
 |term                          | estimate| std.error| statistic|  p.value|
 |:-----------------------------|--------:|---------:|---------:|--------:|
-|(Intercept)                   |     0.72|     0.019|    -17.32| 3.09e-67|
-|GenderM                       |     0.88|     0.027|     -4.86| 1.17e-06|
-|BMI_cat.Ob.NonObObese         |     1.26|     0.028|      8.24| 1.68e-16|
-|GenderM:BMI_cat.Ob.NonObObese |     0.88|     0.041|     -2.96| 3.09e-03|
+|(Intercept)                   |     0.73|     0.019|    -16.88| 6.45e-64|
+|GenderM                       |     0.87|     0.027|     -5.08| 3.69e-07|
+|BMI_cat.Ob.NonObObese         |     1.23|     0.028|      7.37| 1.68e-13|
+|GenderM:BMI_cat.Ob.NonObObese |     0.90|     0.041|     -2.51| 1.19e-02|
 
 
 ``` r
@@ -351,8 +351,8 @@ Table: Binomial regression of gender on stress incidence
 
 |term   | df| deviance| df.residual| residual.deviance|  p.value|
 |:------|--:|--------:|-----------:|-----------------:|--------:|
-|NULL   | NA|       NA|       39559|             53904|       NA|
-|Gender |  1|       83|       39558|             53821| 7.02e-20|
+|NULL   | NA|       NA|       39517|             53838|       NA|
+|Gender |  1|       81|       39516|             53757| 1.77e-19|
 
 ``` r
 gender.glm %>% 
@@ -367,8 +367,8 @@ Table: Binomial regression estimates of gender on stress incidence, exponentiate
 
 |term        | estimate| std.error| statistic|  p.value|
 |:-----------|--------:|---------:|---------:|--------:|
-|(Intercept) |     0.80|     0.014|    -15.90| 6.55e-57|
-|GenderM     |     0.83|     0.020|     -9.12| 7.52e-20|
+|(Intercept) |     0.80|     0.014|    -16.06| 5.02e-58|
+|GenderM     |     0.83|     0.020|     -9.02| 1.89e-19|
 
 ## By Age
 
@@ -413,13 +413,13 @@ Table: Number of participants by stress diagnosis and age
 
 |Age.group |   No|  Yes| Prevalence|
 |:---------|----:|----:|----------:|
-|[18,30)   | 2459| 2019|       45.1|
-|[30,40)   | 2533| 2155|       46.0|
-|[40,50)   | 3219| 2819|       46.7|
-|[50,60)   | 5010| 3771|       42.9|
-|[60,70)   | 5744| 3570|       38.3|
-|[70,80)   | 3059| 1896|       38.3|
-|[80,90)   |  795|  511|       39.1|
+|[18,30)   | 2461| 2014|       45.0|
+|[30,40)   | 2530| 2147|       45.9|
+|[40,50)   | 3217| 2808|       46.6|
+|[50,60)   | 5007| 3764|       42.9|
+|[60,70)   | 5744| 3566|       38.3|
+|[70,80)   | 3053| 1899|       38.3|
+|[80,90)   |  797|  511|       39.1|
 
 
 ``` r
@@ -440,8 +440,8 @@ Table: Binomial regression of age group on stress incidence
 
 |term      | df| deviance| df.residual| residual.deviance|  p.value|
 |:---------|--:|--------:|-----------:|-----------------:|--------:|
-|NULL      | NA|       NA|       39559|             53904|       NA|
-|Age.group |  6|      188|       39553|             53716| 6.31e-38|
+|NULL      | NA|       NA|       39517|             53838|       NA|
+|Age.group |  6|      184|       39511|             53654| 4.75e-37|
 
 ``` r
 age.glm %>% 
@@ -456,13 +456,13 @@ Table: Binomial regression estimates of age group on stress incidence, exponenti
 
 |term             | estimate| std.error| statistic|  p.value|
 |:----------------|--------:|---------:|---------:|--------:|
-|(Intercept)      |     0.82|     0.030|     -6.56| 5.22e-11|
-|Age.group[30,40) |     1.04|     0.042|      0.85| 3.97e-01|
-|Age.group[40,50) |     1.07|     0.040|      1.63| 1.03e-01|
-|Age.group[50,60) |     0.92|     0.037|     -2.35| 1.87e-02|
-|Age.group[60,70) |     0.76|     0.037|     -7.56| 4.00e-14|
-|Age.group[70,80) |     0.75|     0.042|     -6.71| 1.95e-11|
-|Age.group[80,90) |     0.78|     0.064|     -3.82| 1.36e-04|
+|(Intercept)      |     0.82|     0.030|     -6.67| 2.54e-11|
+|Age.group[30,40) |     1.04|     0.042|      0.86| 3.87e-01|
+|Age.group[40,50) |     1.07|     0.040|      1.63| 1.04e-01|
+|Age.group[50,60) |     0.92|     0.037|     -2.30| 2.17e-02|
+|Age.group[60,70) |     0.76|     0.037|     -7.50| 6.45e-14|
+|Age.group[70,80) |     0.76|     0.042|     -6.55| 5.94e-11|
+|Age.group[80,90) |     0.78|     0.064|     -3.80| 1.42e-04|
 
 ``` r
 glm(Stress~age, data=combined.data) %>% 
@@ -477,8 +477,8 @@ Table: Binomial regression estimates of age (continuous) on stress incidence, ex
 
 |term        | estimate| std.error| statistic|  p.value|
 |:-----------|--------:|---------:|---------:|--------:|
-|(Intercept) |     1.68|     0.008|      62.0| 0.00e+00|
-|age         |     1.00|     0.000|     -11.7| 1.31e-31|
+|(Intercept) |     1.67|     0.008|      61.8| 0.00e+00|
+|age         |     1.00|     0.000|     -11.6| 6.38e-31|
 
 ## By Neighborhood Disadvantage
 
@@ -525,11 +525,11 @@ Table: Number of participants by stress neighborhood education
 
 | ped1_13_17_qrtl|   No|  Yes| Prevalence|
 |---------------:|----:|----:|----------:|
-|               1| 9672| 5786|       37.4|
-|               2| 6770| 5165|       43.3|
-|               3| 3914| 3677|       48.4|
-|               4|  658|  751|       53.3|
-|              NA| 1805| 1362|       43.0|
+|               1| 9669| 5775|       37.4|
+|               2| 6767| 5159|       43.3|
+|               3| 3910| 3671|       48.4|
+|               4|  659|  747|       53.1|
+|              NA| 1804| 1357|       42.9|
 
 
 ``` r
@@ -550,8 +550,8 @@ Table: Binomial regression of neighborhood education group on stress incidence
 
 |term            | df| deviance| df.residual| residual.deviance|  p.value|
 |:---------------|--:|--------:|-----------:|-----------------:|--------:|
-|NULL            | NA|       NA|       36392|             49575|       NA|
-|ped1_13_17_qrtl |  1|      340|       36391|             49235| 5.06e-76|
+|NULL            | NA|       NA|       36356|             49519|       NA|
+|ped1_13_17_qrtl |  1|      339|       36355|             49180| 9.13e-76|
 
 ``` r
 disadvantage.glm %>% 
@@ -564,10 +564,10 @@ disadvantage.glm %>%
 
 Table: Binomial regression estimates of neighborhood education group on stress incidence, exponentiated
 
-|term            | estimate| std.error| statistic| p.value|
-|:---------------|--------:|---------:|---------:|-------:|
-|(Intercept)     |     0.48|     0.025|     -29.0| 0.0e+00|
-|ped1_13_17_qrtl |     1.25|     0.012|      18.4| 1.2e-75|
+|term            | estimate| std.error| statistic|  p.value|
+|:---------------|--------:|---------:|---------:|--------:|
+|(Intercept)     |     0.48|     0.025|     -29.0| 0.00e+00|
+|ped1_13_17_qrtl |     1.25|     0.012|      18.4| 2.15e-75|
 
 ### Neighborhood Affluence
 
@@ -612,11 +612,11 @@ Table: Number of participants by stress neighborhood affluence
 
 | affluence13_17_qrtl|   No|  Yes| Prevalence|
 |-------------------:|----:|----:|----------:|
-|                   1| 3183| 3335|       51.2|
-|                   2| 4619| 3950|       46.1|
-|                   3| 5476| 3836|       41.2|
-|                   4| 7736| 4258|       35.5|
-|                  NA| 1805| 1362|       43.0|
+|                   1| 3187| 3323|       51.0|
+|                   2| 4613| 3946|       46.1|
+|                   3| 5477| 3834|       41.2|
+|                   4| 7728| 4249|       35.5|
+|                  NA| 1804| 1357|       42.9|
 
 
 ``` r
@@ -637,8 +637,8 @@ Table: Binomial regression of neighborhood affluence group on stress incidence
 
 |term                | df| deviance| df.residual| residual.deviance| p.value|
 |:-------------------|--:|--------:|-----------:|-----------------:|-------:|
-|NULL                | NA|       NA|       36392|             49575|      NA|
-|affluence13_17_qrtl |  1|      492|       36391|             49083|       0|
+|NULL                | NA|       NA|       36356|             49519|      NA|
+|affluence13_17_qrtl |  1|      488|       36355|             49031|       0|
 
 ``` r
 disadvantage.glm %>% 
@@ -651,10 +651,10 @@ disadvantage.glm %>%
 
 Table: Binomial regression estimates of neighborhood affluence group on stress incidence, exponentiated
 
-|term                | estimate| std.error| statistic|  p.value|
-|:-------------------|--------:|---------:|---------:|--------:|
-|(Intercept)         |     1.31|     0.028|      9.56| 1.19e-21|
-|affluence13_17_qrtl |     0.81|     0.010|    -22.09| 0.00e+00|
+|term                | estimate| std.error| statistic| p.value|
+|:-------------------|--------:|---------:|---------:|-------:|
+|(Intercept)         |     1.31|     0.028|      9.43| 4.2e-21|
+|affluence13_17_qrtl |     0.81|     0.010|    -21.99| 0.0e+00|
 
 ### Disadvantage
 
@@ -699,11 +699,11 @@ Table: Number of participants by stress neighborhood disadvantage
 
 | disadvantage13_17_qrtl|   No|  Yes| Prevalence|
 |----------------------:|----:|----:|----------:|
-|                      1| 8767| 5183|       37.2|
-|                      2| 6071| 4434|       42.2|
-|                      3| 4037| 3566|       46.9|
-|                      4| 2139| 2196|       50.7|
-|                     NA| 1805| 1362|       43.0|
+|                      1| 8765| 5177|       37.1|
+|                      2| 6072| 4429|       42.2|
+|                      3| 4032| 3564|       46.9|
+|                      4| 2136| 2182|       50.5|
+|                     NA| 1804| 1357|       42.9|
 
 
 ``` r
@@ -724,8 +724,8 @@ Table: Binomial regression of neighborhood disadvantage group on stress incidenc
 
 |term                   | df| deviance| df.residual| residual.deviance|  p.value|
 |:----------------------|--:|--------:|-----------:|-----------------:|--------:|
-|NULL                   | NA|       NA|       36392|             49575|       NA|
-|disadvantage13_17_qrtl |  1|      340|       36391|             49236| 8.17e-76|
+|NULL                   | NA|       NA|       36356|             49519|       NA|
+|disadvantage13_17_qrtl |  1|      337|       36355|             49182| 3.28e-75|
 
 ``` r
 disadvantage.glm %>% 
@@ -738,10 +738,10 @@ disadvantage.glm %>%
 
 Table: Binomial regression estimates of neighborhood disadvantage group on stress incidence, exponentiated
 
-|term                   | estimate| std.error| statistic|  p.value|
-|:----------------------|--------:|---------:|---------:|--------:|
-|(Intercept)            |     0.49|     0.024|     -29.4| 0.00e+00|
-|disadvantage13_17_qrtl |     1.21|     0.010|      18.4| 1.78e-75|
+|term                   | estimate| std.error| statistic| p.value|
+|:----------------------|--------:|---------:|---------:|-------:|
+|(Intercept)            |     0.49|     0.024|     -29.4|   0e+00|
+|disadvantage13_17_qrtl |     1.21|     0.010|      18.3|   7e-75|
 
 ## By Body Mass Index
 
@@ -785,8 +785,8 @@ Table: Number of participants by stress diagnosis and BMI category
 
 |BMI_cat.Ob.NonOb |    No|  Yes| Prevalence|
 |:----------------|-----:|----:|----------:|
-|Non-Obese        | 13596| 9245|       40.5|
-|Obese            |  9223| 7496|       44.8|
+|Non-Obese        | 13526| 9246|       40.6|
+|Obese            |  9283| 7463|       44.6|
 
 ## By Type 2 Diabetes Diagnosis
 
@@ -830,8 +830,8 @@ Table: Number of participants by stress diagnosis and diabetes diagnosis
 
 | Type2Diabetes|    No|   Yes| Prevalence|
 |-------------:|-----:|-----:|----------:|
-|             0| 19585| 13834|       41.4|
-|             1|  3234|  2907|       47.3|
+|             0| 19580| 13805|       41.4|
+|             1|  3229|  2904|       47.4|
 
 
 ``` r
@@ -852,8 +852,8 @@ Table: Binomial regression of type 2 diabetes diagnosis on stress incidence
 
 |term          | df| deviance| df.residual| residual.deviance|  p.value|
 |:-------------|--:|--------:|-----------:|-----------------:|--------:|
-|NULL          | NA|       NA|       39559|             53904|       NA|
-|Type2Diabetes |  1|       75|       39558|             53830| 6.04e-18|
+|NULL          | NA|       NA|       39517|             53838|       NA|
+|Type2Diabetes |  1|       76|       39516|             53762| 3.03e-18|
 
 ``` r
 t2d.glm %>% 
@@ -868,8 +868,8 @@ Table: Binomial regression estimates of type 2 diabetes diagnosis on stress inci
 
 |term          | estimate| std.error| statistic|  p.value|
 |:-------------|--------:|---------:|---------:|--------:|
-|(Intercept)   |     0.71|     0.011|    -31.30| 0.00e+00|
-|Type2Diabetes |     1.27|     0.028|      8.65| 5.17e-18|
+|(Intercept)   |     0.71|     0.011|    -31.45| 0.00e+00|
+|Type2Diabetes |     1.28|     0.028|      8.73| 2.58e-18|
 
 ``` r
 glm(Stress~BMI, data=combined.data) %>% 
@@ -884,8 +884,8 @@ Table: Binomial regression estimates of BMI on stress incidence, exponentiated
 
 |term        | estimate| std.error| statistic|  p.value|
 |:-----------|--------:|---------:|---------:|--------:|
-|(Intercept) |     1.39|     0.011|     30.11| 0.00e+00|
-|BMI         |     1.00|     0.000|      9.05| 1.52e-19|
+|(Intercept) |     1.39|     0.011|     31.21| 0.00e+00|
+|BMI         |     1.00|     0.000|      8.83| 1.07e-18|
 
 # Summary Table
 
@@ -926,39 +926,27 @@ contingency_df <-
 # Load required packages
 
 
-# Perform chi-squared test for each category
-results <- contingency_df %>%
+# Perform chi-squared test for each category using group_modify(), which
+# accepts a data-frame return value and is not subject to dplyr's size-1
+# constraint on summarise().
+chisq.results <- contingency_df %>%
   group_by(Category) %>%
-  summarise(
-    chi_squared = {
-      # Create contingency table
-      contingency_table <- as.matrix(select(cur_data(), `Lower Stress`, `Higher Stress`))
-      row_names <- cur_data()$Group  # Use cur_data() to access Group in summarise
-      if (length(row_names) == nrow(contingency_table)) {
-        rownames(contingency_table) <- row_names
-        # Run chi-squared test with error handling
-        tryCatch(
-          {
-            test <- chisq.test(contingency_table)
-            c(statistic = test$statistic, p_value = test$p.value, df = test$parameter)
-          },
-          error = function(e) c(statistic = NA, p_value = NA, df = NA)
-        )
-      } else {
-        c(statistic = NA, p_value = NA, df = NA)  # Return NA if dimensions don't match
-      }
-    }
-  ) %>%
-  # Unnest the results into separate columns
-  tidyr::unnest_wider(chi_squared)
-
-chisq.results <- results %>%
-  group_by(Category) %>%
-  summarise(
-    chi_squared = first(na.omit(`statistic.X-squared`), default = NA_real_),
-    p_value = first(na.omit(p_value), default = NA_real_),
-    df = first(na.omit(df.df), default = NA_real_)
-  )
+  group_modify(function(df, key) {
+    contingency_table <- as.matrix(select(df, `Lower Stress`, `Higher Stress`))
+    rownames(contingency_table) <- df$Group
+    tryCatch(
+      {
+        test <- chisq.test(contingency_table)
+        data.frame(chi_squared = as.numeric(test$statistic),
+                   p_value     = test$p.value,
+                   df          = as.numeric(test$parameter))
+      },
+      error = function(e) data.frame(chi_squared = NA_real_,
+                                     p_value     = NA_real_,
+                                     df          = NA_real_)
+    )
+  }) %>%
+  ungroup()
 
 kable(chisq.results, caption="Chi-squared tests for demographic variables by stress")
 ```
@@ -969,12 +957,12 @@ Table: Chi-squared tests for demographic variables by stress
 
 |Category        | chi_squared| p_value| df|
 |:---------------|-----------:|-------:|--:|
-|Age Group       |       187.8|       0|  6|
-|BMI             |        75.0|       0|  1|
-|Gender          |        83.1|       0|  1|
-|Race.Ethnicity  |        43.2|       0|  4|
-|SES             |       342.0|       0|  4|
-|Type 2 Diabetes |        74.8|       0|  1|
+|Age Group       |       183.7|       0|  6|
+|BMI             |        62.0|       0|  1|
+|Gender          |        81.2|       0|  1|
+|Race.Ethnicity  |        42.6|       0|  4|
+|SES             |       339.5|       0|  4|
+|Type 2 Diabetes |        76.2|       0|  1|
 
 ``` r
 final_table <- summary.table %>%
@@ -998,29 +986,29 @@ Table: Summary of demographic variables by stress incidence
 
 |Category        |Group           | Total| Percent Group| Lower Stress| Higher Stress| Percent Higher Stress|  p_value|
 |:---------------|:---------------|-----:|-------------:|------------:|-------------:|---------------------:|--------:|
-|Race.Ethnicity  |White           | 35198|          89.0|        20432|         14766|                  42.0|       NA|
-|Race.Ethnicity  |Asian           |   575|           1.5|          350|           225|                  39.1|       NA|
-|Race.Ethnicity  |Black           |  1739|           4.4|          878|           861|                  49.5|       NA|
-|Race.Ethnicity  |Hispanic/Latino |   777|           2.0|          429|           348|                  44.8|       NA|
-|Race.Ethnicity  |Other           |  1271|           3.2|          730|           541|                  42.6| 9.55e-09|
-|Gender          |F               | 20772|          52.5|        11534|          9238|                  44.5|       NA|
-|Gender          |M               | 18788|          47.5|        11285|          7503|                  39.9| 8.00e-20|
-|BMI             |Non-Obese       | 22841|          57.7|        13596|          9245|                  40.5|       NA|
-|BMI             |Obese           | 16719|          42.3|         9223|          7496|                  44.8| 4.73e-18|
-|SES             |1               | 13950|          35.3|         8767|          5183|                  37.2|       NA|
-|SES             |2               | 10505|          26.6|         6071|          4434|                  42.2|       NA|
-|SES             |3               |  7603|          19.2|         4037|          3566|                  46.9|       NA|
-|SES             |4               |  4335|          11.0|         2139|          2196|                  50.7|       NA|
-|SES             |NA              |  3167|           8.0|         1805|          1362|                  43.0| 9.21e-73|
-|Age Group       |[18,30)         |  4478|          11.3|         2459|          2019|                  45.1|       NA|
-|Age Group       |[30,40)         |  4688|          11.9|         2533|          2155|                  46.0|       NA|
-|Age Group       |[40,50)         |  6038|          15.3|         3219|          2819|                  46.7|       NA|
-|Age Group       |[50,60)         |  8781|          22.2|         5010|          3771|                  42.9|       NA|
-|Age Group       |[60,70)         |  9314|          23.5|         5744|          3570|                  38.3|       NA|
-|Age Group       |[70,80)         |  4955|          12.5|         3059|          1896|                  38.3|       NA|
-|Age Group       |[80,90)         |  1306|           3.3|          795|           511|                  39.1| 7.43e-38|
-|Type 2 Diabetes |0               | 33419|          84.5|        19585|         13834|                  41.4|       NA|
-|Type 2 Diabetes |1               |  6141|          15.5|         3234|          2907|                  47.3| 5.23e-18|
+|Race.Ethnicity  |White           | 35162|          89.0|        20424|         14738|                  41.9|       NA|
+|Race.Ethnicity  |Asian           |   576|           1.5|          349|           227|                  39.4|       NA|
+|Race.Ethnicity  |Black           |  1734|           4.4|          876|           858|                  49.5|       NA|
+|Race.Ethnicity  |Hispanic/Latino |   776|           2.0|          429|           347|                  44.7|       NA|
+|Race.Ethnicity  |Other           |  1270|           3.2|          731|           539|                  42.4| 1.24e-08|
+|Gender          |F               | 20750|          52.5|        11534|          9216|                  44.4|       NA|
+|Gender          |M               | 18768|          47.5|        11275|          7493|                  39.9| 2.01e-19|
+|BMI             |Non-Obese       | 22772|          57.6|        13526|          9246|                  40.6|       NA|
+|BMI             |Obese           | 16746|          42.4|         9283|          7463|                  44.6| 3.52e-15|
+|SES             |1               | 13942|          35.3|         8765|          5177|                  37.1|       NA|
+|SES             |2               | 10501|          26.6|         6072|          4429|                  42.2|       NA|
+|SES             |3               |  7596|          19.2|         4032|          3564|                  46.9|       NA|
+|SES             |4               |  4318|          10.9|         2136|          2182|                  50.5|       NA|
+|SES             |NA              |  3161|           8.0|         1804|          1357|                  42.9| 3.29e-72|
+|Age Group       |[18,30)         |  4475|          11.3|         2461|          2014|                  45.0|       NA|
+|Age Group       |[30,40)         |  4677|          11.8|         2530|          2147|                  45.9|       NA|
+|Age Group       |[40,50)         |  6025|          15.2|         3217|          2808|                  46.6|       NA|
+|Age Group       |[50,60)         |  8771|          22.2|         5007|          3764|                  42.9|       NA|
+|Age Group       |[60,70)         |  9310|          23.6|         5744|          3566|                  38.3|       NA|
+|Age Group       |[70,80)         |  4952|          12.5|         3053|          1899|                  38.3|       NA|
+|Age Group       |[80,90)         |  1308|           3.3|          797|           511|                  39.1| 5.56e-37|
+|Type 2 Diabetes |0               | 33385|          84.5|        19580|         13805|                  41.4|       NA|
+|Type 2 Diabetes |1               |  6133|          15.5|         3229|          2904|                  47.4| 2.60e-18|
 
 ``` r
 write_csv(final_table, "Stress Demographics Table.csv")
@@ -1057,21 +1045,20 @@ sessionInfo()
 ## [1] stats     graphics  grDevices utils     datasets  methods   base     
 ## 
 ## other attached packages:
-## [1] broom_1.0.6   ggplot2_3.5.1 tidyr_1.3.1   dplyr_1.1.4   readr_2.1.5  
+## [1] broom_1.0.12  ggplot2_3.5.1 tidyr_1.3.1   dplyr_1.2.0   readr_2.1.5  
 ## [6] knitr_1.48   
 ## 
 ## loaded via a namespace (and not attached):
-##  [1] bit_4.0.5         gtable_0.3.5      jsonlite_1.8.8    highr_0.11       
+##  [1] bit_4.0.5         gtable_0.3.6      jsonlite_1.8.8    highr_0.11       
 ##  [5] crayon_1.5.3      compiler_4.4.3    tidyselect_1.2.1  stringr_1.5.1    
 ##  [9] parallel_4.4.3    jquerylib_0.1.4   scales_1.3.0      yaml_2.3.9       
 ## [13] fastmap_1.2.0     R6_2.5.1          labeling_0.4.3    generics_0.1.3   
 ## [17] backports_1.5.0   tibble_3.2.1      munsell_0.5.1     bslib_0.7.0      
-## [21] pillar_1.9.0      tzdb_0.4.0        rlang_1.1.4       utf8_1.2.4       
+## [21] pillar_1.9.0      tzdb_0.4.0        rlang_1.1.7       utf8_1.2.4       
 ## [25] stringi_1.8.4     cachem_1.1.0      xfun_0.45         sass_0.4.9       
 ## [29] bit64_4.0.5       cli_3.6.3         withr_3.0.0       magrittr_2.0.3   
-## [33] digest_0.6.36     grid_4.4.3        vroom_1.6.5       rstudioapi_0.16.0
-## [37] hms_1.1.3         lifecycle_1.0.4   vctrs_0.6.5       evaluate_0.24.0  
-## [41] glue_1.8.0        farver_2.1.2      fansi_1.0.6       colorspace_2.1-0 
-## [45] rmarkdown_2.27    purrr_1.0.2       tools_4.4.3       pkgconfig_2.0.3  
-## [49] htmltools_0.5.8.1
+## [33] digest_0.6.36     grid_4.4.3        vroom_1.6.5       hms_1.1.3        
+## [37] lifecycle_1.0.5   vctrs_0.7.1       evaluate_0.24.0   glue_1.8.0       
+## [41] farver_2.1.2      fansi_1.0.6       colorspace_2.1-0  rmarkdown_2.27   
+## [45] purrr_1.0.2       tools_4.4.3       pkgconfig_2.0.3   htmltools_0.5.8.1
 ```
