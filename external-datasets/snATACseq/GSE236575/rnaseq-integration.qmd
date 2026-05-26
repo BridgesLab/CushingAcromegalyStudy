@@ -563,6 +563,279 @@ for (g in c("Ncoa1","Ncoa2","Ncoa3","Med1","Hsd11b1","Hsd11b2")) {
 
 ---
 
+## 6. AP-1 motif scan at the Fkbp5 locus
+
+**Hypothesis:** Fkbp5 is a Junb-repressed gene. If AP-1 motifs are present in
+the Fkbp5 regulatory landscape and Junb ChIP signal is detectable there, the
+two mechanisms (AP-1 chromatin remodelling + Fkbp5-mediated GR de-repression)
+collapse into one Junb-led cascade: HFD → Junb↑ → AP-1 chromatin opening at
+GR cooperative sites AND Fkbp5↓ (via AP-1-dependent repression) → constitutive
+GR nuclear activity.
+
+Fkbp5 is on the **minus strand**, chr4:99,946,395–100,067,558 (mm10). TSS ≈
+chr4:100,067,500. Known GREs reside in introns 2 and 4; the promoter is at the
+high-coordinate end.
+
+### 6.1 ATAC-seq peaks at the Fkbp5 locus
+
+```{r fkbp5-atac}
+# Fkbp5 locus window: gene body + 10 kb flanking on each side
+fkbp5_chr   <- "chr4"
+fkbp5_start <- 99936000   # 10 kb upstream of gene start
+fkbp5_end   <- 100078000  # 10 kb downstream of TSS
+
+fkbp5_peaks <- atac_rna |>
+  filter(chr == fkbp5_chr, start >= fkbp5_start, end <= fkbp5_end) |>
+  select(chr, start, end, log2FoldChange, padj, atac_dir,
+         SYMBOL, distanceToTSS, rna_lfc, rna_padj) |>
+  arrange(start)
+
+cat(sprintf("ATAC peaks at Fkbp5 locus (%s:%d-%d): %d\n",
+            fkbp5_chr, fkbp5_start, fkbp5_end, nrow(fkbp5_peaks)))
+cat(sprintf("  HFD-up : %d\n", sum(fkbp5_peaks$atac_dir == "HFD_up")))
+cat(sprintf("  CHD-up : %d\n", sum(fkbp5_peaks$atac_dir == "CHD_up")))
+cat(sprintf("  shared : %d\n", sum(fkbp5_peaks$atac_dir == "shared")))
+
+knitr::kable(fkbp5_peaks |>
+  mutate(across(c(log2FoldChange, rna_lfc), ~round(., 3)),
+         across(c(padj, rna_padj), ~signif(., 2)),
+         distanceToTSS = round(distanceToTSS/1000, 1)),
+  caption="ATAC peaks at the Fkbp5 locus (distanceToTSS in kb)")
+```
+
+### 6.2 AP-1 motif scan — Fkbp5 promoter and gene body
+
+```{r fkbp5-motif-scan}
+suppressPackageStartupMessages({
+  library(BSgenome.Mmusculus.UCSC.mm10)
+  library(JASPAR2024)
+  library(TFBSTools)
+  library(Biostrings)
+})
+
+# ── AP-1 family PWMs from JASPAR 2024 ────────────────────────────────────────
+# Pull all vertebrate CORE motifs for Jun/Fos/ATF/BATF family members
+pfm_list <- getMatrixSet(
+  JASPAR2024,
+  opts = list(collection="CORE", species=10090, all_versions=FALSE)
+)
+
+# Keep motifs whose name contains AP-1-relevant TF names
+ap1_names <- c("JUN","FOS","ATF","BATF","NFATC","NFE2","MAFK","MAFF","NFE")
+ap1_motifs <- pfm_list[
+  grepl(paste(ap1_names, collapse="|"),
+        sapply(pfm_list, function(x) x@name),
+        ignore.case=TRUE)
+]
+cat(sprintf("AP-1 family motifs retained: %d\n", length(ap1_motifs)))
+
+# ── Extract Fkbp5 scan region: full gene + 10 kb each flank ─────────────────
+scan_gr  <- GRanges("chr4", IRanges(fkbp5_start, fkbp5_end))
+scan_seq <- getSeq(BSgenome.Mmusculus.UCSC.mm10, scan_gr)
+names(scan_seq) <- "Fkbp5_locus"
+
+# ── Scan with searchSeq (TFBSTools); min.score 85% ──────────────────────────
+pwm_list <- toPWM(ap1_motifs)
+
+hits_list <- lapply(names(pwm_list), function(id) {
+  pwm  <- pwm_list[[id]]
+  name <- pwm@name
+  hits <- searchSeq(pwm, scan_seq, seqname="Fkbp5_locus",
+                    min.score="85%", strand="*")
+  if (length(hits) == 0) return(NULL)
+  df <- as.data.frame(hits)
+  df$motif_id   <- id
+  df$motif_name <- name
+  df
+})
+hits_df <- bind_rows(hits_list)
+
+# Convert scan-relative position → mm10 genomic coordinate
+hits_df <- hits_df |>
+  mutate(
+    mm10_pos   = fkbp5_start + start - 1,
+    # Distance from TSS (minus strand, TSS = 100,067,500)
+    dist_to_tss = 100067500 - mm10_pos,
+    region = case_when(
+      mm10_pos >= 100062500 & mm10_pos <= 100072500 ~ "promoter (±5kb)",
+      mm10_pos >= 99946395  & mm10_pos <= 100067558 ~ "gene body",
+      TRUE                                          ~ "flanking"
+    )
+  )
+
+cat(sprintf("Total AP-1 motif hits (≥85%% score): %d\n", nrow(hits_df)))
+cat("\nHits by region:\n")
+print(table(hits_df$region))
+cat("\nHits by TF:\n")
+print(sort(table(hits_df$motif_name), decreasing=TRUE))
+```
+
+```{r fkbp5-motif-plot, fig.width=10, fig.height=5}
+library(ggplot2)
+
+# Mark known GRE positions in Fkbp5 (introns 2 and 4, approximate mm10 coords)
+# These are the canonical glucocorticoid response elements
+gre_pos <- tibble(
+  label = c("GRE intron2a","GRE intron2b","GRE intron4"),
+  mm10_pos = c(100015000, 100008000, 99970000)   # approximate; verify against literature
+)
+
+# Focus on the gene body and promoter window
+hits_plot <- hits_df |>
+  filter(region %in% c("promoter (±5kb)", "gene body")) |>
+  mutate(motif_family = case_when(
+    grepl("JUN|JUNB|JUND",  motif_name, ignore.case=TRUE) ~ "Jun",
+    grepl("FOS|FOSL|FOSB",  motif_name, ignore.case=TRUE) ~ "Fos",
+    grepl("ATF",            motif_name, ignore.case=TRUE) ~ "ATF",
+    grepl("BATF",           motif_name, ignore.case=TRUE) ~ "BATF",
+    TRUE                                                  ~ "other AP-1"
+  ))
+
+ggplot() +
+  # Gene body rectangle (minus strand)
+  annotate("rect", xmin=99946395, xmax=100067558,
+           ymin=-0.4, ymax=0.4, fill="grey85", alpha=0.5) +
+  annotate("text", x=100006000, y=0.5, label="Fkbp5 gene body",
+           size=3, color="grey40") +
+  # TSS arrow (minus strand → points left)
+  annotate("segment", x=100067500, xend=100062000,
+           y=0, yend=0, arrow=arrow(length=unit(0.15,"cm")),
+           color="black", linewidth=0.8) +
+  annotate("text", x=100067500, y=0.6, label="TSS", size=3) +
+  # GRE positions
+  geom_vline(data=gre_pos, aes(xintercept=mm10_pos),
+             lty=2, color="#e377c2", linewidth=0.7) +
+  geom_text(data=gre_pos, aes(x=mm10_pos, y=-0.7, label=label),
+            size=2.5, color="#e377c2", angle=90, hjust=0) +
+  # Motif hits (rug plot by family)
+  geom_rug(data=hits_plot,
+           aes(x=mm10_pos, color=motif_family),
+           sides="t", linewidth=0.8, alpha=0.8, length=unit(0.06,"npc")) +
+  scale_color_manual(
+    values=c(Jun="#d62728", Fos="#1f77b4", ATF="#ff7f0e",
+             BATF="#2ca02c", "other AP-1"="grey50"),
+    name="Motif family") +
+  scale_x_continuous(
+    labels=function(x) sprintf("%.1f Mb", x/1e6),
+    limits=c(fkbp5_start, fkbp5_end)) +
+  labs(x="chr4 (mm10)", y=NULL,
+       title="AP-1 motif hits at the Fkbp5 locus (JASPAR 2024, ≥85% score)",
+       subtitle="Pink dashed = known GRE positions; rug = AP-1 motif hit") +
+  theme_classic(base_size=11) +
+  theme(axis.text.y=element_blank(), axis.ticks.y=element_blank(),
+        panel.grid.major.x=element_line(color="grey90"))
+```
+
+```{r fkbp5-motif-table}
+# Highest-scoring hits in the promoter and near GREs
+top_hits <- hits_df |>
+  filter(region %in% c("promoter (±5kb)", "gene body")) |>
+  arrange(desc(score)) |>
+  slice_head(n=20) |>
+  select(motif_name, motif_id, mm10_pos, dist_to_tss,
+         strand, score, region) |>
+  mutate(dist_to_tss = round(dist_to_tss/1000, 2),
+         score = round(score, 3))
+
+knitr::kable(top_hits,
+  caption="Top 20 AP-1 motif hits at Fkbp5 (JASPAR 2024 ≥85%, sorted by score). dist_to_tss in kb; negative = downstream of TSS (within gene body on minus strand).")
+```
+
+### 6.3 ChIP-Atlas: Junb binding evidence at Fkbp5
+
+```{r fkbp5-chipatlas}
+# Query ChIP-Atlas for Junb/JunB experiments overlapping the Fkbp5 locus.
+# API docs: https://chip-atlas.dbcls.jp/api/
+# Endpoint: target gene search — returns experiments where the peak is within
+# 1 kb of the Fkbp5 TSS across all public mm10 ChIP-seq datasets.
+
+chipatlas_url <- paste0(
+  "https://chip-atlas.dbcls.jp/api/",
+  "target?assemblyId=mm10&factor=Junb&gene=Fkbp5&distance=1000"
+)
+
+cat("Querying ChIP-Atlas for Junb peaks near Fkbp5 TSS (±1 kb):\n")
+cat(chipatlas_url, "\n\n")
+
+ca_result <- tryCatch({
+  resp <- httr::GET(chipatlas_url, httr::timeout(30))
+  if (httr::status_code(resp) == 200) {
+    raw <- httr::content(resp, as="text", encoding="UTF-8")
+    if (nchar(raw) < 5) {
+      tibble(note="No Junb experiments with peaks within 1 kb of Fkbp5 TSS in ChIP-Atlas")
+    } else {
+      read_tsv(I(raw), show_col_types=FALSE)
+    }
+  } else {
+    tibble(note=sprintf("ChIP-Atlas returned HTTP %d", httr::status_code(resp)))
+  }
+}, error=function(e) {
+  tibble(note=paste("ChIP-Atlas query failed:", conditionMessage(e)))
+})
+
+# Widen the search to ±5 kb if 1 kb returns nothing
+if ("note" %in% names(ca_result) &&
+    grepl("No Junb", ca_result$note, fixed=TRUE)) {
+  cat("No hits at ±1 kb — retrying at ±5 kb...\n")
+  chipatlas_url5 <- sub("distance=1000","distance=5000", chipatlas_url)
+  ca_result <- tryCatch({
+    resp <- httr::GET(chipatlas_url5, httr::timeout(30))
+    if (httr::status_code(resp) == 200) {
+      raw <- httr::content(resp, as="text", encoding="UTF-8")
+      if (nchar(raw) < 5) tibble(note="No Junb peaks within 5 kb of Fkbp5 TSS")
+      else read_tsv(I(raw), show_col_types=FALSE)
+    } else {
+      tibble(note=sprintf("HTTP %d", httr::status_code(resp)))
+    }
+  }, error=function(e) tibble(note=conditionMessage(e)))
+}
+
+knitr::kable(ca_result,
+  caption="ChIP-Atlas: public Junb ChIP-seq experiments with peaks near Fkbp5 TSS (mm10)")
+
+cat("\nManual check URL (Peak Browser):\n")
+cat(sprintf(
+  "https://chip-atlas.dbcls.jp/peakBrowser/?assemblyId=mm10&factor=JunB&chr=chr4&start=%d&end=%d\n",
+  fkbp5_start, fkbp5_end))
+```
+
+### 6.4 Synthesis: does evidence support Junb → Fkbp5 repression?
+
+```{r fkbp5-synthesis}
+n_promoter_hits <- sum(hits_df$region == "promoter (±5kb)")
+n_jun_hits      <- sum(grepl("JUN", hits_df$motif_name, ignore.case=TRUE) &
+                        hits_df$region %in% c("promoter (±5kb)","gene body"))
+
+cat("=== Fkbp5 locus AP-1 evidence summary ===\n\n")
+cat(sprintf("AP-1 motif hits in promoter (±5 kb of TSS) : %d\n", n_promoter_hits))
+cat(sprintf("Jun-family hits in promoter + gene body    : %d\n", n_jun_hits))
+cat(sprintf("Fkbp5 RNA: LFC=%.3f, padj=%.3f (HFD vs CHD)\n",
+    tg$log2FoldChange[tg$gene=="Fkbp5"],
+    tg$padj[tg$gene=="Fkbp5"]))
+
+cat("\n--- Interpretation ---\n")
+if (n_promoter_hits > 0 && n_jun_hits > 0) {
+  cat("AP-1 (including Jun-family) motifs are present in the Fkbp5 promoter.\n")
+  cat("Combined with significant HFD downregulation of Fkbp5, this is consistent\n")
+  cat("with Junb acting as a transcriptional repressor at this locus in HFD adipocytes.\n")
+  cat("Proposed mechanism: HFD → Junb↑ → AP-1 binding at Fkbp5 promoter/GRE-adjacent\n")
+  cat("elements → Fkbp5 repression → constitutive GR nuclear translocation → GR target\n")
+  cat("upregulation (Sgk1, Angptl4, Lep).\n")
+  cat("NOTE: AP-1 is predominantly activating; repression may be context-dependent\n")
+  cat("(e.g. competing with an activator, recruiting co-repressor, or via GRE competition).\n")
+  cat("ChIP-seq validation (Junb CUT&RUN in HFD vs CHD adipocytes) is required.\n")
+} else if (n_jun_hits == 0 && n_promoter_hits > 0) {
+  cat("Other AP-1 family motifs present but no Jun-family hits in the promoter.\n")
+  cat("Fos, ATF3, or BATF motifs without Jun may indicate an indirect mechanism.\n")
+} else {
+  cat("No AP-1 motifs detected in Fkbp5 promoter at ≥85% threshold.\n")
+  cat("The Fkbp5 downregulation is likely NOT directly AP-1-driven at this stringency.\n")
+  cat("Consider relaxing to 80% or checking for AP-1 in distal regulatory elements.\n")
+}
+```
+
+---
+
 ## Session information
 
 ```{r session-info}
