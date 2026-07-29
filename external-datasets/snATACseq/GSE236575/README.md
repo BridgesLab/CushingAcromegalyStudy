@@ -8,7 +8,7 @@ This Nextflow pipeline performs comprehensive differential chromatin accessibili
 
 - **GEO Accession**: GSE236575
 - **SRA Project**: PRJNA991593
-- **Publication**: Hinte et al. (2023)
+- **Publication**: Hinte et al. (2024) PMID 39558077
 - **Organism**: Mus musculus (mouse)
 - **Cell Type**: Adipocytes isolated using AdipER-Cre/NuTRAP mice
 - **Tissue**: Epididymal white adipose tissue (eWAT)
@@ -254,25 +254,29 @@ results/
 │   ├── CHD_specific_peaks.bed      # Decreased in HFD
 │   └── shared_peaks.bed            # Background peaks
 └── motif_analysis/
-    ├── databases/                   # Motif databases
+    ├── databases/                       # Motif databases
     │   └── JASPAR2024_CORE_vertebrates_non-redundant.meme
-    ├── bed_files/                   # Chr-prefixed BED files
-    ├── resized_peaks/               # 500bp centered windows
-    ├── sequences/                   # Extracted FASTA sequences
-    ├── ame_results/                 # AME motif enrichment
-    │   ├── HFD_vs_CHD/
-    │   │   ├── ame.html
-    │   │   ├── ame.tsv
-    │   │   └── sequences.tsv
+    ├── ame_results/                     # AME motif enrichment (canonical 6,900/1,322 inputs)
+    │   ├── HFD_vs_CHD/{ame.html,ame.tsv,sequences.tsv}
     │   ├── HFD_vs_shared/
     │   └── CHD_vs_shared/
-    └── homer_results/               # HOMER de novo discovery
-        ├── HFD_vs_CHD/
-        │   ├── homerResults.html
-        │   ├── knownResults.txt
-        │   └── homerMotifs.all.motifs
-        ├── HFD_vs_shared/
-        └── CHD_vs_shared/
+    ├── homer_results/                   # HOMER de novo discovery
+    │   ├── HFD_vs_CHD/{homerResults.html,knownResults.txt,homerMotifs.all.motifs}
+    │   ├── HFD_vs_shared/
+    │   └── CHD_vs_shared/
+    ├── composite_scan/                  # AP-1 + GR FIMO scans by class
+    │   ├── HFD_specific/{HFD_specific_per_peak_motifs.tsv, ...}
+    │   ├── CHD_specific/
+    │   └── shared/{shared_per_peak_motifs.tsv, shared_ap1_per_peak.tsv, ...}
+    ├── full_motif_scan/                 # All-JASPAR FIMO scans (HFD/CHD specific only)
+    │   ├── HFD_specific/HFD_specific_per_peak_all_motifs.tsv
+    │   └── CHD_specific/
+    └── motif_analysis/                  # Canonical upstream inputs (nested path)
+        ├── resized_peaks/               # 500bp centered windows (6,900 HFD / 1,322 CHD / 53,397 shared)
+        ├── sequences/                   # Extracted FASTA sequences (same counts)
+        ├── databases/                   # (mirror of top-level databases/)
+        ├── ame_results/                 # (mirror of top-level ame_results/)
+        └── homer_results/               # (mirror of top-level homer_results/)
 ```
 
 ## Key Results Files
@@ -390,14 +394,373 @@ Enriched motifs suggest:
 4. Validation of key findings with ChIP-seq for specific TFs
 5. Functional validation of candidate regulatory regions
 
+---
+
+## RNA-seq (TRAP) Integration Branch
+
+### Overview
+
+A parallel RNA-seq branch processes **GSE236578 [TRAP]**, the companion
+TRAP-seq dataset from the same AdipER-Cre/NuTRAP eWAT adipocytes used for
+ATAC-seq (Hinte et al. 2024; PMID 39558077; part of super-series GSE236580).
+TRAP-seq captures actively translated transcripts specifically from adipocytes,
+avoiding stromal-vascular contamination.
+
+### RNA-seq Samples
+
+| Sample ID | GSM | SRR | Condition |
+|-----------|-----|-----|-----------|
+| CHD_1 | GSM7558266 | SRR25152278 | Chow diet |
+| CHD_2 | GSM7558271 | SRR25152274 | Chow diet |
+| CHD_3 | GSM7558276 | SRR25152266 | Chow diet |
+| HFD_1 | GSM7558267 | SRR25152277 | High-fat diet |
+| HFD_2 | GSM7558272 | SRR25152273 | High-fat diet |
+| HFD_3 | GSM7558277 | SRR25152265 | High-fat diet |
+
+Library: PE150, template switching (Maxima H Minus RT), unstranded.
+
+### RNA-seq Pipeline Steps
+
+#### 13. GTF download — `DOWNLOAD_GTF`
+
+Downloads **GENCODE vM25** annotation (last mm10/GRCm38 release) from EBI.
+URL: `https://ftp.ebi.ac.uk/pub/databases/gencode/Gencode_mouse/release_M25/gencode.vM25.annotation.gtf.gz`
+
+#### 14. STAR index — `BUILD_STAR_INDEX`
+
+Builds STAR index from mm10 FASTA + GENCODE vM25 GTF.
+- `--sjdbOverhang 149` (PE150 − 1)
+- Requires ~32 GB RAM; run on a high-memory node.
+
+#### 15. FASTQ download — `RNASEQ_DOWNLOAD`
+
+`fasterq-dump` downloads paired-end FASTQ files from SRA and gzip-compresses them.
+
+#### 15b. Quality trimming — `RNASEQ_TRIM`
+
+Trim Galore paired-end trimming:
+- Auto-detects Illumina adapters
+- Quality trimming: `--quality 20 --length 30`
+- Gzip output
+
+Template-switching libraries (Maxima H Minus RT) may have TSO artifact
+bases at the 5' end; quality trimming with `--length 30` removes most.
+
+#### 16. STAR alignment — `RNASEQ_ALIGN`
+
+Paired-end alignment to mm10:
+- `--outFilterMultimapNmax 1` — unique mappers only
+- Output: coordinate-sorted BAM + `Log.final.out` alignment summary
+
+#### 17. BigWig generation
+
+Both processes use `bedtools genomecov` for coverage calculation and the UCSC
+`bedGraphToBigWig` binary to convert bedGraph → BigWig (no deepTools dependency).
+
+- **`RNASEQ_BIGWIG`**: CPM-normalised signal. Scale factor = 1e6 / mapped reads;
+  `bedtools genomecov -bg -pc -scale`. Blacklisted regions removed.
+  Output: `results/rnaseq/bigwig/<sample_id>.CPM.bw`
+- **`ATAC_BIGWIG`**: RPGC-normalised (mm10 effective genome size = 2,494,787,188).
+  Scale factor = effectiveGenomeSize / mapped reads; `bedtools genomecov -bg -pc -scale`.
+  Blacklisted regions removed.
+  Output: `results/bigwig/atac/<sample_id>.RPGC.bw`
+
+Both BigWig sets are produced for locus-track visualization at
+Hsd11b1, Fkbp5, Vdr, Junb, Fosl2.
+
+#### 18. Gene quantification — `RNASEQ_COUNT_GENES`
+
+featureCounts gene-level quantification:
+- GTF: GENCODE vM25
+- Feature grouping: `gene_name`
+- Strandness: `-s 0` (unstranded; confirmed for template-switching libraries)
+- Paired-end: `-p --countReadPairs -B -C`
+
+#### 19. Count matrix — `RNASEQ_COMBINE_COUNTS`
+
+Python merge of per-sample featureCounts files into `rnaseq_count_matrix.txt`
+(same logic as `COMBINE_COUNTS` in the ATAC branch).
+
+#### 20. DESeq2 differential expression — `RNASEQ_DESEQ2`
+
+DESeq2 HFD vs CHD (CHD reference). FDR < 0.05, |LFC| > 0.585 (log2(1.5)).
+
+**Targeted gene table** (`rnaseq_targeted_genes.tsv`): 40 genes across five
+categories with log2FC, padj, and Bayesian posterior statistics computed via
+analytical Normal(0,1) conjugate update on the DESeq2 Wald estimates:
+
+| Column | Definition |
+|--------|------------|
+| `bayes_P_HFD_gt_CHD` | Posterior P(β > 0), i.e. P(HFD > CHD) |
+| `bayes_ER` | Evidence ratio P(β>0)/P(β<0) |
+| `bayes_CrI_lo/hi` | 95% credible interval on log2FC |
+
+These statistics are equivalent to brms posteriors under Normal(0,1) priors
+on fixed effects with a Gaussian likelihood from the DESeq2 Wald test.
+
+### RNA-seq Integration Analysis
+
+`rnaseq-integration.qmd` implements:
+
+1. **Dataset confirmation** — sample table and library metadata
+2. **Global DE summary** — volcano plot with targeted genes highlighted
+3. **Targeted gene table** — all 40 candidates with Bayesian stats and category labels
+4. **ATAC × RNA-seq integration** — peak annotation to nearest gene, Fisher
+   enrichment test (HFD-up ATAC near HFD-up RNA), motif-class stratification
+5. **Decision outputs** — automated verdict for:
+   - AP-1 lead (Junb vs Fosl2)
+   - DMRT family expression status (artifact verification)
+   - Coactivator (NCOA1/2/3, MED1) and HSD11B1 expression status
+6. **Fkbp5 AP-1 motif scan** — JASPAR2020 vertebrate PWM scan (746 motifs) across
+   the Fkbp5 locus (chr4:99,936,000–100,078,000 mm10); confirms dense Jun-family
+   occupancy (542 promoter hits; 4,099 Jun-family hits across the locus)
+7. **AP-1 + GR composite peak scan** — classifies every HFD-specific peak and every
+   shared (background) peak as AP-1-only / GR-only / both / neither, and tests
+   whether the composite AP-1+GR category is enriched in HFD-opened chromatin.
+   See [AP-1 + GR composite scan](#ap-1--gr-composite-peak-scan) below for full
+   method details.
+
+`expression-barplots.qmd` generates mean ± SE expression barplots (CHD vs HFD)
+in TPM for user-defined gene sets. TPM is computed from DESeq2 normalised counts
+using union-exon gene lengths derived from TxDb.Mmusculus.UCSC.mm10.knownGene.
+Significance stars (DESeq2 Wald test padj) are overlaid on HFD bars.
+
+### New Software Dependencies
+
+| Tool | Version | Use |
+|------|---------|-----|
+| STAR | 2.7.x | RNA-seq alignment |
+| Trim Galore | 0.6.x | Adapter/quality trimming |
+| bedGraphToBigWig (UCSC) | static binary | BigWig conversion (downloaded at runtime if not in PATH) |
+| wiggletools | 1.2.x | Condition-merged BigWig tracks (optional; shell step in QMD) |
+
+Existing tools (featureCounts, bedtools, DESeq2, R, samtools) are reused from the ATAC branch.
+
+### RNA-seq Output Directory Structure
+
+```
+results/
+└── rnaseq/
+    ├── trimmed/<sample>/       # Trim Galore reports
+    ├── bam/<sample>/           # STAR BAMs + alignment logs
+    ├── bigwig/                 # <sample_id>.CPM.bw per-sample tracks
+    ├── counts/                 # featureCounts per-sample
+    ├── count_matrix/           # rnaseq_count_matrix.txt + rnaseq_sample_metadata.txt
+    └── deseq2/
+        ├── rnaseq_deseq2_results.txt       # Full DE results
+        ├── rnaseq_normalized_counts.txt    # DESeq2 normalised counts
+        ├── rnaseq_targeted_genes.tsv       # 40-gene targeted table
+        └── rnaseq_deseq2_plots.pdf         # MA, volcano, PCA, forest plot
+
+results/bigwig/atac/           # <sample_id>.RPGC.bw ATAC tracks
+results/genome/
+    ├── gencode.vM25.annotation.gtf        # NEW (GENCODE vM25)
+    └── star_index/                        # NEW (STAR mm10 index)
+```
+
+---
+
+## AP-1 + GR Composite Peak Scan
+
+### Motivation
+
+The "composite-enhancer" model predicts that HFD-opened chromatin disproportionately
+carries **both AP-1 and GR motifs**: AP-1 (led by Junb) acts as a pioneer factor to
+open chromatin, licensing glucocorticoid receptor (GR) binding at sites that would
+otherwise be inaccessible. Section 7 of `rnaseq-integration.qmd` tests this directly by
+classifying peaks into four mutually exclusive categories: AP-1-only, GR-only, both, or
+neither, and comparing the distributions between HFD-specific and shared (background) peaks.
+
+### Motif definitions
+
+| Class | Motif IDs (JASPAR 2024) | Rationale |
+|-------|------------------------|-----------|
+| **AP-1** | 35 motifs: JUN, JUNB, JUND, Jun (MA0488.2, MA0490.3, MA0491.3, MA0492.2, MA0489.3), FOS, FOSL1, FOSL2 (MA0476.2, MA1951.2, MA0477.3, MA0478.2), BATF, BATF3 (MA1634.2, MA0835.3), ATF3 (MA0605.3, MA1988.2), and all pairwise JUN·FOS heterodimer motifs | Core bZIP AP-1 super-family; heterodimers included because Junb/Fos and Junb/Atf3 heterodimers are the likely active complexes |
+| **GR-class** | NR3C1 (MA0113.4), Pgr (MA2323.1), PGR (MA2327.1) | NR3C1 is the glucocorticoid receptor; Pgr/PGR share an IR3 half-site biochemically indistinguishable from the GR response element and are included as proxies |
+
+Detection threshold: FIMO p < 1×10⁻⁴ within 500-bp peak windows.
+
+### Input files
+
+| File | Source | Contents |
+|------|--------|----------|
+| `results/motif_analysis/full_motif_scan/HFD_specific/HFD_specific_per_peak_all_motifs.tsv` | FIMO, all JASPAR 2024 motifs | Per-peak hit counts for all 746 motifs across 6,900 HFD-specific peaks; AP-1 columns extracted by ID |
+| `results/motif_analysis/composite_scan/HFD_specific/HFD_specific_per_peak_motifs.tsv` | FIMO, pioneer + GR motifs | Per-peak hit counts for 8 pioneer/GR motifs (FOXA1/2, CEBPA/B, FOXO1, NR3C1, Pgr/PGR) across HFD-specific peaks |
+| `results/motif_analysis/composite_scan/shared/shared_per_peak_motifs.tsv` | FIMO, pioneer + GR motifs | Same 8 motifs across 53,397 shared peaks |
+| `results/motif_analysis/composite_scan/shared/shared_ap1_per_peak.tsv` | Generated (see below) | Per-peak AP-1 presence (TRUE/FALSE) for shared peaks |
+
+### Generating the shared-peaks AP-1 scan
+
+The full motif scan exists only for HFD-specific peaks. AP-1 presence for shared peaks
+must be computed once before rendering:
+
+```bash
+# 1. Extract AP-1 motifs from JASPAR 2024 database
+python3 - <<'EOF'
+import re, sys
+motif_ids = set("""MA0099.4 MA0462.3 MA0476.2 MA0477.3 MA0478.2
+MA0488.2 MA0489.3 MA0490.3 MA0491.3 MA0492.2
+MA0605.3 MA1126.2 MA1127.1 MA1128.2 MA1129.1
+MA1130.2 MA1131.2 MA1132.2 MA1133.2 MA1134.2
+MA1135.2 MA1136.1 MA1137.2 MA1138.2 MA1139.2
+MA1140.3 MA1141.2 MA1142.2 MA1143.2 MA1144.2
+MA1145.2 MA1634.2 MA0835.3 MA1951.2 MA1988.2""".split())
+DB = "results/motif_analysis/databases/JASPAR2024_CORE_vertebrates_non-redundant.meme"
+with open(DB) as f: content = f.read()
+header = content[:content.find('\nMOTIF ')]
+blocks = re.split(r'(?=\nMOTIF )', content[content.find('\nMOTIF '):])
+selected = [b for b in blocks if re.match(r'\nMOTIF (\S+)', b) and
+            re.match(r'\nMOTIF (\S+)', b).group(1) in motif_ids]
+with open('/tmp/jaspar_ap1.meme', 'w') as out:
+    out.write(header)
+    for b in selected: out.write(b)
+EOF
+
+# 2. Rename FASTA headers so FIMO keeps them intact
+#    (FIMO auto-parses chr:start-end as genomic coords, stripping the peak ID)
+FA=results/motif_analysis/motif_analysis/sequences/shared.fa
+sed 's/^>\(chr[^:]*\):\([0-9]*\)-\([0-9]*\)$/>\1_\2_\3/' $FA > /tmp/shared_renamed.fa
+
+# 3. Run FIMO
+fimo --thresh 1e-4 --max-strand --oc /tmp/fimo_shared_ap1 \
+     /tmp/jaspar_ap1.meme /tmp/shared_renamed.fa
+
+# 4. Build per-peak presence table in R
+Rscript - <<'REOF'
+library(tidyverse)
+fimo <- read_tsv("/tmp/fimo_shared_ap1/fimo.tsv", comment="#", show_col_types=FALSE) |>
+  filter(!is.na(motif_id))
+peaks_with_ap1 <- fimo |>
+  distinct(sequence_name) |>
+  mutate(
+    parts = str_split(sequence_name, "_"),
+    chr   = map_chr(parts, ~ paste(.x[seq_len(max(1, length(.x)-2))], collapse="_")),
+    start = map_chr(parts, ~ .x[length(.x)-1]),
+    end   = map_chr(parts, ~ .x[length(.x)]),
+    peak  = paste0(chr, ":", start, "-", end)
+  ) |> pull(peak)
+shared_gr <- read_tsv(
+  "results/motif_analysis/composite_scan/shared/shared_per_peak_motifs.tsv",
+  show_col_types=FALSE)
+write_tsv(
+  shared_gr |> select(peak) |> mutate(has_ap1 = peak %in% peaks_with_ap1),
+  "results/motif_analysis/composite_scan/shared/shared_ap1_per_peak.tsv"
+)
+REOF
+```
+
+**Note on FASTA files:** The canonical 500-bp peak FASTAs live at
+`results/motif_analysis/motif_analysis/sequences/` (HFD: 6,900 peaks, CHD: 1,322,
+shared: 53,397) and are the inputs used by every downstream analysis — AME, HOMER,
+the composite scan, and the full motif scan. (An earlier pipeline iteration produced
+a parallel set of stale BEDs/FASTAs at the non-nested `results/motif_analysis/sequences/`,
+`bed_files/`, and `resized_peaks/` paths with different peak counts; those directories
+have been removed.)
+
+### Key results
+
+- **1,526 / 6,900 (22.1%)** HFD-specific peaks carry a GR-class motif.
+- AP-1+GR co-occurrence: **9.6% of HFD-specific peaks** vs **7.7% of shared peaks**
+  (OR = 1.28, p = 2.3×10⁻⁸, Fisher exact one-sided).
+- HFD-specific peaks are AP-1-enriched overall (42.5% AP-1-positive vs 35.6% shared),
+  consistent with Junb as the chromatin pioneer at GR-responsive loci.
+
+### Output directory additions
+
+```
+results/motif_analysis/composite_scan/
+└── shared/
+    └── shared_ap1_per_peak.tsv   # peak, has_ap1 (TRUE/FALSE); 53,397 rows
+```
+
+---
+
+## Locus-Level ATAC Panels (Sections 6.1a and 8)
+
+### What is shown
+
+`rnaseq-integration.qmd` Section 6.1a and Section 8 plot DESeq2 **normalised ATAC
+counts** (mean ± SE, n = 3 per condition) at all peaks within a window around five
+key loci. Each peak is a grouped bar (CHD vs HFD). Bar colour indicates whether
+the peak is HFD-specific and, if so, its motif content (AP-1+GR / AP-1 / GR / neither).
+Significance stars come from the DESeq2 Wald test (padj).
+
+### Data used (no additional downloads required)
+
+| File | Description |
+|------|-------------|
+| `results/deseq2/deseq2_results.txt` | Peak coordinates + DESeq2 statistics |
+| `results/deseq2/deseq2_normalized_counts.txt` | Per-sample normalised read counts |
+| `results/motif_analysis/full_motif_scan/HFD_specific/HFD_specific_per_peak_all_motifs.tsv` | AP-1 motif presence per HFD-specific peak |
+| `results/motif_analysis/composite_scan/HFD_specific/HFD_specific_per_peak_motifs.tsv` | GR-class motif presence per HFD-specific peak |
+
+### Key locus findings
+
+| Locus | Window (mm10) | Key result |
+|-------|--------------|------------|
+| Fkbp5 | chr4:99,900,000–100,100,000 | All peaks CHD > HFD; 2 significant — chromatin silencing in HFD |
+| Sgk1  | chr10:21,850,000–22,080,000 | 1 HFD-up peak with AP-1+GR motifs (LFC=+1.60) — composite enhancer confirmed |
+| Angptl4 | chr17:33,700,000–33,760,000 | No HFD-up peaks in window — GR enhancer is distal |
+| Lep | chr6:28,970,000–29,050,000 | No significant ATAC changes |
+| Pnpla2 | chr7:141,370,000–141,450,000 | 6/12 peaks significantly CHD-enriched; not chromatin-driven |
+
+---
+
+## BigWig Locus Tracks (Section 9 — requires server BAM files)
+
+Section 9 of `rnaseq-integration.qmd` contains an `eval: false` chunk that will
+render true IGV-style locus coverage tracks once BigWig files are available.
+
+### Files needed and where to place them
+
+Copy from the Nextflow pipeline server output (or run `nextflow run main.nf -resume`
+from the ATAC BigWig step):
+
+**ATAC-seq BigWigs** (RPGC-normalised, 10 bp bins):
+```
+results/bigwig/atac/
+  CHD_1.RPGC.bw    ← from ATAC BAM results/bam_files/CHD_1/SRR25146881.bam
+  CHD_2.RPGC.bw    ← from results/bam_files/CHD_2/SRR25146878.bam
+  CHD_3.RPGC.bw    ← from results/bam_files/CHD_3/SRR25146873.bam
+  HFD_1.RPGC.bw    ← from results/bam_files/HFD_1/SRR25146870.bam
+  HFD_2.RPGC.bw    ← from results/bam_files/HFD_2/SRR25146875.bam
+  HFD_3.RPGC.bw    ← from results/bam_files/HFD_3/SRR25146880.bam
+```
+
+**RNA-seq BigWigs** (CPM-normalised, 50 bp bins):
+```
+results/rnaseq/bigwig/
+  CHD_1.CPM.bw     ← from RNA BAM results/rnaseq/bam/CHD_1/SRR25152278.bam
+  CHD_2.CPM.bw     ← from results/rnaseq/bam/CHD_2/SRR25152274.bam
+  CHD_3.CPM.bw     ← from results/rnaseq/bam/CHD_3/SRR25152266.bam
+  HFD_1.CPM.bw     ← from results/rnaseq/bam/HFD_1/SRR25152277.bam
+  HFD_2.CPM.bw     ← from results/rnaseq/bam/HFD_2/SRR25152273.bam
+  HFD_3.CPM.bw     ← from results/rnaseq/bam/HFD_3/SRR25152265.bam
+```
+
+If the BigWig files (not the BAMs) were already generated by the pipeline, copy
+only the `*.bw` files — they are ~50–200 MB each, far smaller than BAMs.
+
+### Activating the BigWig chunk
+
+Once the files are in place:
+1. Open `rnaseq-integration.qmd`
+2. Find chunk `bigwig-locus-tracks` (Section 9)
+3. Change `#| eval: false` to `#| eval: true`
+4. Re-render with `quarto render rnaseq-integration.qmd`
+
+---
+
 ## Citation
 
 If you use this pipeline, please cite:
 
-- Original study: Hinte et al., [Publication details]
+- Original study: Hinte et al. (2024) PMID 39558077
 - DESeq2: Love, Huber, and Anders (2014) Genome Biology
 - JASPAR 2024: Castro-Mondragon et al. (2024) Nucleic Acids Research
 - MEME Suite: Bailey et al. (2015) Nucleic Acids Research
 - HOMER: Heinz et al. (2010) Molecular Cell
 - Bowtie2: Langmead and Salzberg (2012) Nature Methods
+- STAR: Dobin et al. (2013) Bioinformatics
+- Trim Galore: Krueger (2023) https://github.com/FelixKrueger/TrimGalore
 

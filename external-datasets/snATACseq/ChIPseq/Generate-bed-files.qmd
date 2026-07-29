@@ -1,0 +1,210 @@
+---
+title: "Generation of UCSC formatted BigBed files"
+author: "Dave Bridges"
+date: "2025-11-22"
+editor: source
+format: 
+  html:
+    toc: true
+    toc-location: right
+    keep-md: true
+    code-fold: true
+    code-summary: "Show the code"
+    fig-path: "figures/"
+theme: journal
+execute:
+  echo: true
+  warning: false
+---
+
+```{r global_options}
+# hide this code chunk
+#| echo: false
+#| message: false
+
+# defines the se function
+se <- function(x) {
+  sd(x, na.rm = TRUE) / sqrt(length(x))
+}
+
+#load these packages, nearly always needed
+library(tidyverse)
+
+# sets maize and blue color scheme
+color_scheme <- c("#00274c", "#ffcb05")
+```
+
+## Purpose
+
+Convert into excel files into BED files
+
+## Experimental Details
+
+
+## Raw Data
+
+Data from Ying *et al.,* 2010 at http://dx.doi.org/10.1371/journal.pone.0015188
+
+```{r data-input}
+library(readxl) #loads the readr package
+filename <- "pone.0015188.s001.xls" #input file(s)
+
+exp.data <- read_excel(filename, skip=1)
+#BiocManager::install("rtracklayer")
+library(rtracklayer)
+bed <- exp.data |>
+  mutate(chrom= `chromosome number`,
+         chromsStart = startpeak - 1,  # convert to 0-based
+         chromEnd   = endpeak,
+         name = `user defined string`,
+         score = 0,
+         strand = '.') |>
+  select(chrom, chromsStart, chromEnd, name, score, strand) |>
+  na.omit()
+
+bed.filename <- "pone.0015188.s001.bed"
+write_tsv(bed, bed.filename, col_names = FALSE)
+```
+
+Had to convert this from mm9 to mm10 by liftover at https://genome.ucsc.edu/cgi-bin/hgLiftOver.  
+
+Then converted to bigbed with this command
+
+```{r GSE236575-bed-files}
+read_tsv('../GSE236575/results/motif_analysis/bed_files/HFD_specific_chr.bed', 
+         col_names = c('chrom','chromStart','chromEnd')) |>
+  mutate(name = paste0('HFD_specific_', row_number()),
+         score = 0,
+         strand = '.') |>
+  write_tsv('GSE236575_HFD_specific.bed', col_names = FALSE)
+
+read_tsv('../GSE236575/results/motif_analysis/bed_files/CHD_specific_chr.bed', 
+         col_names = c('chrom','chromStart','chromEnd')) |>
+  mutate(name = paste0('NCD_specific_', row_number()),
+         score = 0,
+         strand = '.') |>
+  write_tsv('GSE236575_CHD_specific.bed', col_names = FALSE)
+
+read_tsv('../GSE236575/results/motif_analysis/bed_files/shared_chr.bed', 
+         col_names = c('chrom','chromStart','chromEnd')) |>
+  mutate(name = paste0('shared_', row_number()),
+         score = 0,
+         strand = '.') |>
+  write_tsv('GSE236575_shared.bed', col_names = FALSE)
+
+```
+
+## Create BigBed files
+
+` bedToBigBed -type=bed6 -sort pone.0015188.s001_mm10.bed mm10.chrom.sizes pone.0015188.s001.bb`
+`bedToBigBed -type=bed6 -sort GSE236575_shared.bed mm10.chrom.sizes GSE236575_shared.bb`
+`bedToBigBed -type=bed6 -sort GSE236575_CHD_specific.bed mm10.chrom.sizes GSE236575_CHD_specific.bb`
+`bedToBigBed -type=bed6 -sort GSE236575_HFD_specific.bed mm10.chrom.sizes GSE236575_HFD_specific.bb`
+
+## Peak Overlap
+
+```{r peak-overlap}
+library(rtracklayer)
+library(GenomicRanges)
+library(dplyr)
+
+# 1. Read your two BED files (automatically handles .bed, .bed.gz, etc.)
+hfd.atac_peaks  <- import("GSE236575_HFD_specific.bed")   # your ATAC peaks
+ncd.atac_peaks  <- import("GSE236575_CHD_specific.bed")   # your ATAC peaks
+chip_peaks  <- import("pone.0015188.s001_mm10.bed")
+
+# 2. Make sure they are proper GRanges with names (optional but very useful)
+# If your BED files have a 4th column with peak IDs, they will be used as names
+# Otherwise we give them unique IDs:
+if (is.null(names(hfd.atac_peaks)))  names(hfd.atac_peaks) <- paste0("ATAC_", 1:length(hfd.atac_peaks))
+if (is.null(names(hfd.atac_peaks)))  names(ncd.atac_peaks) <- paste0("ATAC_", 1:length(ncd.atac_peaks))
+if (is.null(names(chip_peaks)))  names(chip_peaks) <- paste0("ChIP_", 1:length(chip_peaks))
+
+# 3. Find overlaps
+# hits = which ChIP-seq peaks overlap at least one ATAC-seq peak
+hfd.hits <- findOverlaps(chip_peaks, hfd.atac_peaks, type = "any", select = "all")
+ncd.hits <- findOverlaps(chip_peaks, ncd.atac_peaks, type = "any", select = "all")
+
+# 4. Extract the overlapping ChIP-seq peaks
+hfd.chip_peaks_that_overlap_ATAC <- chip_peaks[queryHits(hfd.hits)]
+ncd.chip_peaks_that_overlap_ATAC <- chip_peaks[queryHits(ncd.hits)]
+
+# 5. How many ChIP-seq peaks overlap ATAC?
+cat(sprintf("%d out of %d ChIP-seq peaks (%.1f%%) overlap at least one ATAC-seq peak from HFD\n",
+      length(unique(queryHits(hfd.hits))),
+      length(chip_peaks),
+      100 * length(unique(queryHits(hfd.hits))) / length(chip_peaks)))
+
+cat(sprintf("%d out of %d ChIP-seq peaks (%.1f%%) overlap at least one ATAC-seq peak from NCD\n",
+      length(unique(queryHits(ncd.hits))),
+      length(chip_peaks),
+      100 * length(unique(queryHits(ncd.hits))) / length(chip_peaks)))
+
+```
+
+## Genes that overlap
+
+### High Fat Diet
+
+```{r hfd-overlap}
+# Get mouse gene annotation (GENCODE or Ensembl – GENCODE is preferred for mm10/GRCm38)
+# This pulls the latest GENCODE M25 (matches mm10 perfectly)
+genes <- import("https://ftp.ebi.ac.uk/pub/databases/gencode/Gencode_mouse/release_M25/gencode.vM25.annotation.gtf.gz")
+
+# Keep only protein-coding genes + lncRNAs if you want (optional)
+genes <- genes[genes$type == "gene"]
+genes <- genes[genes$gene_type %in% c("protein_coding")] #not, "lincRNA", "antisense", "processed_pseudogene")]
+
+# Extract transcription start sites (TSS)
+tss <- promoters(genes, upstream = 0, downstream = 1)   # 1-bp region at TSS
+names(tss) <- genes$gene_name                              # use gene symbols
+
+# Find closest TSS for each ChIP peak
+hfd.nearest_tss_idx   <- nearest(hfd.chip_peaks_that_overlap_ATAC, tss)
+hfd.distance_to_tss   <- distance(hfd.chip_peaks_that_overlap_ATAC, tss[hfd.nearest_tss_idx])
+
+# Build the final annotation table
+hfd.annotation <- data.frame(
+  peak_id         = names(hfd.chip_peaks_that_overlap_ATAC),
+  chr             = seqnames(hfd.chip_peaks_that_overlap_ATAC),
+  start           = start(hfd.chip_peaks_that_overlap_ATAC),
+  end             = end(hfd.chip_peaks_that_overlap_ATAC),
+  nearest_gene    = names(tss)[hfd.nearest_tss_idx],
+  gene_strand     = as.character(strand(tss[hfd.nearest_tss_idx])),
+  distance_to_TSS = hfd.distance_to_tss,
+  gene_id         = genes$gene_id[hfd.nearest_tss_idx],
+  stringsAsFactors = FALSE
+) %>% arrange(hfd.distance_to_tss)
+
+library(knitr)
+kable(hfd.annotation,caption="ChIP peaks overlapping HFD-specific ATAC peaks and their nearest genes")
+```
+### Normal Chow Diet
+
+```{r ncd-overlap}
+# Find closest TSS for each ChIP peak
+ncd.nearest_tss_idx   <- nearest(ncd.chip_peaks_that_overlap_ATAC, tss)
+ncd.distance_to_tss   <- distance(ncd.chip_peaks_that_overlap_ATAC, tss[ncd.nearest_tss_idx])
+
+# Build the final annotation table
+ncd.annotation <- data.frame(
+  peak_id         = names(ncd.chip_peaks_that_overlap_ATAC),
+  chr             = seqnames(ncd.chip_peaks_that_overlap_ATAC),
+  start           = start(ncd.chip_peaks_that_overlap_ATAC),
+  end             = end(ncd.chip_peaks_that_overlap_ATAC),
+  nearest_gene    = names(tss)[ncd.nearest_tss_idx],
+  gene_strand     = as.character(strand(tss[ncd.nearest_tss_idx])),
+  distance_to_TSS = ncd.distance_to_tss,
+  gene_id         = genes$gene_id[ncd.nearest_tss_idx],
+  stringsAsFactors = FALSE
+) %>% arrange(ncd.distance_to_tss)
+
+library(knitr)
+kable(ncd.annotation,caption="ChIP peaks overlapping NCD-specific ATAC peaks and their nearest genes")
+```
+
+## Session Information
+
+```{r session-information}
+sessionInfo()
+```
