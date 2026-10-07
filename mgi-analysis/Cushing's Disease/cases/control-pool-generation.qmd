@@ -1,0 +1,85 @@
+---
+title: "Defining the Pool of Controls"
+author: "Dave Bridges and Trey Carr"
+date: "April 9, 2025"
+format: 
+  html:
+    toc: true
+    toc-location: right
+    keep-md: true
+    code-fold: true
+    code-summary: "Show the code"
+    fig-path: "figures/"
+  pdf: default
+#theme: journal
+execute:
+  echo: true
+  warning: false
+---
+
+```{r global_options}
+# hide this code chunk
+#| echo: false
+#| message: false
+
+# defines the se function
+se <- function(x) {
+  sd(x, na.rm = TRUE) / sqrt(length(x))
+}
+
+#load these packages, nearly always needed
+library(tidyverse)
+
+# sets maize and blue color scheme
+color_scheme <- c("#00274c", "#ffcb05")
+```
+
+## Purpose
+
+To load in the participant data about their Cushing's diagnoses and the procedures.  This is an important landmark for defining effects before or after.
+
+## Experimental Details
+
+```{r input-files}
+encounter.datafile <- "EncounterAll.csv" 
+encounter.bmi.datafile <- 'EncounterAnthropometricsBMI.csv'
+demographic.datafile <- "DemographicInfo.csv"
+ses.datafile <- 'GisNeighborhoodAffluence.csv'
+
+
+library(readr) #for loading csv files
+library(dplyr) #for data cleaning
+library(lubridate) #for date cleaning
+library(knitr) #for kables
+demographic.data <- read_csv(demographic.datafile) |>
+  mutate(DeID_DOB_clean = as_date(mdy_hm(DeID_DOB)))
+ses.data <- read_csv(ses.datafile)
+
+encounter.data <- read_csv(encounter.datafile) |>
+  mutate(DeID_AdmitDate_Clean = as_date(mdy_hm(DeID_AdmitDate))) #clean and format into just dates not times
+
+encounters.data.annotated <- left_join(encounter.data,demographic.data,by="DeID_PatientID") |>
+  left_join(ses.data,by="DeID_PatientID")
+
+total.participants <-
+  distinct(encounter.data, DeID_PatientID) %>%
+  nrow()
+```
+
+We had a total of `r total.participants` in the potential participant pool
+
+
+## Picking Controls to Match Cases
+
+
+```{r matching-cases}
+case.demo.datafile <- '../2025-02-17/CaseDemographics.csv'
+case.demographics <- read_csv(case.demo.datafile)
+```
+
+
+## Session Information
+
+```{r session-information}
+sessionInfo()
+```

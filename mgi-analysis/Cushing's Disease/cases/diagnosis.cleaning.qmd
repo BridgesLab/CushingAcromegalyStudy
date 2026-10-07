@@ -1,0 +1,439 @@
+---
+title: "Defining the Diagnosis and Surgery Dates"
+author: "Dave Bridges and Trey Carr"
+date: "March 3, 2025"
+format: 
+  html:
+    toc: true
+    toc-location: right
+    keep-md: true
+    code-fold: true
+    code-summary: "Show the code"
+    fig-path: "figures/"
+  pdf: default
+#theme: journal
+execute:
+  echo: true
+  warning: false
+---
+
+```{r global_options}
+# hide this code chunk
+#| echo: false
+#| message: false
+
+# defines the se function
+se <- function(x) {
+  sd(x, na.rm = TRUE) / sqrt(length(x))
+}
+
+#load these packages, nearly always needed
+library(tidyverse)
+
+# sets maize and blue color scheme
+color_scheme <- c("#00274c", "#ffcb05")
+```
+
+## Purpose
+
+To load in the participant data about their Cushing's diagnoses and the procedures.  This is an important landmark for defining effects before or after.
+
+## Experimental Details
+
+```{r input-files}
+encounter.datafile <- "EncounterAll.csv" 
+diagnosis.datafile <- "DiagnosesComprehensiveAll.csv" 
+charlson.datafile <- "ComorbiditiesCharlsonComprehensive.csv"
+elixhauser.datafile <- "ComorbiditiesElixhauserComprehensive.csv"
+LabResults.datafile <- "LabResults.csv"
+death.datafile <- "MichiganDeathIndex.csv"
+cushings.datafile <- "CushingsDataClean.csv"
+
+
+library(readr) #for loading csv files
+library(dplyr) #for data cleaning
+library(lubridate) #for date cleaning
+library(knitr) #for kables
+encounter.data <- read_csv(encounter.datafile) |>
+  mutate(DeID_AdmitDate_Clean = as_date(mdy_hm(DeID_AdmitDate))) #clean and format into just dates not times
+cushings.data <- read_csv(cushings.datafile) %>%
+  rename("cushings_diagnosis"="DeID_AdmitDate_Clean_diagnosis",
+         "cushings_procedure"="DeID_AdmitDate_Clean_procedure")
+diagnosis.data <- read_csv(diagnosis.datafile) %>%
+  left_join(encounter.data,by=c("DeID_PatientID","DeID_EncounterID"))%>%
+  left_join(cushings.data,by="DeID_PatientID")
+charlson.data <- read_csv(charlson.datafile) %>%
+  left_join(encounter.data,by=c("DeID_PatientID","DeID_EncounterID"))%>%
+  left_join(cushings.data,by="DeID_PatientID")
+elixhauser.data <- read_csv(elixhauser.datafile) %>%
+  left_join(encounter.data,by=c("DeID_PatientID","DeID_EncounterID"))%>%
+  left_join(cushings.data,by="DeID_PatientID")
+LabResults.data <- read_csv(LabResults.datafile) %>%
+  left_join(encounter.data,by=c("DeID_PatientID","DeID_EncounterID"))%>%
+  left_join(cushings.data,by="DeID_PatientID")
+death.data <-read_csv(death.datafile) %>%
+  left_join(cushings.data, by="DeID_PatientID")
+
+
+total.participants <-
+  distinct(encounter.data, DeID_PatientID) %>%
+  nrow()
+
+```
+
+## Raw Data
+
+Relevant patient data is in these files:
+
+##Go back and describe each data file. Elixhauser, charlson, labresults
+
+* **Diagnoses** are in `r diagnosis.datafile`.  This includes patient ID, encouter ID, TermCodeMapped (ICD code).
+* The `r encounter.datafile` contains metadata about encounters including dates and BMIs
+
+
+This files was most recently updated on `r format(file.info(diagnosis.datafile)$mtime, "%Y-%m-%d")`.  This script was most recently updated on `r date()`.
+
+## Data Cleaning
+
+
+
+There are `r total.participants` unique patients in this data set.
+
+
+### Diagnosis
+
+#### Myocardial Infarction
+Diagnosis is defined by Charlson.data
+
+ 
+
+```{r Myocardial Infarction}
+MI.data <- 
+  charlson.data %>%
+  filter(MyocardialInfarction==1) %>%
+  arrange(DeID_AdmitDate_Clean) %>%
+  distinct(DeID_PatientID, .keep_all = TRUE)%>%
+  mutate(timing=if_else(cushings_procedure>=DeID_AdmitDate_Clean,
+                        "prior",
+                        "after"))
+
+
+```
+
+
+We found `r nrow(MI.data)` patients that had a myocardial infarction. `r nrow(filter(MI.data,timing=="prior"))` had Myocardial Infarction prior to cushing's diagnosis, `r nrow(filter(MI.data,timing=="after"))` got Myocardial Infarction after cushing's diagnosis.
+
+
+
+
+#### Obesity
+Diagnosis is defined by elixhauser.data
+#####Ask Dave about Encounterfield/how he wants this organized.
+ 
+
+```{r Obesity}
+obesity.data <- 
+  elixhauser.data %>%
+  filter(Obesity==1) %>%
+  arrange(DeID_AdmitDate_Clean) %>%
+  distinct(DeID_PatientID, .keep_all = TRUE) %>%
+  mutate(timing=if_else(cushings_procedure>=DeID_AdmitDate_Clean,
+                        "prior",
+                        "after"))
+```
+
+
+We found `r nrow(obesity.data)` patients that had Obesity. `r nrow(filter(obesity.data,timing=="prior"))` had Obesity prior to cushing's diagnosis, `r nrow(filter(obesity.data,timing=="after"))` had Obesity after cushing's diagnosis.
+
+
+#### Congestive Heart Failure
+Diagnosis is defined by charlson.data
+ 
+
+```{r Congestive Heart Failure}
+CHF.data <- 
+  charlson.data %>%
+  filter(CongestiveHeartFailure==1) %>%
+  arrange(DeID_AdmitDate_Clean) %>%
+  distinct(DeID_PatientID, .keep_all = TRUE) %>%
+  mutate(timing=if_else(cushings_procedure>=DeID_AdmitDate_Clean,
+                        "prior",
+                        "after"))
+```
+
+
+We found `r nrow(CHF.data)` patients that had Congestive Heart Failure. `r nrow(filter(CHF.data,timing=="prior"))` had Congestive Heart Failure prior to cushing's diagnosis, `r nrow(filter(CHF.data,timing=="after"))` had a Congestive Heart Failure after cushing's diagnosis
+
+
+####Diabetes
+Diagnosis is defined by charlson.data
+ 
+
+```{r Diabetes}
+diabetes.data <- 
+  charlson.data %>%
+  filter(DiabetesWithChronicComplication==1|DiabetesWithoutChronicComplication==1) %>%
+  arrange(DeID_AdmitDate_Clean) %>%
+  distinct(DeID_PatientID, .keep_all = TRUE)%>%
+  mutate(timing=if_else(cushings_procedure>=DeID_AdmitDate_Clean,
+                        "prior",
+                        "after"))
+
+```
+
+
+We found `r nrow(diabetes.data)` patients that had Diabetes. `r nrow(filter(diabetes.data,timing=="prior"))` had Diabetes prior to cushing's diagnosis, `r nrow(filter(diabetes.data,timing=="after"))` got Diabetes after cushing's diagnosis
+
+
+
+
+#### Type 2 Diabetes Needs to be redone!
+Diagnosis is defined by charlson.data
+ 
+
+```{r Type 2 Diabetes}
+t2diabetes.data <- 
+  charlson.data %>%
+  filter(DiabetesWithoutChronicComplication==1) %>%
+  arrange(DeID_AdmitDate_Clean) %>%
+  distinct(DeID_PatientID, .keep_all = TRUE)
+```
+
+
+We found `r nrow(t2diabetes.data)` patients that had Type 2 Diabetes. This is before cross referencing before/after cushings diagnosis.
+
+
+#### Complicated Hypertension
+Diagnosis is defined by elixhauser.data
+ 
+
+```{r Complicated Hypertension}
+comphyper.data <- 
+  elixhauser.data %>%
+  filter(HypertensionComplicated==1) %>%
+  arrange(DeID_AdmitDate_Clean) %>%
+  distinct(DeID_PatientID, .keep_all = TRUE) %>%
+  mutate(timing=if_else(cushings_procedure>=DeID_AdmitDate_Clean,
+                        "prior",
+                        "after"))%>%
+  mutate(followup=DeID_AdmitDate_Clean-cushings_procedure)
+```
+
+
+We found `r nrow(comphyper.data)` patients that had Complicated Hypertension. `r nrow(filter(comphyper.data,timing=="prior"))` had Complicated Hypertension prior to cushing's diagnosis, `r nrow(filter(comphyper.data,timing=="after"))` got Complicated Hypertension after cushing's diagnosis.
+
+
+
+
+#### Uncomplicated Hypertension
+Diagnosis is defined by elixhauser.data
+ 
+
+```{r Uncomplicated Hypertension}
+uncomphyper.data <- 
+  elixhauser.data %>%
+  filter(HypertensionUncomplicated==1) %>%
+  arrange(DeID_AdmitDate_Clean) %>%
+  distinct(DeID_PatientID, .keep_all = TRUE) %>%
+  mutate(timing=if_else(cushings_procedure>=DeID_AdmitDate_Clean,
+                        "prior",
+                        "after"))%>%
+  mutate(followup=DeID_AdmitDate_Clean-cushings_procedure)
+
+```
+
+
+We found `r nrow(uncomphyper.data)` patients that had Uncomplicated Hypertension. `r nrow(filter(uncomphyper.data,timing=="prior"))` had Uncomplicated Hypertension prior to cushing's diagnosis, `r nrow(filter(uncomphyper.data,timing=="after"))` got Uncomplicated Hypertension after cushing's diagnosis.
+
+
+
+#### All Hypertension
+Diagnosis is defined by elixhauser.data
+ 
+
+```{r All Hypertension}
+allhyper.data <- 
+  elixhauser.data %>%
+  filter(HypertensionComplicated==1|HypertensionUncomplicated==1) %>%
+  arrange(DeID_AdmitDate_Clean) %>%
+  distinct(DeID_PatientID, .keep_all = TRUE)%>%
+  mutate(timing=if_else(cushings_procedure>=DeID_AdmitDate_Clean,
+                        "prior",
+                        "after"))%>%
+  mutate(followup=DeID_AdmitDate_Clean-cushings_procedure)
+
+```
+
+
+We found `r nrow(allhyper.data)` patients that had Hypertension.`r nrow(filter(allhyper.data,timing=="prior"))` had Hypertension prior to cushing's diagnosis, `r nrow(filter(allhyper.data,timing=="after"))` got Hypertension after cushing's diagnosis.
+
+
+
+
+
+#### Ischemic Stroke
+Diagnosis is defined by ICD Codes
+
+```{r Ischemic Stroke}
+IS.data <-
+  diagnosis.data %>%
+  filter(grepl("^(434|435|I63)", TermCodeMapped)) %>%
+  #filter(TermCodeMapped %in% c("434", "435", "I63")) %>%
+  arrange(DeID_AdmitDate_Clean) %>%
+  distinct(DeID_PatientID, .keep_all = TRUE)
+```
+
+We found `r nrow(IS.data)` patients that had an ischemic stroke. This is before cross referencing before/after cushings diagnosis.
+
+#### Hemorrhagic Stroke
+Diagnosis is defined by ICD Codes
+
+```{r Hemorrhagic Stroke}
+HS.data <-
+  diagnosis.data %>%
+  filter(grepl("^(430|431|432|I60|I61|I62)", TermCodeMapped)) %>%
+  #filter(TermCodeMapped %in% c("434", "435", "I63")) %>%
+  arrange(DeID_AdmitDate_Clean) %>%
+  distinct(DeID_PatientID, .keep_all = TRUE)
+```
+
+We found `r nrow(HS.data)` patients that had a hemorrhagic stroke. This is before cross referencing before/after cushings diagnosis.
+
+
+#### Alzheimers
+Diagnosis is defined by ICD Codes
+
+```{r Alzheimers}
+Alz.data <-
+  diagnosis.data %>%
+  filter(grepl("^(331.0|G30.0|G30.1|G30.8|G30.9)", TermCodeMapped)) %>%
+  arrange(DeID_AdmitDate_Clean) %>%
+  distinct(DeID_PatientID, .keep_all = TRUE)
+```
+
+We found `r nrow(Alz.data)` patients that had Alzheimers. This is before cross referencing before/after cushings diagnosis.
+
+
+
+#### Osteoporosis
+Diagnosis is defined by ICD Codes
+
+```{r Osteoporosis}
+osteoporosis.data <-
+  diagnosis.data %>%
+  filter(grepl("^(M80|M81|733)", TermCodeMapped)|TermCodeMapped %in% c("905.5", "V54.27")) %>%
+  #filter(TermCodeMapped %in% c("905.5", "V54.27")) %>%
+  arrange(DeID_AdmitDate_Clean) %>%
+  distinct(DeID_PatientID, .keep_all = TRUE)
+```
+
+We found `r nrow(osteoporosis.data)` patients that had Osteoporosis. This is before cross referencing before/after cushings diagnosis.
+
+
+
+#### Osteomalacia
+Diagnosis is defined by ICD Codes
+
+```{r Osteomalacia}
+osteomalacia.data <-
+  diagnosis.data %>%
+  filter(grepl("^(M83)", TermCodeMapped)|TermCodeMapped %in% c("268.2")) %>%
+  #filter(TermCodeMapped %in% c("268.2")) %>%
+  arrange(DeID_AdmitDate_Clean) %>%
+  distinct(DeID_PatientID, .keep_all = TRUE)
+```
+
+We found `r nrow(osteomalacia.data)` patients that had Osteomalacia. This is before cross referencing before/after cushings diagnosis.
+
+
+
+#### Liver Disease
+Diagnosis is defined by ICD Codes
+
+```{r Liver Disease}
+liver.data <-
+  diagnosis.data %>%
+  filter(grepl("^(K76)", TermCodeMapped)|TermCodeMapped %in% c("K71.8", "K78.9", "571.8")) %>%
+  #filter(TermCodeMapped %in% c("K71.8", "K78.9", "571.8")) %>%
+  arrange(DeID_AdmitDate_Clean) %>%
+  distinct(DeID_PatientID, .keep_all = TRUE) %>%
+  mutate(timing=if_else(cushings_procedure>=DeID_AdmitDate_Clean,
+                        "prior",
+                        "after"))%>%
+  mutate(followup=DeID_AdmitDate_Clean-cushings_procedure)
+```
+
+We found `r nrow(liver.data)` patients that had Liver Disease. This is before cross referencing before/after cushings diagnosis. `r nrow(filter(liver.data,timing=="prior"))` had Liver Disease prior to cushing's diagnosis, `r nrow(filter(liver.data,timing=="after"))` got Liver Disease after cushing's diagnosis.
+
+
+
+#### Hypercholesterolemia
+Diagnosis is defined by ICD Codes
+
+```{r Hypercholesterolemia}
+hypoch.data <-
+  diagnosis.data %>%
+  filter(grepl("^(E78)", TermCodeMapped)|TermCodeMapped %in% c("K72.0")) %>%
+  #filter(TermCodeMapped %in% c("K72.0")) %>%
+  arrange(DeID_AdmitDate_Clean) %>%
+  distinct(DeID_PatientID, .keep_all = TRUE) %>%
+  mutate(timing=if_else(cushings_procedure>=DeID_AdmitDate_Clean,
+                        "prior",
+                        "after"))%>%
+  mutate(followup=DeID_AdmitDate_Clean-cushings_procedure)
+```
+
+We found `r nrow(hypoch.data)` patients that had Hypercholesterolemia. `r nrow(filter(hypoch.data,timing=="prior"))` had Hypercholesterolemia prior to cushing's diagnosis, `r nrow(filter(hypoch.data,timing=="after"))` got Hypercholesterolemia after cushing's diagnosis.
+
+
+
+#### Unstable Angina
+Diagnosis is defined by ICD Codes
+
+```{r Unstable Angina}
+unstableangia.data <-
+  diagnosis.data %>%
+  filter(grepl("^(I20)", TermCodeMapped)) %>%
+  arrange(DeID_AdmitDate_Clean) %>%
+  distinct(DeID_PatientID, .keep_all = TRUE)
+```
+
+We found `r nrow(unstableangia.data)` patients that had Unstable Angia. This is before cross referencing before/after cushings diagnosis.
+
+
+#### Death Process
+
+
+```{r Death Process}
+deathprocess.data <-
+  death.data %>%
+  group_by(UnderlyingCOD_ICD10) %>%
+  count() %>%
+  arrange(-n)
+
+kable(deathprocess.data)
+
+
+death.data %>%
+  mutate(deceased_date=mdy_hm(DeID_MDIDeceasedDate))%>%
+  mutate(days_after_deceased=deceased_date-ymd(cushings_procedure))%>%
+  View()
+
+
+```
+
+We found `r nrow(death.data)` patients that Died. 
+
+
+
+
+
+
+
+
+
+## Session Information
+
+```{r session-information}
+sessionInfo()
+```

@@ -42,8 +42,6 @@ color_scheme <- c("#00274c", "#ffcb05")
 :::
 
 
-
-
 ## Purpose
 
 To perform sensitivity analyses for different models and populations
@@ -51,53 +49,316 @@ To perform sensitivity analyses for different models and populations
 ## Data Entry
 
 
-
-
 ::: {.cell}
 
 ```{.r .cell-code}
-case.demographics.filename <- 'CaseDemographics.csv'
-control.demographics.filename <- 'ControlDemographics.csv'
+case.demographics.filename <- 'cases/CaseDemographics.csv'
+control.demographics.filename <- 'cases/ControlDemographics.parquet'
 
-case.lab.results.filename <- 'LabResults.csv'
-control.lab.results.filename <- '../controls/LabResults.csv'
+case.lab.results.filename <- 'cases/LabResults.csv'
+control.lab.results.filename <- 'controls/combined_data/LabResults.parquet'
 
-bp.filename.cases <- 'NursingStandardVitalSigns.csv'
-bp.filename.controls <- '../controls/NursingStandardVitalSigns.csv'
+bp.filename.cases <- 'cases/NursingStandardVitalSigns.csv'
+bp.filename.controls <- 'controls/combined_data/NursingStandardVitalSigns.parquet'
 
-case.encounter.datafile <- "EncounterAll.csv" 
-case.encounter.bmi.datafile <- "EncounterAnthropometricsBMI.csv" 
-control.encounter.datafile <- "../controls/EncounterAll.csv" 
-control.encounter.bmi.datafile <- "../controls/EncounterAnthropometricsBMI.csv" 
+case.encounter.datafile <- "cases/EncounterAll.csv"
+case.encounter.bmi.datafile <- "cases/EncounterAnthropometricsBMI.csv"
+control.encounter.datafile <- "controls/combined_data/EncounterAll.parquet"
+control.encounter.bmi.datafile <- "controls/combined_data/EncounterAnthropometricsBMI.parquet"
 
 library(readr)
 library(dplyr)
 library(broom)
+library(DBI)
+library(duckdb)
+
+# The control pool is the union of fifteen Data Direct pulls, combined and
+# de-duplicated by controls/combine-controls.qmd, and stored as parquet
+# because it is far too large for csv.
+#
+# Parquet is read through DuckDB rather than the arrow package: arrow does not
+# build against the R module on Armis2, and DuckDB is already a dependency of
+# the combine step, so this needs no additional package.
+#
+# Passing `columns` reads only those fields off disk, which is the first thing
+# to reach for if the control side of these joins runs out of memory.
+controls.con <- dbConnect(duckdb::duckdb())
+dbExecute(controls.con, "SET memory_limit='150GB'")  # keep below sbatch --mem
+```
+
+::: {.cell-output .cell-output-stdout}
+
+```
+[1] 0
+```
+
+
+:::
+
+```{.r .cell-code}
+dbExecute(controls.con, "SET preserve_insertion_order=false")
+```
+
+::: {.cell-output .cell-output-stdout}
+
+```
+[1] 0
+```
+
+
+:::
+
+```{.r .cell-code}
+read.controls <- function(path, columns = NULL) {
+  selected <- if (is.null(columns)) "*"
+              else paste(sprintf('"%s"', columns), collapse = ", ")
+  dbGetQuery(controls.con,
+             sprintf("SELECT %s FROM read_parquet('%s')", selected, path)) |>
+    as_tibble()
+}
+
+# The control files are the union of 14 pulls.  If any single pull contains a
+# non-numeric token in a numeric column, DuckDB widens that column to VARCHAR
+# across the whole union, while the corresponding case csv still parses as
+# numeric.  bind_rows() then refuses to combine the two halves.
+#
+# This coerces the control side to match the case side, and reports any value
+# that fails to parse instead of letting as.numeric() turn it into NA quietly --
+# a blood pressure recorded as text is a data question, not a nuisance.
+harmonise.numeric <- function(control.data, case.data) {
+  shared <- intersect(names(control.data), names(case.data))
+  mismatched <- shared[vapply(shared,
+                              function(n) is.character(control.data[[n]]) &&
+                                          is.numeric(case.data[[n]]),
+                              logical(1))]
+
+  for (cname in mismatched) {
+    raw       <- control.data[[cname]]
+    converted <- suppressWarnings(as.numeric(raw))
+    unparsed  <- raw[!is.na(raw) & is.na(converted)]
+
+    cat(sprintf("Coerced control column %s from character to numeric; %d of %d non-missing values did not parse%s\n",
+                cname, length(unparsed), sum(!is.na(raw)),
+                if (length(unparsed) > 0)
+                  sprintf(" (e.g. %s)", paste(head(unique(unparsed), 5), collapse = ", "))
+                else ""))
+
+    control.data[[cname]] <- converted
+  }
+  if (length(mismatched) == 0) cat("No control column needed numeric coercion.\n")
+  control.data
+}
+
+# Biologically implausible BMI measurements are set to NA.  Bounds of 11-70
+# kg/m2 are the filter used by Buta et al, reported in Table 1 of
+#   Evans R, Burns J, Damschroder L, Annis A, Freitag MB, Raffa S, Wiitala W.
+#   Deriving weight from big data: comparison of body weight measurement-cleaning
+#   algorithms. JMIR Med Inform. 2022;10(3):e30328. doi:10.2196/30328
+# Applied per measurement rather than per patient, and identically to cases and
+# controls.  See the fuller note in propensity_mapping.qmd.
+# Collapse to one row per patient, keeping their most recent qualifying
+# encounter, so that matching happens at the patient level rather than the
+# lab-result level.  See the fuller note in propensity_mapping.qmd; in short,
+# `fold` now means matched control *patients* per case, the exact-matched
+# covariates are identical between groups by construction, and every matched
+# control has a usable BMI.
+#
+# The post-matching arrange/distinct/Obesity/filter blocks are left in place:
+# they are idempotent once the input is already one row per patient.
+# Censored lab results ("<7", ">3300") are substituted with their reported
+# limit rather than dropped; text that is not a result ("SEE BELOW", "FOOTNOTE")
+# still becomes NA.  See the fuller note in propensity_mapping.qmd.
+parse.lab.value <- function(x) {
+  x     <- trimws(as.character(x))
+  num   <- suppressWarnings(as.numeric(x))
+  bound <- suppressWarnings(as.numeric(sub("^[<>][[:space:]]*", "", x)))
+  censored <- is.na(num) & grepl("^[<>][[:space:]]*[0-9.]+$", x)
+  ifelse(censored, bound, num)
+}
+
+# Fits a lab outcome as a Gamma GLM with a log link, matching Table 3 in
+# propensity_mapping.qmd.  Table 4 must use the same model family, or its "Main
+# Analysis" row will not reproduce the primary result.
+#
+# Two things are handled here rather than at each of the ~56 call sites.  Gamma
+# requires strictly positive outcomes, so non-positive values are removed.  And
+# the smaller and subgroup samples often leave a covariate with a single level,
+# which makes model.matrix() fail outright; those terms are dropped.  If the
+# interaction itself is not estimable the function returns NULL, and the summary
+# table shows NA for that cell rather than the render aborting.
+gamma.fit <- function(formula, data) {
+  response <- all.vars(formula)[1]
+
+  data <- data[!is.na(data[[response]]) & data[[response]] > 0, , drop = FALSE]
+  if (nrow(data) == 0) return(NULL)
+
+  is.constant <- function(v) {
+    v %in% names(data) && length(unique(data[[v]][!is.na(data[[v]])])) < 2
+  }
+  if (is.constant("Cushings")) return(NULL)
+
+  labels <- attr(terms(formula), "term.labels")
+  bad <- vapply(labels,
+                function(t) any(vapply(all.vars(str2lang(t)), is.constant, logical(1))),
+                logical(1))
+
+  if (any(bad)) {
+    # a constant inside the interaction means the contrast cannot be formed
+    if (any(grepl(":", labels[bad], fixed = TRUE))) return(NULL)
+    formula <- reformulate(labels[!bad], response = response)
+  }
+
+  tryCatch(glm(formula, family = Gamma(link = "log"), data = data),
+           error = function(e) NULL)
+}
+
+# As gamma.fit(), but for the supplementary coefficient tables, which are piped
+# straight into tidy() and would fail on a NULL model.
+gamma.fit.table <- function(formula, data, caption) {
+  model <- gamma.fit(formula, data)
+  if (is.null(model)) {
+    return(knitr::kable(data.frame(Note = "Not estimable in this sample"),
+                        caption = caption))
+  }
+  model |> tidy() |> kable(caption = caption)
+}
+
+one.row.per.patient <- function(data) {
+  if ("VALUE" %in% names(data)) {
+    data <- data |> mutate(value = parse.lab.value(VALUE))
+  }
+  data |>
+    # Restrict to encounters with a usable BMI *before* choosing one, so that a
+    # patient whose most recent visit has no recorded BMI contributes an earlier
+    # visit rather than being dropped entirely.
+    filter(!is.na(BMI)) |>
+    arrange(desc(DeID_AdmitDate)) |>          # most recent qualifying encounter first
+    distinct(DeID_PatientID, .keep_all = TRUE) |>
+    mutate(Obesity    = if_else(BMI > 30, "Obese", "Non-Obese"),
+           ObesityIII = if_else(BMI > 40, "Class III Obese", "All Others")) |>
+    filter(!is.na(Obesity))
+}
+
+bmi.lower <- 11
+bmi.upper <- 70
+
+# How far a BMI measurement may be carried forward to an encounter where none
+# was recorded.  365 days matches procedure.result.interval, so the BMI and the
+# lab result come from the same clinical window.  See the fuller note in
+# propensity_mapping.qmd.
+bmi.carry.forward.days <- 365
+
+# Attaches a BMI to every encounter from the most recent plausible measurement
+# at or before it, within bmi.carry.forward.days.  Backward only: a later BMI is
+# never used, since for a case it could postdate the procedure.  Implemented as
+# a DuckDB ASOF join, and used for both arms so they are processed identically.
+bmi.filled.encounters <- function(encounter.source, bmi.source, label) {
+  admit.expr <- "COALESCE(TRY_CAST(DeID_AdmitDate AS DATE),
+                          TRY_CAST(strptime(CAST(DeID_AdmitDate AS VARCHAR), '%m/%d/%Y %H:%M') AS DATE))"
+
+  filled <- dbGetQuery(controls.con, sprintf("
+    WITH enc AS (
+      SELECT DeID_PatientID, DeID_EncounterID, %s AS admit FROM %s),
+    bmi AS (
+      SELECT DeID_PatientID, DeID_EncounterID,
+             CASE WHEN TRY_CAST(BMI AS DOUBLE) BETWEEN %g AND %g
+                  THEN TRY_CAST(BMI AS DOUBLE) END AS BMI
+      FROM %s),
+    measured AS (
+      SELECT e.DeID_PatientID, e.admit, b.BMI
+      FROM enc e JOIN bmi b USING (DeID_PatientID, DeID_EncounterID)
+      WHERE b.BMI IS NOT NULL)
+    SELECT e.DeID_PatientID, e.DeID_EncounterID,
+           CASE WHEN date_diff('day', m.admit, e.admit) <= %d THEN m.BMI END AS BMI,
+           date_diff('day', m.admit, e.admit) AS BMI_age_days
+    FROM enc e
+    ASOF LEFT JOIN measured m
+      ON e.DeID_PatientID = m.DeID_PatientID AND e.admit >= m.admit",
+    admit.expr, encounter.source, bmi.lower, bmi.upper, bmi.source,
+    bmi.carry.forward.days))
+
+  cat(sprintf("%s: %s of %s encounters have a usable BMI after carrying forward up to %d days; %s were measured at the encounter itself\n",
+              label,
+              format(sum(!is.na(filled$BMI)), big.mark = ","),
+              format(nrow(filled), big.mark = ","),
+              bmi.carry.forward.days,
+              format(sum(filled$BMI_age_days == 0, na.rm = TRUE), big.mark = ",")))
+
+  filled
+}
 
 #labs dont have dates/ages
 case.encounters <- read_csv(case.encounter.datafile)
-case.encounters.bmi <- read_csv(case.encounter.bmi.datafile)
+case.encounters.bmi.raw <- read_csv(case.encounter.bmi.datafile)
+
+# registered so the cases go through exactly the same SQL as the controls
+duckdb::duckdb_register(controls.con, "case_encounters", case.encounters)
+duckdb::duckdb_register(controls.con, "case_bmi", case.encounters.bmi.raw)
+
+case.encounters.bmi <- bmi.filled.encounters("case_encounters", "case_bmi", "Cases")
+```
+
+::: {.cell-output .cell-output-stdout}
+
+```
+Cases: 8,670 of 8,911 encounters have a usable BMI after carrying forward up to 365 days; 7,826 were measured at the encounter itself
+```
+
+
+:::
+
+```{.r .cell-code}
 case.encounters.all <- left_join(case.encounters,case.encounters.bmi,
                                  by = join_by(DeID_PatientID, DeID_EncounterID))
 
-control.encounters <- read_csv(control.encounter.datafile)
-control.encounters.bmi <- read_csv(control.encounter.bmi.datafile)
+control.encounters <- read.controls(control.encounter.datafile)
+control.encounters.bmi <- bmi.filled.encounters(
+  sprintf("read_parquet('%s')", control.encounter.datafile),
+  sprintf("read_parquet('%s')", control.encounter.bmi.datafile),
+  "Controls")
+```
+
+::: {.cell-output .cell-output-stdout}
+
+```
+Controls: 164,651,745 of 205,152,243 encounters have a usable BMI after carrying forward up to 365 days; 97,726,738 were measured at the encounter itself
+```
+
+
+:::
+
+```{.r .cell-code}
 control.encounters.all <- left_join(control.encounters,control.encounters.bmi,
                                  by = join_by(DeID_PatientID, DeID_EncounterID))
 
 
 case.demographics <- read_csv(case.demographics.filename)
-control.demographics <- read_csv(control.demographics.filename)
+control.demographics <- read.controls(control.demographics.filename)
 
 case.labs <- read_csv(case.lab.results.filename) |>
   left_join(case.encounters.all, by = join_by(DeID_PatientID, DeID_EncounterID)) |> #added encounter info
     left_join(case.demographics, by="DeID_PatientID") # added demographic data
-control.labs <- read_csv(control.lab.results.filename) |> 
+control.labs <- read.controls(control.lab.results.filename) |>
   left_join(control.encounters.all, by = join_by(DeID_PatientID, DeID_EncounterID)) |> #added encounter info
   left_join(control.demographics, by="DeID_PatientID") # added demographic data
-#remove large objects not needed further
-#rm(control.encounters,control.encounters.all,control.encounters.bmi)
+#remove the un-merged encounter tables, which are the largest objects here.
+#control.encounters.all is kept because the blood pressure section below needs it.
+rm(control.encounters,control.encounters.bmi)
+gc()
+```
 
+::: {.cell-output .cell-output-stdout}
+
+```
+             used    (Mb) gc trigger    (Mb)   max used    (Mb)
+Ncells  215395099 11503.4  431161964 23026.6  215949162 11533.0
+Vcells 4647127205 35454.8 8282920823 63193.7 8272562084 63114.7
+```
+
+
+:::
+
+```{.r .cell-code}
 #combined into one dataset
 library(lubridate)
 
@@ -122,7 +383,13 @@ lab.results.filtered <-
 #filtered out if the age, gender, race, ethnicity was NA for a patient.
 complete.data.race.ethnicity.age <-
   lab.results.filtered |>
-  filter(!if_any(c(AgeInYears, GenderCode, RaceCode, EthnicityCode), is.na)) #removed if they had missing data for age, gender, race or ethnicity
+  filter(!if_any(c(AgeInYears, GenderCode, RaceCode, EthnicityCode), is.na)) |> #removed if they had missing data for age, gender, race or ethnicity
+  # The expanded control pool contains 85 controls with GenderName "Unknown",
+  # which is a level rather than an NA so the filter above does not catch it.
+  # Matching is exact on GenderCode and there are no Unknown cases, so these can
+  # never enter a matched set; they are removed here so that the unmatched
+  # descriptive tables describe the same population the matching draws from.
+  filter(GenderName %in% c("Male", "Female"))
 
 #this is the complete dataset  
 complete.data  <-
@@ -139,15 +406,11 @@ fold <- 10
 :::
 
 
+We began with 669436 controls who had lab data, and **504** cases with Cushing's Disease.
 
+* **Had Laboratory Results**: We also removed 607 lab results from Cushing's patients because they were outside of our acceptable window of 365 days before their procedure.  This eliminated a total of **1** Cushings patients from our dataset.
 
-We began with 69797 controls who had lab data, and **453** cases with Cushing's Disease.
-
-* **Had Laboratory Results**: We also removed 329 lab results from Cushing's patients because they were outside of our acceptable window of 365 days before their procedure.  This eliminated a total of **1** Cushings patients from our dataset.
-
-* **Missing Demographic Data** After filtering out missing demographic data we had 365 cases and 69273 controls with lab results.  The specific pieces of missing information are found here:
-
-
+* **Missing Demographic Data** After filtering out missing demographic data we had 394 cases and 572594 controls with lab results.  The specific pieces of missing information are found here:
 
 
 ::: {.cell}
@@ -180,20 +443,18 @@ Table: Summary of exclusions from Cushing's patient pool due to missing demograp
 
 |field        | n_patients_with_NA|
 |:------------|------------------:|
-|Any_na       |                 90|
-|Ethnicity_na |                 85|
-|Gender_na    |                 18|
-|Race_na      |                 18|
-|Age_na       |                 12|
+|Any_na       |                115|
+|Ethnicity_na |                107|
+|Race_na      |                 41|
+|Gender_na    |                 40|
+|Age_na       |                 16|
 
 
 :::
 :::
 
 
-
-
-Our final dataset therefore included **365** Cushing's patients, and we had the ability to draw from **69273** Cushing's patients control patients.
+Our final dataset therefore included **394** Cushing's patients, and we had the ability to draw from **572594** Cushing's patients control patients.
 
 ## Propensity Mapping
 
@@ -204,14 +465,12 @@ Used the R package `mapit` to match based on Age, Gender, Race, and Ethnicity.  
 We generated participant pools for all potential matched participants, then specifically for each outcome
 
 
-
-
 ::: {.cell}
 
 ```{.r .cell-code}
 library(MatchIt)
 m.out.all <- matchit(Cushings ~ AgeInYears + GenderCode + RaceEthnicity, 
-                 data = complete.data,
+                 data = complete.data |> one.row.per.patient(),
                  method = "nearest", 
                  exact = c("GenderCode", "RaceEthnicity"),# Force exact matches
                  ratio=fold) 
@@ -220,7 +479,7 @@ matched_data.all <- match.data(m.out.all)
 
 master.data <- 
   matched_data.all |>
-  mutate(value = as.numeric(VALUE)) %>% #forced into numeric form  
+  mutate(value = parse.lab.value(VALUE)) %>% #forced into numeric form  
   arrange(desc(DeID_AdmitDate)) %>% #sort by date
   distinct(DeID_PatientID,.keep_all = T) %>% #unique cases
   mutate(Obesity = if_else(BMI>30, "Obese","Non-Obese"))  |>
@@ -230,18 +489,14 @@ master.data <-
 
 
 
-
-
 ### Hba1c
-
-
 
 
 ::: {.cell}
 
 ```{.r .cell-code}
 m.out.a1c <- matchit(Cushings ~ AgeInYears + GenderCode + RaceEthnicity, 
-                 data = complete.data |> filter(RESULT_CODE %in% c("A1C", "XXA1C", "A1C EX", "X0022")), 
+                 data = complete.data |> filter(RESULT_CODE %in% c("A1C", "XXA1C", "A1C EX", "X0022")) |> one.row.per.patient(), 
                  method = "nearest", 
                  exact = c("GenderCode", "RaceEthnicity"),# Force exact matches
                  ratio=fold) 
@@ -250,7 +505,7 @@ matched_data.a1c <- match.data(m.out.a1c)
 
 hba1c.data <- 
   matched_data.a1c |>
-  mutate(value = as.numeric(VALUE)) %>% #forced into numeric form  
+  mutate(value = parse.lab.value(VALUE)) %>% #forced into numeric form  
   arrange(desc(DeID_AdmitDate)) %>% #sort by date
   distinct(DeID_PatientID,.keep_all = T) %>% #unique cases
   mutate(Obesity = if_else(BMI>30, "Obese","Non-Obese"))  |>
@@ -260,13 +515,9 @@ hba1c.data <-
 :::
 
 
-
-
 #### HbA1c Statistics
 
 Used the fully adjusted model to test the interaction between Cushings's diagnoses and obesity.
-
-
 
 
 ::: {.cell}
@@ -274,7 +525,7 @@ Used the fully adjusted model to test the interaction between Cushings's diagnos
 ```{.r .cell-code}
 library(emmeans)
 #used fully adjusted model
-lm.hba1c <- lm(value ~ RaceEthnicity + AgeInYears + GenderName + Cushings * Obesity, data = hba1c.data)
+lm.hba1c <- gamma.fit(value ~ RaceEthnicity + AgeInYears + GenderName + Cushings * Obesity, data = hba1c.data)
 
 ## 1. Adjusted means
 emm.hba1c <- emmeans(lm.hba1c, ~ Cushings | Obesity) %>%
@@ -318,9 +569,8 @@ means_wide <- emm.hba1c %>%
 table.hba1c <- means_wide %>%
   left_join(contrast.hba1c, by = c("Outcome", "Obesity"))
 
-lm(value ~ Cushings + BMI + Cushings:Obesity,data=hba1c.data) |> 
-  tidy() |> 
-  kable(caption="2x2 ANOVA with Interaction for effects of Obesity and BMI on HbA1c")
+gamma.fit.table(value ~ Cushings + BMI + Cushings:Obesity, hba1c.data,
+                "2x2 ANOVA with Interaction for effects of Obesity and BMI on HbA1c")
 ```
 
 ::: {.cell-output-display}
@@ -330,28 +580,24 @@ Table: 2x2 ANOVA with Interaction for effects of Obesity and BMI on HbA1c
 
 |term                  |   estimate| std.error|  statistic|   p.value|
 |:---------------------|----------:|---------:|----------:|---------:|
-|(Intercept)           |  4.1945228| 0.2517809| 16.6594132| 0.0000000|
-|Cushings              |  1.0794586| 0.4613284|  2.3398918| 0.0203221|
-|BMI                   |  0.0481857| 0.0078180|  6.1634688| 0.0000000|
-|Cushings:ObesityObese | -0.0432075| 0.5389931| -0.0801634| 0.9361912|
+|(Intercept)           |  1.6590784| 0.1440789| 11.5150687| 0.0000000|
+|Cushings              | -0.0044023| 0.2161089| -0.0203706| 0.9838873|
+|BMI                   |  0.0045226| 0.0047251|  0.9571287| 0.3464140|
+|Cushings:ObesityObese |  0.1570177| 0.2707928|  0.5798445| 0.5664976|
 
 
 :::
 :::
-
-
 
 
 ### Glucose
-
-
 
 
 ::: {.cell}
 
 ```{.r .cell-code}
 m.out.glucose <- matchit(Cushings ~ AgeInYears + GenderCode + RaceEthnicity, 
-                 data = complete.data |> filter(RESULT_CODE %in% c("GLUC","GLUC_WB")), 
+                 data = complete.data |> filter(RESULT_CODE %in% c("GLUC","GLUC_WB")) |> one.row.per.patient(), 
                  method = "nearest", 
                  exact = c("GenderCode", "RaceEthnicity"),# Force exact matches
                  ratio=fold) 
@@ -360,7 +606,7 @@ matched_data.glucose <- match.data(m.out.glucose)
 
 glucose.data <- 
   matched_data.glucose |>
-  mutate(value = as.numeric(VALUE)) %>% #forced into numeric form  
+  mutate(value = parse.lab.value(VALUE)) %>% #forced into numeric form  
   arrange(desc(DeID_AdmitDate)) %>% #sort by date
   distinct(DeID_PatientID,.keep_all = T) %>% #unique cases
   mutate(Obesity = if_else(BMI>30, "Obese","Non-Obese"))  |>
@@ -370,20 +616,16 @@ glucose.data <-
 :::
 
 
-
-
 #### Glucose Statistics
 
 Used the fully adjusted model to test the interaction between Cushings's diagnoses and obesity.
-
-
 
 
 ::: {.cell}
 
 ```{.r .cell-code}
 #used fully adjusted model
-lm.glucose <- lm(value ~ RaceEthnicity + AgeInYears + GenderName +  Cushings * Obesity, data = glucose.data)
+lm.glucose <- gamma.fit(value ~ RaceEthnicity + AgeInYears + GenderName +  Cushings * Obesity, data = glucose.data)
 
 ## 1. Adjusted means
 emm.glucose <- emmeans(lm.glucose, ~ Cushings | Obesity) %>%
@@ -427,9 +669,8 @@ means_wide <- emm.glucose %>%
 table.glucose <- means_wide %>%
   left_join(contrast.glucose, by = c("Outcome", "Obesity"))
 
-lm(value ~ Cushings + BMI + Cushings:Obesity,data=glucose.data) |> 
-  tidy() |> 
-  kable(caption="2x2 ANOVA with Interaction for effects of Obesity and BMI on Glucose")
+gamma.fit.table(value ~ Cushings + BMI + Cushings:Obesity, glucose.data,
+                "2x2 ANOVA with Interaction for effects of Obesity and BMI on Glucose")
 ```
 
 ::: {.cell-output-display}
@@ -437,18 +678,16 @@ lm(value ~ Cushings + BMI + Cushings:Obesity,data=glucose.data) |>
 
 Table: 2x2 ANOVA with Interaction for effects of Obesity and BMI on Glucose
 
-|term                  |   estimate| std.error|  statistic|   p.value|
-|:---------------------|----------:|---------:|----------:|---------:|
-|(Intercept)           | 81.2331245| 0.9760673| 83.2249192| 0.0000000|
-|Cushings              | 24.3684172| 2.7558656|  8.8423823| 0.0000000|
-|BMI                   |  0.6312709| 0.0320940| 19.6694382| 0.0000000|
-|Cushings:ObesityObese |  0.9259315| 3.4547262|  0.2680188| 0.7886883|
+|term                  |  estimate| std.error|  statistic|   p.value|
+|:---------------------|---------:|---------:|----------:|---------:|
+|(Intercept)           | 4.4109569| 0.0669295| 65.9045537| 0.0000000|
+|Cushings              | 0.1420648| 0.0921248|  1.5420907| 0.1235779|
+|BMI                   | 0.0092883| 0.0022201|  4.1838319| 0.0000329|
+|Cushings:ObesityObese | 0.0222731| 0.1144164|  0.1946673| 0.8457192|
 
 
 :::
 :::
-
-
 
 
 ### Liver Enzymes
@@ -456,13 +695,11 @@ Table: 2x2 ANOVA with Interaction for effects of Obesity and BMI on Glucose
 #### ALT
 
 
-
-
 ::: {.cell}
 
 ```{.r .cell-code}
 m.out.alt <- matchit(Cushings ~ AgeInYears + GenderCode + RaceEthnicity, 
-                 data = complete.data |> filter(RESULT_CODE %in% c("ALT")), 
+                 data = complete.data |> filter(RESULT_CODE %in% c("ALT")) |> one.row.per.patient(), 
                  method = "nearest", 
                  exact = c("GenderCode", "RaceEthnicity"),
                  ratio=fold) # Force exact matches
@@ -470,7 +707,7 @@ matched_data.alt <- match.data(m.out.alt)
 
 alt.data <- 
   matched_data.alt |>
-  mutate(value = as.numeric(VALUE)) %>% #forced into numeric form  
+  mutate(value = parse.lab.value(VALUE)) %>% #forced into numeric form  
   arrange(desc(DeID_AdmitDate)) %>% #sort by date
   distinct(DeID_PatientID,.keep_all = T) %>% #unique cases
   mutate(Obesity = if_else(BMI>30, "Obese","Non-Obese"))  |>
@@ -480,20 +717,16 @@ alt.data <-
 
 
 
-
-
 ##### ALT Statistics
 
 Used the fully adjusted model to test the interaction between Cushings's diagnoses and obesity.
-
-
 
 
 ::: {.cell}
 
 ```{.r .cell-code}
 #used fully adjusted model
-lm.alt <- lm(value ~ RaceEthnicity + AgeInYears + GenderName +  Cushings * Obesity, data = alt.data)
+lm.alt <- gamma.fit(value ~ RaceEthnicity + AgeInYears + GenderName +  Cushings * Obesity, data = alt.data)
 
 ## 1. Adjusted means
 emm.alt <- emmeans(lm.alt, ~ Cushings | Obesity) %>%
@@ -537,9 +770,8 @@ means_wide <- emm.alt %>%
 table.alt <- means_wide %>%
   left_join(contrast.alt, by = c("Outcome", "Obesity"))
 
-lm(value ~ Cushings + BMI + Cushings:Obesity,data=alt.data) |> 
-  tidy() |> 
-  kable(caption="2x2 ANOVA with Interaction for effects of Obesity and BMI on ALT")
+gamma.fit.table(value ~ Cushings + BMI + Cushings:Obesity, alt.data,
+                "2x2 ANOVA with Interaction for effects of Obesity and BMI on ALT")
 ```
 
 ::: {.cell-output-display}
@@ -547,30 +779,26 @@ lm(value ~ Cushings + BMI + Cushings:Obesity,data=alt.data) |>
 
 Table: 2x2 ANOVA with Interaction for effects of Obesity and BMI on ALT
 
-|term                  |   estimate| std.error| statistic|   p.value|
-|:---------------------|----------:|---------:|---------:|---------:|
-|(Intercept)           |  9.5958441| 3.2222652|  2.977981| 0.0029366|
-|Cushings              | 36.0507907| 6.3190946|  5.705056| 0.0000000|
-|BMI                   |  0.5421501| 0.1042606|  5.199950| 0.0000002|
-|Cushings:ObesityObese | 35.4740470| 8.1117369|  4.373175| 0.0000129|
+|term                  |   estimate| std.error|  statistic|   p.value|
+|:---------------------|----------:|---------:|----------:|---------:|
+|(Intercept)           |  2.7199458| 0.6506339|  4.1804551| 0.0000535|
+|Cushings              |  1.2474614| 0.8294041|  1.5040454| 0.1350331|
+|BMI                   |  0.0254410| 0.0207273|  1.2274138| 0.2219197|
+|Cushings:ObesityObese | -0.2869316| 1.0957506| -0.2618585| 0.7938514|
 
 
 :::
 :::
-
-
 
 
 #### AST
-
-
 
 
 ::: {.cell}
 
 ```{.r .cell-code}
 m.out.ast <- matchit(Cushings ~ AgeInYears + GenderCode + RaceEthnicity, 
-                 data = complete.data |> filter(RESULT_CODE %in% c("AST")), 
+                 data = complete.data |> filter(RESULT_CODE %in% c("AST")) |> one.row.per.patient(), 
                  method = "nearest", 
                  exact = c("GenderCode", "RaceEthnicity"),
                  ratio=fold) # Force exact matches
@@ -579,7 +807,7 @@ matched_data.ast <- match.data(m.out.ast)
 
 ast.data <- 
   matched_data.ast |>
-  mutate(value = as.numeric(VALUE)) %>% #forced into numeric form  
+  mutate(value = parse.lab.value(VALUE)) %>% #forced into numeric form  
   arrange(desc(DeID_AdmitDate)) %>% #sort by date
   distinct(DeID_PatientID,.keep_all = T) %>% #unique cases
   mutate(Obesity = if_else(BMI>30, "Obese","Non-Obese"))  |>
@@ -588,20 +816,16 @@ ast.data <-
 :::
 
 
-
-
 ##### AST Statistics
 
 Used the fully adjusted model to test the interaction between Cushings's diagnoses and obesity.
-
-
 
 
 ::: {.cell}
 
 ```{.r .cell-code}
 #used fully adjusted model
-lm.ast <- lm(value ~ RaceEthnicity + AgeInYears + GenderName +                     Cushings * Obesity, data = ast.data)
+lm.ast <- gamma.fit(value ~ RaceEthnicity + AgeInYears + GenderName +                     Cushings * Obesity, data = ast.data)
 
 ## 1. Adjusted means
 emm.ast <- emmeans(lm.ast, ~ Cushings | Obesity) %>%
@@ -645,9 +869,8 @@ means_wide <- emm.ast %>%
 table.ast <- means_wide %>%
   left_join(contrast.ast, by = c("Outcome", "Obesity"))
 
-lm(value ~ Cushings + BMI + Cushings:Obesity,data=ast.data) |> 
-  tidy() |> 
-  kable(caption="2x2 ANOVA with Interaction for effects of Obesity and BMI on AST")
+gamma.fit.table(value ~ Cushings + BMI + Cushings:Obesity, ast.data,
+                "2x2 ANOVA with Interaction for effects of Obesity and BMI on AST")
 ```
 
 ::: {.cell-output-display}
@@ -655,25 +878,21 @@ lm(value ~ Cushings + BMI + Cushings:Obesity,data=ast.data) |>
 
 Table: 2x2 ANOVA with Interaction for effects of Obesity and BMI on AST
 
-|term                  |   estimate| std.error| statistic|   p.value|
-|:---------------------|----------:|---------:|---------:|---------:|
-|(Intercept)           | 24.0096571|  7.483368| 3.2084024| 0.0013559|
-|Cushings              | 15.9148667| 14.719938| 1.0811776| 0.2797485|
-|BMI                   |  0.0991493|  0.242383| 0.4090606| 0.6825390|
-|Cushings:ObesityObese | 39.2513118| 18.821520| 2.0854485| 0.0371552|
+|term                  |   estimate| std.error|  statistic|   p.value|
+|:---------------------|----------:|---------:|----------:|---------:|
+|(Intercept)           |  3.7106292| 0.4789427|  7.7475435| 0.0000000|
+|Cushings              |  0.0938898| 0.6099122|  0.1539398| 0.8778996|
+|BMI                   | -0.0083400| 0.0152314| -0.5475525| 0.5849527|
+|Cushings:ObesityObese |  1.0031081| 0.8056192|  1.2451392| 0.2153553|
 
 
 :::
 :::
-
-
 
 
 ### Blood Pressure
 
-Blood pressure data is in a separate file (NursingStandardVitalSigns.csv and ../controls/NursingStandardVitalSigns.csv).  We have mean noninvasive blood pressure, as well as systolic and diastolic.  These data, similar to lab results need to be mapped to encounter data 
-
-
+Blood pressure data is in a separate file (cases/NursingStandardVitalSigns.csv and controls/combined_data/NursingStandardVitalSigns.parquet).  We have mean noninvasive blood pressure, as well as systolic and diastolic.  These data, similar to lab results need to be mapped to encounter data 
 
 
 ::: {.cell}
@@ -683,11 +902,11 @@ bp.data.cases <- read_csv(bp.filename.cases) |>
   left_join(case.encounters.all) |>
   left_join(case.demographics, by="DeID_PatientID") 
 
-bp.data.controls <- read_csv(bp.filename.controls) |>
+bp.data.controls <- read.controls(bp.filename.controls) |>
   left_join(control.encounters.all) |>
   left_join(control.demographics, by="DeID_PatientID") 
 
-bp.results <- bind_rows(bp.data.controls |> mutate(Cushings=0),
+bp.results <- bind_rows(harmonise.numeric(bp.data.controls, bp.data.cases) |> mutate(Cushings=0),
           bp.data.cases |> mutate(Cushings=1)) |>  #combined, new column indicating cushings
   mutate(cushings_procedure = ymd(cushings_procedure),
          DeID_AdmitDate = mdy_hm(DeID_AdmitDate)) |> 
@@ -695,7 +914,20 @@ bp.results <- bind_rows(bp.data.controls |> mutate(Cushings=0),
                                cushings_procedure > DeID_AdmitDate ~ "After",
                                .default="Unknown")) %>% # defined each encounter as before or after
   mutate(ProcedureFollowUp = cushings_procedure - DeID_AdmitDate) #used to define point between the lab result and the procedure.
+```
 
+::: {.cell-output .cell-output-stdout}
+
+```
+Coerced control column BPMeanNonInvasive from character to numeric; 53 of 19866876 non-missing values did not parse (e.g. NIBP MAP)
+Coerced control column BPDiaNonInvasive from character to numeric; 85 of 59557857 non-missing values did not parse (e.g. 85', 6'6, BP Dias,  , 70?)
+Coerced control column BPSysNonInvasive from character to numeric; 84 of 59578643 non-missing values did not parse (e.g. 105-, 104?, 122?, BP Sys,  )
+```
+
+
+:::
+
+```{.r .cell-code}
 #filtered out lab results outside of our interval
 bp.results.filtered <-
   bp.results |>
@@ -705,7 +937,13 @@ bp.results.filtered <-
 #filtered out if the age, gender, race, ethnicity was NA for a patient.
 bp.data.race.ethnicity.age <-
   bp.results.filtered |>
-  filter(!if_any(c(AgeInYears, GenderCode, RaceCode, EthnicityCode), is.na)) #removed if they had missing data for age, gender, race or ethnicity
+  filter(!if_any(c(AgeInYears, GenderCode, RaceCode, EthnicityCode), is.na)) |> #removed if they had missing data for age, gender, race or ethnicity
+  # The expanded control pool contains 85 controls with GenderName "Unknown",
+  # which is a level rather than an NA so the filter above does not catch it.
+  # Matching is exact on GenderCode and there are no Unknown cases, so these can
+  # never enter a matched set; they are removed here so that the unmatched
+  # descriptive tables describe the same population the matching draws from.
+  filter(GenderName %in% c("Male", "Female"))
 
 #this is the complete dataset  
 bp.data  <-
@@ -719,17 +957,13 @@ bp.data  <-
 :::
 
 
-
-
 #### Inclusion and Exclusion for Blood Pressure Data
 
-We began with 97442 controls who had lab data, and **339** cases with Cushing's Disease.
+We began with 856348 controls who had lab data, and **391** cases with Cushing's Disease.
 
-* **Had Laboratory Results**: We also removed 168 lab results from Cushing's patients because they were outside of our acceptable window of 365 days before their procedure.  This eliminated a total of **1** Cushings patients from our dataset.
+* **Had Laboratory Results**: We also removed 173 lab results from Cushing's patients because they were outside of our acceptable window of 365 days before their procedure.  This eliminated a total of **1** Cushings patients from our dataset.
 
-* **Missing Demographic Data** After filtering out missing demographic data we had 311 cases and 96780 controls with lab results.  The specific pieces of missing information are found here:
-
-
+* **Missing Demographic Data** After filtering out missing demographic data we had 340 cases and 772733 controls with lab results.  The specific pieces of missing information are found here:
 
 
 ::: {.cell}
@@ -762,10 +996,10 @@ Table: Summary of exclusions from Cushing's patient pool due to missing demograp
 
 |field        | n_patients_with_NA|
 |:------------|------------------:|
-|Any_na       |                 34|
-|Ethnicity_na |                 24|
-|Gender_na    |                 15|
-|Race_na      |                 15|
+|Any_na       |                 57|
+|Ethnicity_na |                 47|
+|Race_na      |                 38|
+|Gender_na    |                 37|
 |Age_na       |                 12|
 
 
@@ -773,21 +1007,17 @@ Table: Summary of exclusions from Cushing's patient pool due to missing demograp
 :::
 
 
-
-
-Our final dataset for blood pressure therefore included **365** Cushing's patients, and we had the ability to draw from **69273** control patients.
+Our final dataset for blood pressure therefore included **394** Cushing's patients, and we had the ability to draw from **572594** control patients.
 
 
 #### Blood Pressure Propensity Mapping
-
-
 
 
 ::: {.cell}
 
 ```{.r .cell-code}
 m.out.bp <- matchit(Cushings ~ AgeInYears + GenderCode + RaceEthnicity, 
-                 data = bp.data, 
+                 data = bp.data |> one.row.per.patient(), 
                  method = "nearest", 
                  exact = c("GenderCode", "RaceEthnicity"),# Force exact matches
                  ratio=fold) 
@@ -826,15 +1056,11 @@ n_imputed <- bp.data %>%
 :::
 
 
-
-
-Mean arterial pressure was directly measured in the majority of cases. When MAP was missing but systolic and diastolic BP were available (n=22873), MAP was calculated as (SBP + 2×DBP)/3. The calculated values showed high agreement with measured MAP (r=0.963, mean difference=1.32 ± 3.38 mmHg) in cases where both were available.
+Mean arterial pressure was directly measured in the majority of cases. When MAP was missing but systolic and diastolic BP were available (n=549), MAP was calculated as (SBP + 2×DBP)/3. The calculated values showed high agreement with measured MAP (r=0.956, mean difference=1.21 ± 4.01 mmHg) in cases where both were available.
 
 #### Mean Arterial Pressure Statistics
 
 Used the fully adjusted model to test the interaction between Cushings's diagnoses and obesity.
-
-
 
 
 ::: {.cell}
@@ -889,13 +1115,9 @@ table.map <- means_wide %>%
 
 
 
-
-
 #### Systolic Blood Pressure Statistics
 
 Used the fully adjusted model to test the interaction between Cushings's diagnoses and obesity.
-
-
 
 
 ::: {.cell}
@@ -949,13 +1171,9 @@ table.sbp <- means_wide %>%
 :::
 
 
-
-
 #### Diastolic Arterial Pressure Statistics
 
 Used the fully adjusted model to test the interaction between Cushings's diagnoses and obesity.
-
-
 
 
 ::: {.cell}
@@ -1009,11 +1227,7 @@ table.dbp <- means_wide %>%
 :::
 
 
-
-
 ## Summary of Interaction Effects
-
-
 
 
 ::: {.cell}
@@ -1027,7 +1241,33 @@ create_lm_summary_row <- function(model_name, lm.glucose = NULL, lm.hba1c = NULL
   # Helper function to extract and format results from a single model
   format_estimate <- function(model, coef_name = NULL) {
     if (is.null(model)) return(NA_character_)
-    
+
+    # The lab outcomes are Gamma GLMs on a log link, so the interaction
+    # coefficient is a ratio of ratios rather than a difference in native units.
+    # Recover the difference of differences on the response scale instead, which
+    # is the same quantity propensity_mapping.qmd reports in Table 3, and keeps
+    # every cell of this table in mg/dL, U/L or %.
+    #
+    # Blood pressure models remain linear, where the coefficient already is the
+    # difference of differences, so they take the original path below.
+    if (inherits(model, "glm") && stats::family(model)$link != "identity") {
+      est <- tryCatch({
+        emm <- emmeans::emmeans(model, ~ Cushings | Obesity, regrid = "response")
+        dd  <- emmeans::contrast(emmeans::contrast(emm, method = "revpairwise"),
+                                 method = "revpairwise", by = NULL)
+        as.data.frame(summary(dd, infer = TRUE))
+      }, error = function(e) NULL)
+
+      if (is.null(est) || nrow(est) == 0) return(NA_character_)
+
+      lo <- intersect(c("lower.CL","asymp.LCL","LCL"), names(est))[1]
+      hi <- intersect(c("upper.CL","asymp.UCL","UCL"), names(est))[1]
+
+      result <- sprintf("%.2f [%.2f, %.2f]", est$estimate[1], est[[lo]][1], est[[hi]][1])
+      if (!is.na(est$p.value[1]) && est$p.value[1] < 0.05) result <- paste0(result, "*")
+      return(result)
+    }
+
     # Get coefficient summary
     coef_summary <- summary(model)$coefficients
     
@@ -1086,8 +1326,6 @@ row1 <- create_lm_summary_row(
 :::
 
 
-
-
 ## Alternate Models
 
 ### Modifying Covariates
@@ -1097,15 +1335,13 @@ row1 <- create_lm_summary_row(
 This includes models with no covariates other than Cushings $\times$ Obesity
 
 
-
-
 ::: {.cell}
 
 ```{.r .cell-code}
-lm.hba1c.crude <- lm(value ~ Cushings * Obesity, data = hba1c.data )
-lm.glucose.crude <- lm(value ~ Cushings * Obesity, data = glucose.data )
-lm.alt.crude <- lm(value ~ Cushings * Obesity, data = alt.data )
-lm.ast.crude <- lm(value ~ Cushings * Obesity, data = ast.data )
+lm.hba1c.crude <- gamma.fit(value ~ Cushings * Obesity, data = hba1c.data )
+lm.glucose.crude <- gamma.fit(value ~ Cushings * Obesity, data = glucose.data )
+lm.alt.crude <- gamma.fit(value ~ Cushings * Obesity, data = alt.data )
+lm.ast.crude <- gamma.fit(value ~ Cushings * Obesity, data = ast.data )
 lm.map.crude <- lm(MAP_imputed ~ Cushings * Obesity, data = bp.data )
 lm.sbp.crude <- lm(BPSysNonInvasive ~ Cushings * Obesity, data = bp.data )
 lm.dbp.crude <- lm(BPDiaNonInvasive ~ Cushings * Obesity, data = bp.data )
@@ -1125,20 +1361,16 @@ crude.models <- create_lm_summary_row(
 :::
 
 
-
-
 #### Gender adjusted only
-
-
 
 
 ::: {.cell}
 
 ```{.r .cell-code}
-lm.hba1c.gender.only <- lm(value ~ GenderCode + Cushings * Obesity, data = hba1c.data )
-lm.glucose.gender.only <- lm(value ~ GenderCode + Cushings * Obesity, data = glucose.data )
-lm.alt.gender.only <- lm(value ~ GenderCode + Cushings * Obesity, data = alt.data )
-lm.ast.gender.only <- lm(value ~ GenderCode + Cushings * Obesity, data = ast.data )
+lm.hba1c.gender.only <- gamma.fit(value ~ GenderCode + Cushings * Obesity, data = hba1c.data )
+lm.glucose.gender.only <- gamma.fit(value ~ GenderCode + Cushings * Obesity, data = glucose.data )
+lm.alt.gender.only <- gamma.fit(value ~ GenderCode + Cushings * Obesity, data = alt.data )
+lm.ast.gender.only <- gamma.fit(value ~ GenderCode + Cushings * Obesity, data = ast.data )
 lm.map.gender.only <- lm(MAP_imputed ~ GenderCode + Cushings * Obesity, data = bp.data )
 lm.sbp.gender.only <- lm(BPSysNonInvasive ~ GenderCode + Cushings * Obesity, data = bp.data )
 lm.dbp.gender.only <- lm(BPDiaNonInvasive ~ GenderCode + Cushings * Obesity, data = bp.data )
@@ -1158,20 +1390,16 @@ gender.only.models <- create_lm_summary_row(
 :::
 
 
-
-
 #### Age adjusted only
-
-
 
 
 ::: {.cell}
 
 ```{.r .cell-code}
-lm.hba1c.age.only <- lm(value ~ AgeInYears + Cushings * Obesity, data = hba1c.data )
-lm.glucose.age.only <- lm(value ~ AgeInYears + Cushings * Obesity, data = glucose.data )
-lm.alt.age.only <- lm(value ~ AgeInYears + Cushings * Obesity, data = alt.data )
-lm.ast.age.only <- lm(value ~ AgeInYears + Cushings * Obesity, data = ast.data )
+lm.hba1c.age.only <- gamma.fit(value ~ AgeInYears + Cushings * Obesity, data = hba1c.data )
+lm.glucose.age.only <- gamma.fit(value ~ AgeInYears + Cushings * Obesity, data = glucose.data )
+lm.alt.age.only <- gamma.fit(value ~ AgeInYears + Cushings * Obesity, data = alt.data )
+lm.ast.age.only <- gamma.fit(value ~ AgeInYears + Cushings * Obesity, data = ast.data )
 lm.map.age.only <- lm(MAP_imputed ~ AgeInYears + Cushings * Obesity, data = bp.data )
 lm.sbp.age.only <- lm(BPSysNonInvasive ~ AgeInYears + Cushings * Obesity, data = bp.data )
 lm.dbp.age.only <- lm(BPDiaNonInvasive ~ AgeInYears + Cushings * Obesity, data = bp.data )
@@ -1191,20 +1419,16 @@ age.only.models <- create_lm_summary_row(
 :::
 
 
-
-
 #### Race/ethnicity adjusted only
-
-
 
 
 ::: {.cell}
 
 ```{.r .cell-code}
-lm.hba1c.race.only <- lm(value ~ RaceEthnicity + Cushings * Obesity, data = hba1c.data )
-lm.glucose.race.only <- lm(value ~ RaceEthnicity + Cushings * Obesity, data = glucose.data )
-lm.alt.race.only <- lm(value ~ RaceEthnicity + Cushings * Obesity, data = alt.data )
-lm.ast.race.only <- lm(value ~ RaceEthnicity + Cushings * Obesity, data = ast.data )
+lm.hba1c.race.only <- gamma.fit(value ~ RaceEthnicity + Cushings * Obesity, data = hba1c.data )
+lm.glucose.race.only <- gamma.fit(value ~ RaceEthnicity + Cushings * Obesity, data = glucose.data )
+lm.alt.race.only <- gamma.fit(value ~ RaceEthnicity + Cushings * Obesity, data = alt.data )
+lm.ast.race.only <- gamma.fit(value ~ RaceEthnicity + Cushings * Obesity, data = ast.data )
 lm.map.race.only <- lm(MAP_imputed ~ RaceEthnicity + Cushings * Obesity, data = bp.data )
 lm.sbp.race.only <- lm(BPSysNonInvasive ~ RaceEthnicity + Cushings * Obesity, data = bp.data )
 lm.dbp.race.only <- lm(BPDiaNonInvasive ~ RaceEthnicity + Cushings * Obesity, data = bp.data )
@@ -1224,20 +1448,16 @@ race.only.models <- create_lm_summary_row(
 :::
 
 
-
-
 ### Sex Stratified models
-
-
 
 
 ::: {.cell}
 
 ```{.r .cell-code}
-lm.hba1c.m <- lm(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = hba1c.data |> filter(GenderCode=="M"))
-lm.glucose.m <- lm(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = glucose.data |> filter(GenderCode=="M"))
-lm.alt.m <- lm(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = alt.data |> filter(GenderCode=="M"))
-lm.ast.m <- lm(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = ast.data |> filter(GenderCode=="M"))
+lm.hba1c.m <- gamma.fit(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = hba1c.data |> filter(GenderCode=="M"))
+lm.glucose.m <- gamma.fit(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = glucose.data |> filter(GenderCode=="M"))
+lm.alt.m <- gamma.fit(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = alt.data |> filter(GenderCode=="M"))
+lm.ast.m <- gamma.fit(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = ast.data |> filter(GenderCode=="M"))
 lm.map.m <- lm(MAP_imputed ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = bp.data |> filter(GenderCode=="M"))
 lm.sbp.m <- lm(BPSysNonInvasive ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = bp.data |> filter(GenderCode=="M"))
 lm.dbp.m <- lm(BPDiaNonInvasive ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = bp.data |> filter(GenderCode=="M"))
@@ -1256,10 +1476,10 @@ males.only <- create_lm_summary_row(
 
 
 
-lm.hba1c.f <- lm(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = hba1c.data |> filter(GenderCode=="F"))
-lm.glucose.f <- lm(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = glucose.data |> filter(GenderCode=="F"))
-lm.alt.f <- lm(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = alt.data |> filter(GenderCode=="F"))
-lm.ast.f <- lm(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = ast.data |> filter(GenderCode=="F"))
+lm.hba1c.f <- gamma.fit(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = hba1c.data |> filter(GenderCode=="F"))
+lm.glucose.f <- gamma.fit(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = glucose.data |> filter(GenderCode=="F"))
+lm.alt.f <- gamma.fit(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = alt.data |> filter(GenderCode=="F"))
+lm.ast.f <- gamma.fit(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = ast.data |> filter(GenderCode=="F"))
 lm.map.f <- lm(MAP_imputed ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = bp.data |> filter(GenderCode=="F"))
 lm.sbp.f <- lm(BPSysNonInvasive ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = bp.data |> filter(GenderCode=="F"))
 lm.dbp.f <- lm(BPDiaNonInvasive ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = bp.data |> filter(GenderCode=="F"))
@@ -1279,22 +1499,18 @@ females.only <- create_lm_summary_row(
 :::
 
 
-
-
 ### Different Treatment of BMI
 
 #### BMI after group-based stratification
 
 
-
-
 ::: {.cell}
 
 ```{.r .cell-code}
-lm.hba1c.bmi.within.group <- lm(value ~ GenderCode + RaceEthnicity + Cushings * Obesity + BMI, data = hba1c.data )
-lm.glucose.bmi.within.group <- lm(value ~ GenderCode + RaceEthnicity + Cushings * Obesity + BMI, data = glucose.data )
-lm.alt.bmi.within.group <- lm(value ~ GenderCode + RaceEthnicity + Cushings * Obesity + BMI, data = alt.data )
-lm.ast.bmi.within.group <- lm(value ~ GenderCode + RaceEthnicity + Cushings * Obesity + BMI, data = ast.data )
+lm.hba1c.bmi.within.group <- gamma.fit(value ~ GenderCode + RaceEthnicity + Cushings * Obesity + BMI, data = hba1c.data )
+lm.glucose.bmi.within.group <- gamma.fit(value ~ GenderCode + RaceEthnicity + Cushings * Obesity + BMI, data = glucose.data )
+lm.alt.bmi.within.group <- gamma.fit(value ~ GenderCode + RaceEthnicity + Cushings * Obesity + BMI, data = alt.data )
+lm.ast.bmi.within.group <- gamma.fit(value ~ GenderCode + RaceEthnicity + Cushings * Obesity + BMI, data = ast.data )
 lm.map.bmi.within.group <- lm(MAP_imputed ~ GenderCode + RaceEthnicity + Cushings * Obesity, data = bp.data )
 lm.sbp.bmi.within.group <- lm(BPSysNonInvasive ~ GenderCode + RaceEthnicity + Cushings * Obesity + BMI, data = bp.data )
 lm.dbp.bmi.within.group <- lm(BPDiaNonInvasive ~ GenderCode + RaceEthnicity + Cushings * Obesity + BMI, data = bp.data )
@@ -1314,22 +1530,18 @@ bmi.within.group.models <- create_lm_summary_row(
 :::
 
 
-
-
 #### BMI as linear
 
 In sensitivity analyses modelling BMI as a continuous predictor (linear term or restricted cubic spline), the Cushing's × obesity interaction is summarised on the **obese-minus-lean shift scale** so that it is directly comparable to the dichotomous BMI ≥30 interaction reported elsewhere in Table 4. Specifically, we fit the model `outcome ~ covariates + Cushings * BMI` (or `... * ns(BMI, df = 4)` for the spline version), then contrast predicted outcomes at the mean BMI among participants with BMI ≥30 versus the mean BMI among those with BMI <30. The reported estimate is the difference-in-differences `[Cushings effect at obese-mean BMI] − [Cushings effect at lean-mean BMI]`, which uses the same sign convention as the `Cushings:ObesityObese` coefficient in the dichotomous model (positive = synergy, Cushings effect amplified at higher BMI). Estimates are reported in native outcome units with 95% confidence intervals; `*` indicates `p < 0.05`.
 
 
-
-
 ::: {.cell}
 
 ```{.r .cell-code}
-lm.hba1c.bmi.linear <- lm(value ~ GenderCode + RaceEthnicity + Cushings * BMI, data = hba1c.data )
-lm.glucose.bmi.linear <- lm(value ~ GenderCode + RaceEthnicity + Cushings * BMI, data = glucose.data )
-lm.alt.bmi.linear <- lm(value ~ GenderCode + RaceEthnicity + Cushings * BMI, data = alt.data )
-lm.ast.bmi.linear <- lm(value ~ GenderCode + RaceEthnicity + Cushings * BMI, data = ast.data )
+lm.hba1c.bmi.linear <- gamma.fit(value ~ GenderCode + RaceEthnicity + Cushings * BMI, data = hba1c.data )
+lm.glucose.bmi.linear <- gamma.fit(value ~ GenderCode + RaceEthnicity + Cushings * BMI, data = glucose.data )
+lm.alt.bmi.linear <- gamma.fit(value ~ GenderCode + RaceEthnicity + Cushings * BMI, data = alt.data )
+lm.ast.bmi.linear <- gamma.fit(value ~ GenderCode + RaceEthnicity + Cushings * BMI, data = ast.data )
 lm.map.bmi.linear <- lm(MAP_imputed ~ GenderCode + RaceEthnicity + Cushings * BMI, data = bp.data )
 lm.sbp.bmi.linear <- lm(BPSysNonInvasive ~ GenderCode + RaceEthnicity + Cushings * BMI, data = bp.data )
 lm.dbp.bmi.linear <- lm(BPDiaNonInvasive ~ GenderCode + RaceEthnicity + Cushings * BMI, data = bp.data )
@@ -1346,6 +1558,10 @@ library(emmeans)
 library(splines)
 
 bmi_interaction_contrast <- function(model, data = NULL) {
+
+  # gamma.fit() returns NULL when a model is not estimable in a given sample;
+  # report that as a missing cell rather than aborting the table.
+  if (is.null(model)) return(NA_character_)
 
   if (is.null(data)) data <- model.frame(model)
 
@@ -1367,7 +1583,11 @@ bmi_interaction_contrast <- function(model, data = NULL) {
     cov.reduce = FALSE
   )
 
-  emm <- emmeans(rg, ~ Cushings * BMI)
+  # regrid to the response scale before contrasting: for a Gamma GLM the linear
+  # predictor is on the log scale, and the c(1,-1,-1,1) contrast below would
+  # otherwise return a ratio of ratios rather than a difference in native units.
+  # For a linear model this is a no-op.
+  emm <- emmeans(rg, ~ Cushings * BMI, regrid = "response")
 
   # Row order of emm: (C=0,lean), (C=0,obese), (C=1,lean), (C=1,obese)
   # Interaction = [(C=1,obese) - (C=0,obese)] - [(C=1,lean) - (C=0,lean)]
@@ -1406,7 +1626,7 @@ cat("Direct Cushings:BMI coef * (mean_obese - mean_lean) = ",
 ::: {.cell-output .cell-output-stdout}
 
 ```
-Direct Cushings:BMI coef * (mean_obese - mean_lean) =  -4.187 
+Direct Cushings:BMI coef * (mean_obese - mean_lean) =  -0.031 
 ```
 
 
@@ -1420,7 +1640,7 @@ cat("Helper output for glucose linear model           = ",
 ::: {.cell-output .cell-output-stdout}
 
 ```
-Helper output for glucose linear model           =  -4.19 [-7.11, -1.26]* 
+Helper output for glucose linear model           =  -0.03 [-0.17, 0.11] 
 ```
 
 
@@ -1440,8 +1660,6 @@ bmi.linear.models <- data.frame(
 :::
 
 
-
-
 #### BMI as splined nonlinear covariate
 
 Used the splines package.  `ns(BMI, df = 4)` fits a natural (restricted) cubic spline with 4 total degrees of freedom, which places 3 interior knots (by default at the 5th, 50th, and 95th percentiles of BMI) and forces the function to be linear beyond the outermost knots. This creates a smooth, flexible curve that can bend up to three times but remains well-behaved and avoids wild extrapolations at the extremes.
@@ -1449,16 +1667,14 @@ Used the splines package.  `ns(BMI, df = 4)` fits a natural (restricted) cubic s
 Decades of epidemiological research (Framingham, Nurses’ Health, ARIC, UK Biobank, *etc.*) have repeatedly shown that 4 df are sufficient to capture the true non-linear shapes of BMI with outcomes like diabetes, cardiovascular events, and mortality, without overfitting noise. It reliably reproduces the typical pattern of slowly rising risk at low-to-normal BMI, steepening in the overweight/obese range, and occasional flattening at very high BMI, while keeping confidence intervals honest in the tails where data are sparse. Using fewer df ($\leq$3) often forces an oversimplified shape that misses real curvature, whereas more than 5 df rarely improves fit meaningfully and risks spurious wiggles unless you have thousands of observations.
 
 
-
-
 ::: {.cell}
 
 ```{.r .cell-code}
 library(splines)
-lm.hba1c.bmi.non.linear <- lm(value ~ GenderCode + RaceEthnicity + Cushings * ns(BMI, df = 4), data = hba1c.data )
-lm.glucose.bmi.non.linear <- lm(value ~ GenderCode + RaceEthnicity + Cushings * ns(BMI, df = 4), data = glucose.data )
-lm.alt.bmi.non.linear <- lm(value ~ GenderCode + RaceEthnicity + Cushings * ns(BMI, df = 4), data = alt.data )
-lm.ast.bmi.non.linear <- lm(value ~ GenderCode + RaceEthnicity + Cushings * ns(BMI, df = 4), data = ast.data )
+lm.hba1c.bmi.non.linear <- gamma.fit(value ~ GenderCode + RaceEthnicity + Cushings * ns(BMI, df = 4), data = hba1c.data )
+lm.glucose.bmi.non.linear <- gamma.fit(value ~ GenderCode + RaceEthnicity + Cushings * ns(BMI, df = 4), data = glucose.data )
+lm.alt.bmi.non.linear <- gamma.fit(value ~ GenderCode + RaceEthnicity + Cushings * ns(BMI, df = 4), data = alt.data )
+lm.ast.bmi.non.linear <- gamma.fit(value ~ GenderCode + RaceEthnicity + Cushings * ns(BMI, df = 4), data = ast.data )
 lm.map.bmi.non.linear <- lm(MAP_imputed ~ GenderCode + RaceEthnicity + Cushings * ns(BMI, df = 4), data = bp.data )
 lm.sbp.bmi.non.linear <- lm(BPSysNonInvasive ~ GenderCode + RaceEthnicity + Cushings * ns(BMI, df = 4), data = bp.data )
 lm.dbp.bmi.non.linear <- lm(BPDiaNonInvasive ~ GenderCode + RaceEthnicity + Cushings * ns(BMI, df = 4), data = bp.data )
@@ -1480,22 +1696,18 @@ bmi.non.linear.models <- data.frame(
 :::
 
 
-
-
 #### BMI as categories
 
 ##### BMI Class I
 
 
-
-
 ::: {.cell}
 
 ```{.r .cell-code}
-lm.hba1c.ci <- lm(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = hba1c.data |> filter(BMI<=35))
-lm.glucose.ci <- lm(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = glucose.data |> filter(BMI<=35))
-lm.alt.ci <- lm(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = alt.data |> filter(BMI<=35))
-lm.ast.ci <- lm(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = ast.data |> filter(BMI<=35))
+lm.hba1c.ci <- gamma.fit(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = hba1c.data |> filter(BMI<=35))
+lm.glucose.ci <- gamma.fit(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = glucose.data |> filter(BMI<=35))
+lm.alt.ci <- gamma.fit(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = alt.data |> filter(BMI<=35))
+lm.ast.ci <- gamma.fit(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = ast.data |> filter(BMI<=35))
 lm.map.ci <- lm(MAP_imputed ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = bp.data |> filter(BMI<=35))
 lm.sbp.ci<- lm(BPSysNonInvasive ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = bp.data |> filter(BMI<=35))
 lm.dbp.ci<- lm(BPDiaNonInvasive ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = bp.data |> filter(BMI<=35))
@@ -1515,20 +1727,16 @@ classI.obesity.only <- create_lm_summary_row(
 :::
 
 
-
-
 ##### BMI Class II
-
-
 
 
 ::: {.cell}
 
 ```{.r .cell-code}
-lm.hba1c.cii <- lm(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = hba1c.data |> filter(BMI < 30 | (BMI >= 35 & BMI < 40)))
-lm.glucose.cii <- lm(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = glucose.data |> filter(BMI < 30 | (BMI >= 35 & BMI < 40)))
-lm.alt.cii <- lm(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = alt.data |> filter(BMI < 30 | (BMI >= 35 & BMI < 40)))
-lm.ast.cii <- lm(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = ast.data |> filter(BMI < 30 | (BMI >= 35 & BMI < 40)))
+lm.hba1c.cii <- gamma.fit(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = hba1c.data |> filter(BMI < 30 | (BMI >= 35 & BMI < 40)))
+lm.glucose.cii <- gamma.fit(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = glucose.data |> filter(BMI < 30 | (BMI >= 35 & BMI < 40)))
+lm.alt.cii <- gamma.fit(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = alt.data |> filter(BMI < 30 | (BMI >= 35 & BMI < 40)))
+lm.ast.cii <- gamma.fit(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = ast.data |> filter(BMI < 30 | (BMI >= 35 & BMI < 40)))
 lm.map.cii <- lm(MAP_imputed ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = bp.data |> filter(BMI < 30 | (BMI >= 35 & BMI < 40)))
 lm.sbp.cii<- lm(BPSysNonInvasive ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = bp.data |> filter(BMI < 30 | (BMI >= 35 & BMI < 40)))
 lm.dbp.cii<- lm(BPDiaNonInvasive ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = bp.data |> filter(BMI < 30 | (BMI >= 35 & BMI < 40)))
@@ -1548,20 +1756,16 @@ classII.obesity.only <- create_lm_summary_row(
 :::
 
 
-
-
 ##### BMI Class III
-
-
 
 
 ::: {.cell}
 
 ```{.r .cell-code}
-lm.hba1c.ciii <- lm(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = hba1c.data |> filter(BMI < 30 | BMI >= 40))
-lm.glucose.ciii <- lm(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = glucose.data |> filter(BMI < 30 | BMI >= 40))
-lm.alt.ciii <- lm(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = alt.data |> filter(BMI < 30 | BMI >= 40))
-lm.ast.ciii <- lm(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = ast.data |> filter(BMI < 30 | BMI >= 40))
+lm.hba1c.ciii <- gamma.fit(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = hba1c.data |> filter(BMI < 30 | BMI >= 40))
+lm.glucose.ciii <- gamma.fit(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = glucose.data |> filter(BMI < 30 | BMI >= 40))
+lm.alt.ciii <- gamma.fit(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = alt.data |> filter(BMI < 30 | BMI >= 40))
+lm.ast.ciii <- gamma.fit(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = ast.data |> filter(BMI < 30 | BMI >= 40))
 lm.map.ciii <- lm(MAP_imputed ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = bp.data |> filter(BMI < 30 | BMI >= 40))
 lm.sbp.ciii<- lm(BPSysNonInvasive ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = bp.data |> filter(BMI < 30 | BMI >= 40))
 lm.dbp.ciii<- lm(BPDiaNonInvasive ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = bp.data |> filter(BMI < 30 | BMI >= 40))
@@ -1582,18 +1786,14 @@ classIII.obesity.only <- create_lm_summary_row(
 
 
 
-
-
 #### Matching Participants by BMI
-
-
 
 
 ::: {.cell}
 
 ```{.r .cell-code}
 m.out.a1c.bmi <- matchit(Cushings ~ AgeInYears + GenderCode + RaceEthnicity + BMI, 
-                 data = complete.data |> filter(RESULT_CODE %in% c("A1C", "XXA1C", "A1C EX", "X0022")) |> filter(!is.na(BMI)) |> filter(is.finite(BMI)), 
+                 data = complete.data |> filter(RESULT_CODE %in% c("A1C", "XXA1C", "A1C EX", "X0022")) |> filter(!is.na(BMI)) |> filter(is.finite(BMI)) |> one.row.per.patient(), 
                  method = "nearest", 
                  exact = c("GenderCode", "RaceEthnicity"),# Force exact matches
                  ratio=fold) 
@@ -1602,7 +1802,7 @@ matched_data.a1c.bmi <- match.data(m.out.a1c.bmi)
 
 hba1c.data.bmi <- 
   matched_data.a1c.bmi |>
-  mutate(value = as.numeric(VALUE)) %>% #forced into numeric form  
+  mutate(value = parse.lab.value(VALUE)) %>% #forced into numeric form  
   arrange(desc(DeID_AdmitDate)) %>% #sort by date
   distinct(DeID_PatientID,.keep_all = T) %>% #unique cases
   mutate(Obesity = if_else(BMI>30, "Obese","Non-Obese"))  |>
@@ -1610,7 +1810,7 @@ hba1c.data.bmi <-
   filter(!is.na(Obesity)) 
 
 m.out.glucose.bmi <- matchit(Cushings ~ AgeInYears + GenderCode + RaceEthnicity + BMI, 
-                 data = complete.data |> filter(RESULT_CODE %in% c("GLUC","GLUC_WB"))|> filter(!is.na(BMI)) |> filter(is.finite(BMI)), 
+                 data = complete.data |> filter(RESULT_CODE %in% c("GLUC","GLUC_WB"))|> filter(!is.na(BMI)) |> filter(is.finite(BMI)) |> one.row.per.patient(), 
                  method = "nearest", 
                  exact = c("GenderCode", "RaceEthnicity"),# Force exact matches
                  ratio=fold) 
@@ -1619,7 +1819,7 @@ matched_data.glucose.bmi <- match.data(m.out.glucose.bmi)
 
 glucose.data.bmi <- 
   matched_data.glucose.bmi |>
-  mutate(value = as.numeric(VALUE)) %>% #forced into numeric form  
+  mutate(value = parse.lab.value(VALUE)) %>% #forced into numeric form  
   arrange(desc(DeID_AdmitDate)) %>% #sort by date
   distinct(DeID_PatientID,.keep_all = T) %>% #unique cases
   mutate(Obesity = if_else(BMI>30, "Obese","Non-Obese"))  |>
@@ -1627,7 +1827,7 @@ glucose.data.bmi <-
   filter(!is.na(Obesity))
 
 m.out.alt.bmi <- matchit(Cushings ~ AgeInYears + GenderCode + RaceEthnicity + BMI, 
-                 data = complete.data |> filter(RESULT_CODE %in% c("ALT"))|> filter(!is.na(BMI)) |> filter(is.finite(BMI)), 
+                 data = complete.data |> filter(RESULT_CODE %in% c("ALT"))|> filter(!is.na(BMI)) |> filter(is.finite(BMI)) |> one.row.per.patient(), 
                  method = "nearest", 
                  exact = c("GenderCode", "RaceEthnicity"),
                  ratio=fold) # Force exact matches
@@ -1635,14 +1835,14 @@ matched_data.alt.bmi <- match.data(m.out.alt.bmi)
 
 alt.data.bmi <- 
   matched_data.alt.bmi |>
-  mutate(value = as.numeric(VALUE)) %>% #forced into numeric form  
+  mutate(value = parse.lab.value(VALUE)) %>% #forced into numeric form  
   arrange(desc(DeID_AdmitDate)) %>% #sort by date
   distinct(DeID_PatientID,.keep_all = T) %>% #unique cases
   mutate(Obesity = if_else(BMI>30, "Obese","Non-Obese"))  |>
   filter(!is.na(Obesity))
 
 m.out.ast.bmi <- matchit(Cushings ~ AgeInYears + GenderCode + RaceEthnicity + BMI, 
-                 data = complete.data |> filter(RESULT_CODE %in% c("AST"))|> filter(!is.na(BMI)) |> filter(is.finite(BMI)), 
+                 data = complete.data |> filter(RESULT_CODE %in% c("AST"))|> filter(!is.na(BMI)) |> filter(is.finite(BMI)) |> one.row.per.patient(), 
                  method = "nearest", 
                  exact = c("GenderCode", "RaceEthnicity"),
                  ratio=fold) # Force exact matches
@@ -1650,14 +1850,14 @@ matched_data.ast.bmi <- match.data(m.out.ast.bmi)
 
 ast.data.bmi <- 
   matched_data.ast.bmi |>
-  mutate(value = as.numeric(VALUE)) %>% #forced into numeric form  
+  mutate(value = parse.lab.value(VALUE)) %>% #forced into numeric form  
   arrange(desc(DeID_AdmitDate)) %>% #sort by date
   distinct(DeID_PatientID,.keep_all = T) %>% #unique cases
   mutate(Obesity = if_else(BMI>30, "Obese","Non-Obese"))  |>
   filter(!is.na(Obesity))
 
 m.out.bp.bmi <- matchit(Cushings ~ AgeInYears + GenderCode + RaceEthnicity + BMI, 
-                 data = bp.data |> filter(!is.na(BMI)) |> filter(is.finite(BMI)) |> select(-weights,-distance, -subclass), 
+                 data = bp.data |> filter(!is.na(BMI)) |> filter(is.finite(BMI)) |> select(-weights,-distance, -subclass) |> one.row.per.patient(), 
                  method = "nearest", 
                  exact = c("GenderCode", "RaceEthnicity"),# Force exact matches
                  ratio=fold) 
@@ -1677,10 +1877,10 @@ bp.data.bmi <-
     BPMeanNonInvasive
   ))
 
-lm.hba1c.bmi.matched <- lm(value ~ GenderCode + RaceEthnicity + Cushings * Obesity, data = hba1c.data.bmi )
-lm.glucose.bmi.matched <- lm(value ~ GenderCode + RaceEthnicity + Cushings * Obesity, data = glucose.data.bmi )
-lm.alt.bmi.matched <- lm(value ~ GenderCode + RaceEthnicity + Cushings * Obesity, data = alt.data.bmi )
-lm.ast.bmi.matched <- lm(value ~ GenderCode + RaceEthnicity + Cushings * Obesity, data = ast.data.bmi )
+lm.hba1c.bmi.matched <- gamma.fit(value ~ GenderCode + RaceEthnicity + Cushings * Obesity, data = hba1c.data.bmi )
+lm.glucose.bmi.matched <- gamma.fit(value ~ GenderCode + RaceEthnicity + Cushings * Obesity, data = glucose.data.bmi )
+lm.alt.bmi.matched <- gamma.fit(value ~ GenderCode + RaceEthnicity + Cushings * Obesity, data = alt.data.bmi )
+lm.ast.bmi.matched <- gamma.fit(value ~ GenderCode + RaceEthnicity + Cushings * Obesity, data = ast.data.bmi )
 lm.map.bmi.matched <- lm(MAP_imputed ~ GenderCode + RaceEthnicity + Cushings * Obesity, data = bp.data.bmi )
 lm.sbp.bmi.matched <- lm(BPSysNonInvasive ~ GenderCode + RaceEthnicity + Cushings * Obesity, data = bp.data.bmi )
 lm.dbp.bmi.matched <- lm(BPDiaNonInvasive ~ GenderCode + RaceEthnicity + Cushings * Obesity, data = bp.data.bmi )
@@ -1701,11 +1901,7 @@ bmi.matched.models <- create_lm_summary_row(
 
 
 
-
-
 ## Summary of Sensitivity Analyses
-
-
 
 
 ::: {.cell}
@@ -1735,7 +1931,6 @@ summary.sensitivity.data |>
 ```
 
 ::: {.cell-output-display}
-
 `````{=html}
 <table class="table" style="width: auto !important; margin-left: auto; margin-right: auto;">
 <caption>Summary of sensitivity analyses</caption>
@@ -1754,157 +1949,154 @@ summary.sensitivity.data |>
 <tbody>
   <tr>
    <td style="text-align:left;"> Main Analysis </td>
-   <td style="text-align:left;"> 2.26 [-4.45, 8.98] </td>
-   <td style="text-align:left;"> 0.47 [-0.65, 1.59] </td>
-   <td style="text-align:left;"> 38.26 [22.26, 54.26]* </td>
-   <td style="text-align:left;"> 40.02 [2.93, 77.11]* </td>
-   <td style="text-align:left;"> -6.58 [-9.50, -3.66]* </td>
-   <td style="text-align:left;"> -8.89 [-13.15, -4.63]* </td>
-   <td style="text-align:left;"> -5.48 [-8.32, -2.65]* </td>
+   <td style="text-align:left;"> 10.31 [-18.60, 39.22] </td>
+   <td style="text-align:left;"> 0.97 [-2.57, 4.51] </td>
+   <td style="text-align:left;"> -20.47 [-241.57, 200.63] </td>
+   <td style="text-align:left;"> 90.12 [-62.69, 242.93] </td>
+   <td style="text-align:left;"> 1.40 [-7.93, 10.74] </td>
+   <td style="text-align:left;"> -0.19 [-14.58, 14.20] </td>
+   <td style="text-align:left;"> 2.80 [-5.31, 10.91] </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Unadjusted Models </td>
-   <td style="text-align:left;"> 0.88 [-5.93, 7.69] </td>
-   <td style="text-align:left;"> 0.50 [-0.64, 1.63] </td>
-   <td style="text-align:left;"> 37.83 [21.84, 53.81]* </td>
-   <td style="text-align:left;"> 41.75 [4.78, 78.72]* </td>
-   <td style="text-align:left;"> -7.27 [-10.28, -4.26]* </td>
-   <td style="text-align:left;"> -10.16 [-14.65, -5.68]* </td>
-   <td style="text-align:left;"> -5.88 [-8.74, -3.01]* </td>
+   <td style="text-align:left;"> 6.47 [-22.26, 35.19] </td>
+   <td style="text-align:left;"> 0.89 [-2.54, 4.32] </td>
+   <td style="text-align:left;"> -11.55 [-199.34, 176.23] </td>
+   <td style="text-align:left;"> 48.87 [-49.41, 147.14] </td>
+   <td style="text-align:left;"> 0.15 [-9.25, 9.54] </td>
+   <td style="text-align:left;"> -2.90 [-17.71, 11.91] </td>
+   <td style="text-align:left;"> 2.23 [-5.93, 10.39] </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Adjusting for Age Only </td>
-   <td style="text-align:left;"> 1.56 [-5.17, 8.29] </td>
-   <td style="text-align:left;"> 0.40 [-0.70, 1.51] </td>
-   <td style="text-align:left;"> 37.71 [21.71, 53.70]* </td>
-   <td style="text-align:left;"> 40.97 [4.00, 77.94]* </td>
-   <td style="text-align:left;"> -6.72 [-9.66, -3.78]* </td>
-   <td style="text-align:left;"> -9.10 [-13.40, -4.80]* </td>
-   <td style="text-align:left;"> -5.59 [-8.44, -2.75]* </td>
+   <td style="text-align:left;"> 10.15 [-17.91, 38.21] </td>
+   <td style="text-align:left;"> 0.97 [-2.57, 4.51] </td>
+   <td style="text-align:left;"> -21.76 [-198.58, 155.07] </td>
+   <td style="text-align:left;"> 48.31 [-50.16, 146.78] </td>
+   <td style="text-align:left;"> 0.51 [-8.86, 9.88] </td>
+   <td style="text-align:left;"> -1.34 [-15.73, 13.05] </td>
+   <td style="text-align:left;"> 2.00 [-6.15, 10.16] </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Adjusting for Gender Only </td>
-   <td style="text-align:left;"> 1.70 [-5.08, 8.48] </td>
-   <td style="text-align:left;"> 0.52 [-0.63, 1.67] </td>
-   <td style="text-align:left;"> 38.23 [22.26, 54.20]* </td>
-   <td style="text-align:left;"> 41.62 [4.62, 78.61]* </td>
-   <td style="text-align:left;"> -7.07 [-10.06, -4.08]* </td>
-   <td style="text-align:left;"> -9.84 [-14.29, -5.39]* </td>
-   <td style="text-align:left;"> -5.74 [-8.59, -2.88]* </td>
+   <td style="text-align:left;"> 7.04 [-22.08, 36.16] </td>
+   <td style="text-align:left;"> 0.89 [-2.54, 4.32] </td>
+   <td style="text-align:left;"> -9.07 [-215.10, 196.96] </td>
+   <td style="text-align:left;"> 75.04 [-61.59, 211.66] </td>
+   <td style="text-align:left;"> 0.84 [-8.48, 10.17] </td>
+   <td style="text-align:left;"> -1.97 [-16.71, 12.77] </td>
+   <td style="text-align:left;"> 2.82 [-5.28, 10.93] </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Adjusting for Race and Ethnicity Only </td>
-   <td style="text-align:left;"> 0.91 [-5.90, 7.72] </td>
-   <td style="text-align:left;"> 0.45 [-0.70, 1.60] </td>
-   <td style="text-align:left;"> 37.86 [21.85, 53.86]* </td>
-   <td style="text-align:left;"> 40.83 [3.75, 77.91]* </td>
-   <td style="text-align:left;"> -7.32 [-10.33, -4.31]* </td>
-   <td style="text-align:left;"> -10.25 [-14.73, -5.77]* </td>
-   <td style="text-align:left;"> -5.91 [-8.77, -3.04]* </td>
+   <td style="text-align:left;"> 6.59 [-21.71, 34.89] </td>
+   <td style="text-align:left;"> 0.89 [-2.54, 4.32] </td>
+   <td style="text-align:left;"> -15.90 [-224.39, 192.58] </td>
+   <td style="text-align:left;"> 53.29 [-52.21, 158.80] </td>
+   <td style="text-align:left;"> 0.13 [-9.28, 9.55] </td>
+   <td style="text-align:left;"> -3.14 [-17.99, 11.70] </td>
+   <td style="text-align:left;"> 2.35 [-5.81, 10.51] </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Male Patients </td>
-   <td style="text-align:left;"> 7.50 [-9.19, 24.18] </td>
-   <td style="text-align:left;"> -0.74 [-2.72, 1.23] </td>
-   <td style="text-align:left;"> 23.62 [-6.00, 53.24] </td>
-   <td style="text-align:left;"> 25.76 [11.39, 40.14]* </td>
-   <td style="text-align:left;"> -4.02 [-10.32, 2.28] </td>
-   <td style="text-align:left;"> -3.68 [-12.63, 5.28] </td>
-   <td style="text-align:left;"> -4.27 [-10.46, 1.91] </td>
+   <td style="text-align:left;"> 39.64 [-30.62, 109.89] </td>
+   <td style="text-align:left;"> NA </td>
+   <td style="text-align:left;"> NA [NA, NA] </td>
+   <td style="text-align:left;"> NA [NA, NA] </td>
+   <td style="text-align:left;"> 13.61 [-7.38, 34.60] </td>
+   <td style="text-align:left;"> 21.92 [-10.42, 54.25] </td>
+   <td style="text-align:left;"> 8.20 [-10.54, 26.95] </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Female Patients </td>
-   <td style="text-align:left;"> 0.01 [-7.35, 7.37] </td>
-   <td style="text-align:left;"> 0.94 [-0.59, 2.47] </td>
-   <td style="text-align:left;"> 41.85 [23.31, 60.39]* </td>
-   <td style="text-align:left;"> 41.90 [-3.71, 87.52] </td>
-   <td style="text-align:left;"> -6.91 [-10.22, -3.61]* </td>
-   <td style="text-align:left;"> -9.76 [-14.62, -4.90]* </td>
-   <td style="text-align:left;"> -5.53 [-8.73, -2.33]* </td>
+   <td style="text-align:left;"> 7.23 [-25.51, 39.97] </td>
+   <td style="text-align:left;"> 0.97 [-2.57, 4.51] </td>
+   <td style="text-align:left;"> -21.76 [-239.08, 195.55] </td>
+   <td style="text-align:left;"> 48.81 [-41.30, 138.92] </td>
+   <td style="text-align:left;"> -0.75 [-11.28, 9.77] </td>
+   <td style="text-align:left;"> -4.66 [-20.94, 11.62] </td>
+   <td style="text-align:left;"> 2.21 [-6.92, 11.33] </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Adjusting for BMI within Group </td>
-   <td style="text-align:left;"> 0.93 [-5.83, 7.69] </td>
-   <td style="text-align:left;"> 0.11 [-0.95, 1.16] </td>
-   <td style="text-align:left;"> 36.50 [20.55, 52.45]* </td>
-   <td style="text-align:left;"> 39.69 [2.54, 76.83]* </td>
-   <td style="text-align:left;"> -7.09 [-10.08, -4.11]* </td>
-   <td style="text-align:left;"> -9.86 [-14.25, -5.47]* </td>
-   <td style="text-align:left;"> -5.74 [-8.57, -2.90]* </td>
+   <td style="text-align:left;"> 2.83 [-25.47, 31.12] </td>
+   <td style="text-align:left;"> 0.97 [-2.58, 4.52] </td>
+   <td style="text-align:left;"> 53.01 [-227.03, 333.05] </td>
+   <td style="text-align:left;"> 119.80 [-61.56, 301.16] </td>
+   <td style="text-align:left;"> 0.98 [-8.38, 10.34] </td>
+   <td style="text-align:left;"> -3.64 [-18.25, 10.97] </td>
+   <td style="text-align:left;"> 2.79 [-5.33, 10.91] </td>
   </tr>
   <tr>
    <td style="text-align:left;"> BMI (Linear, obese-lean shift) </td>
-   <td style="text-align:left;"> -4.19 [-7.11, -1.26]* </td>
-   <td style="text-align:left;"> 0.60 [0.03, 1.18]* </td>
-   <td style="text-align:left;"> 41.87 [31.54, 52.19]* </td>
-   <td style="text-align:left;"> 54.89 [30.65, 79.14]* </td>
-   <td style="text-align:left;"> -5.71 [-7.73, -3.69]* </td>
-   <td style="text-align:left;"> -7.48 [-10.48, -4.48]* </td>
-   <td style="text-align:left;"> -4.86 [-6.80, -2.93]* </td>
+   <td style="text-align:left;"> -0.03 [-0.17, 0.11] </td>
+   <td style="text-align:left;"> 0.20 [-0.22, 0.62] </td>
+   <td style="text-align:left;"> 0.15 [-1.45, 1.74] </td>
+   <td style="text-align:left;"> 0.87 [-0.10, 1.84] </td>
+   <td style="text-align:left;"> -4.04 [-9.60, 1.53] </td>
+   <td style="text-align:left;"> -7.27 [-16.01, 1.46] </td>
+   <td style="text-align:left;"> -1.62 [-6.48, 3.23] </td>
   </tr>
   <tr>
    <td style="text-align:left;"> BMI (Spline ns df=4, obese-lean shift) </td>
-   <td style="text-align:left;"> 0.31 [-8.35, 8.96] </td>
-   <td style="text-align:left;"> -0.46 [-1.85, 0.93] </td>
-   <td style="text-align:left;"> 29.06 [8.70, 49.42]* </td>
-   <td style="text-align:left;"> 30.81 [-17.26, 78.87] </td>
-   <td style="text-align:left;"> -11.13 [-15.66, -6.60]* </td>
-   <td style="text-align:left;"> -16.05 [-22.78, -9.32]* </td>
-   <td style="text-align:left;"> -8.57 [-12.91, -4.22]* </td>
+   <td style="text-align:left;"> 0.08 [-0.25, 0.41] </td>
+   <td style="text-align:left;"> NA [NA, NA]NA </td>
+   <td style="text-align:left;"> -1.94 [-4.83, 0.94] </td>
+   <td style="text-align:left;"> -0.47 [-2.45, 1.51] </td>
+   <td style="text-align:left;"> 8.84 [-4.61, 22.28] </td>
+   <td style="text-align:left;"> 6.50 [-14.68, 27.69] </td>
+   <td style="text-align:left;"> 9.35 [-2.36, 21.07] </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Matching for BMI </td>
-   <td style="text-align:left;"> -0.05 [-7.33, 7.22] </td>
-   <td style="text-align:left;"> 0.34 [-0.73, 1.42] </td>
-   <td style="text-align:left;"> 34.69 [13.73, 55.65]* </td>
-   <td style="text-align:left;"> 38.20 [18.80, 57.61]* </td>
-   <td style="text-align:left;"> -6.41 [-9.64, -3.19]* </td>
-   <td style="text-align:left;"> -9.16 [-13.99, -4.32]* </td>
-   <td style="text-align:left;"> -5.09 [-8.18, -1.99]* </td>
+   <td style="text-align:left;"> 11.11 [-15.71, 37.92] </td>
+   <td style="text-align:left;"> 1.08 [-2.04, 4.20] </td>
+   <td style="text-align:left;"> 10.61 [-101.27, 122.50] </td>
+   <td style="text-align:left;"> 48.44 [-11.59, 108.46] </td>
+   <td style="text-align:left;"> 0.98 [-8.38, 10.34] </td>
+   <td style="text-align:left;"> -2.00 [-16.78, 12.79] </td>
+   <td style="text-align:left;"> 3.06 [-5.05, 11.17] </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Class I Obesity </td>
-   <td style="text-align:left;"> -4.58 [-12.15, 2.99] </td>
-   <td style="text-align:left;"> -0.47 [-1.35, 0.40] </td>
-   <td style="text-align:left;"> -12.78 [-27.24, 1.68] </td>
-   <td style="text-align:left;"> -6.36 [-55.39, 42.66] </td>
-   <td style="text-align:left;"> -5.25 [-8.75, -1.76]* </td>
-   <td style="text-align:left;"> -8.27 [-13.37, -3.17]* </td>
-   <td style="text-align:left;"> -3.98 [-7.34, -0.62]* </td>
+   <td style="text-align:left;"> -3.41 [-32.36, 25.54] </td>
+   <td style="text-align:left;"> NA [NA, NA] </td>
+   <td style="text-align:left;"> -151.03 [-308.79, 6.73] </td>
+   <td style="text-align:left;"> -22.39 [-124.11, 79.32] </td>
+   <td style="text-align:left;"> 5.79 [-5.36, 16.94] </td>
+   <td style="text-align:left;"> 6.45 [-10.22, 23.12] </td>
+   <td style="text-align:left;"> 5.78 [-3.99, 15.55] </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Class II Obesity </td>
-   <td style="text-align:left;"> 3.03 [-5.76, 11.82] </td>
-   <td style="text-align:left;"> -0.19 [-1.09, 0.71] </td>
-   <td style="text-align:left;"> 30.27 [11.10, 49.44]* </td>
-   <td style="text-align:left;"> 1.75 [-51.78, 55.27] </td>
-   <td style="text-align:left;"> -7.73 [-11.88, -3.57]* </td>
-   <td style="text-align:left;"> -10.10 [-16.17, -4.03]* </td>
-   <td style="text-align:left;"> -6.31 [-10.30, -2.31]* </td>
+   <td style="text-align:left;"> 30.93 [-20.92, 82.77] </td>
+   <td style="text-align:left;"> 0.70 [-1.94, 3.35] </td>
+   <td style="text-align:left;"> -60.07 [-152.83, 32.69] </td>
+   <td style="text-align:left;"> 5.14 [-57.52, 67.79] </td>
+   <td style="text-align:left;"> 8.08 [-8.47, 24.62] </td>
+   <td style="text-align:left;"> 7.87 [-17.43, 33.16] </td>
+   <td style="text-align:left;"> 7.17 [-7.29, 21.64] </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Class III Obesity </td>
-   <td style="text-align:left;"> 5.90 [-2.13, 13.94] </td>
-   <td style="text-align:left;"> 0.64 [-0.69, 1.97] </td>
-   <td style="text-align:left;"> 80.07 [59.70, 100.45]* </td>
-   <td style="text-align:left;"> 112.16 [55.49, 168.84]* </td>
-   <td style="text-align:left;"> -9.02 [-13.06, -4.97]* </td>
-   <td style="text-align:left;"> -11.18 [-17.09, -5.28]* </td>
-   <td style="text-align:left;"> -7.97 [-11.86, -4.09]* </td>
+   <td style="text-align:left;"> 11.95 [-20.48, 44.39] </td>
+   <td style="text-align:left;"> 3.35 [0.26, 6.44]* </td>
+   <td style="text-align:left;"> 83.77 [-97.98, 265.52] </td>
+   <td style="text-align:left;"> 170.61 [-111.36, 452.57] </td>
+   <td style="text-align:left;"> -6.28 [-17.97, 5.41] </td>
+   <td style="text-align:left;"> -11.88 [-29.51, 5.75] </td>
+   <td style="text-align:left;"> -2.26 [-12.45, 7.92] </td>
   </tr>
 </tbody>
 </table>
 
 `````
-
 :::
 
 ```{.r .cell-code}
 summary.sensitivity.data |> write_csv("Sensitivity Analyses.csv")
 ```
 :::
-
-
 
 
 Changes in matching
@@ -1919,8 +2111,6 @@ Changes in matching
 ## Session Information
 
 
-
-
 ::: {.cell}
 
 ```{.r .cell-code}
@@ -1930,13 +2120,12 @@ sessionInfo()
 ::: {.cell-output .cell-output-stdout}
 
 ```
-R version 4.4.3 (2025-02-28)
-Platform: x86_64-pc-linux-gnu
+R version 4.5.1 (2025-06-13)
+Platform: x86_64-conda-linux-gnu
 Running under: Red Hat Enterprise Linux 8.10 (Ootpa)
 
 Matrix products: default
-BLAS:   /sw/pkgs/arc/stacks/gcc/13.2.0/R/4.4.3/lib64/R/lib/libRblas.so 
-LAPACK: /sw/pkgs/arc/stacks/gcc/13.2.0/R/4.4.3/lib64/R/lib/libRlapack.so;  LAPACK version 3.12.0
+BLAS/LAPACK: /home/davebrid/.conda/envs/quarto-cushings/lib/libopenblasp-r0.3.30.so;  LAPACK version 3.12.0
 
 locale:
  [1] LC_CTYPE=en_US.UTF-8       LC_NUMERIC=C              
@@ -1954,28 +2143,28 @@ attached base packages:
 [8] base     
 
 other attached packages:
- [1] kableExtra_1.4.0 emmeans_1.11.2-8 MatchIt_4.7.1    knitr_1.48      
- [5] broom_1.0.12     lubridate_1.9.3  forcats_1.0.0    stringr_1.5.1   
- [9] dplyr_1.2.0      purrr_1.0.2      readr_2.1.5      tidyr_1.3.1     
-[13] tibble_3.2.1     ggplot2_3.5.1    tidyverse_2.0.0 
+ [1] kableExtra_1.4.1 emmeans_2.0.4    MatchIt_4.7.2    knitr_1.51      
+ [5] duckdb_1.5.5     DBI_1.3.0        broom_1.0.13     lubridate_1.9.5 
+ [9] forcats_1.0.1    stringr_1.6.0    dplyr_1.2.1      purrr_1.2.2     
+[13] readr_2.2.0      tidyr_1.3.2      tibble_3.3.1     ggplot2_4.0.3   
+[17] tidyverse_2.0.0 
 
 loaded via a namespace (and not attached):
- [1] utf8_1.2.4         generics_0.1.3     xml2_1.3.6         lattice_0.22-6    
- [5] stringi_1.8.4      hms_1.1.3          digest_0.6.36      magrittr_2.0.3    
- [9] estimability_1.5.1 evaluate_0.24.0    grid_4.4.3         timechange_0.3.0  
-[13] mvtnorm_1.3-1      fastmap_1.2.0      jsonlite_1.8.8     backports_1.5.0   
-[17] fansi_1.0.6        viridisLite_0.4.2  scales_1.3.0       textshaping_0.4.0 
-[21] cli_3.6.3          chk_0.10.0         rlang_1.1.7        crayon_1.5.3      
-[25] bit64_4.0.5        munsell_0.5.1      withr_3.0.0        yaml_2.3.9        
-[29] tools_4.4.3        parallel_4.4.3     tzdb_0.4.0         coda_0.19-4.1     
-[33] colorspace_2.1-0   vctrs_0.7.1        R6_2.5.1           lifecycle_1.0.5   
-[37] htmlwidgets_1.6.4  bit_4.0.5          vroom_1.6.5        pkgconfig_2.0.3   
-[41] pillar_1.9.0       gtable_0.3.6       glue_1.8.0         Rcpp_1.0.14       
-[45] systemfonts_1.3.1  highr_0.11         xfun_0.45          tidyselect_1.2.1  
-[49] rstudioapi_0.16.0  xtable_1.8-4       htmltools_0.5.8.1  svglite_2.2.1     
-[53] rmarkdown_2.27     compiler_4.4.3    
+ [1] generics_0.1.4     xml2_1.5.1         stringi_1.8.7      hms_1.1.4         
+ [5] digest_0.6.39      magrittr_2.0.5     estimability_2.0.0 evaluate_1.0.5    
+ [9] grid_4.5.1         timechange_0.4.0   RColorBrewer_1.1-3 mvtnorm_1.4-2     
+[13] fastmap_1.2.0      jsonlite_2.0.0     backports_1.5.1    viridisLite_0.4.3 
+[17] scales_1.4.0       textshaping_1.0.3  cli_3.6.6          rlang_1.3.0       
+[21] chk_0.10.0         crayon_1.5.3       bit64_4.8.2        withr_3.0.3       
+[25] yaml_2.3.12        tools_4.5.1        parallel_4.5.1     tzdb_0.5.0        
+[29] vctrs_0.7.3        R6_2.6.1           lifecycle_1.0.5    bit_4.6.0         
+[33] vroom_1.7.1        pkgconfig_2.0.3    pillar_1.11.1      gtable_0.3.6      
+[37] glue_1.8.1         Rcpp_1.1.2         systemfonts_1.3.1  xfun_0.60         
+[41] tidyselect_1.2.1   rstudioapi_0.19.0  farver_2.1.2       htmltools_0.5.9   
+[45] svglite_2.2.2      rmarkdown_2.31     compiler_4.5.1     S7_0.2.2          
 ```
 
 
 :::
 :::
+

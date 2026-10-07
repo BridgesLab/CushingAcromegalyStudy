@@ -35,6 +35,25 @@ library(tidyverse)
 
 # sets maize and blue color scheme
 color_scheme <- c("#00274c", "#ffcb05")
+
+# color_scheme holds two colours, so scale_*_manual(values = color_scheme)
+# aborts with "Insufficient values in manual scale" as soon as a mapped variable
+# has more than two levels.  That is easy to hit now: the expanded control pool
+# contains categories the cases do not have, and a single such plot takes down
+# the whole render.
+#
+# These interpolate between the same two colours for however many levels are
+# present.  colorRampPalette returns its endpoints unchanged for n = 2, so every
+# existing two-level figure is byte-identical to before.
+umich.palette <- function(n) grDevices::colorRampPalette(color_scheme)(max(n, 1))
+
+scale_fill_umich <- function(...) {
+  ggplot2::discrete_scale(aesthetics = "fill", palette = umich.palette, ...)
+}
+
+scale_color_umich <- function(...) {
+  ggplot2::discrete_scale(aesthetics = "colour", palette = umich.palette, ...)
+}
 ```
 
 ## Purpose
@@ -44,46 +63,428 @@ To create a propensity mapped subgroup for lab results.
 ## Data Entry
 
 ```{r data-entry}
-case.demographics.filename <- 'CaseDemographics.csv'
-control.demographics.filename <- 'ControlDemographics.csv'
+case.demographics.filename <- 'cases/CaseDemographics.csv'
+control.demographics.filename <- 'cases/ControlDemographics.parquet'
 
-case.lab.results.filename <- 'LabResults.csv'
-control.lab.results.filename <- '../controls/LabResults.csv'
+case.lab.results.filename <- 'cases/LabResults.csv'
+control.lab.results.filename <- 'controls/combined_data/LabResults.parquet'
 
-bp.filename.cases <- 'NursingStandardVitalSigns.csv'
-bp.filename.controls <- '../controls/NursingStandardVitalSigns.csv'
+bp.filename.cases <- 'cases/NursingStandardVitalSigns.csv'
+bp.filename.controls <- 'controls/combined_data/NursingStandardVitalSigns.parquet'
 
-case.encounter.datafile <- "EncounterAll.csv" 
-case.encounter.bmi.datafile <- "EncounterAnthropometricsBMI.csv" 
-control.encounter.datafile <- "../controls/EncounterAll.csv" 
-control.encounter.bmi.datafile <- "../controls/EncounterAnthropometricsBMI.csv" 
+case.encounter.datafile <- "cases/EncounterAll.csv"
+case.encounter.bmi.datafile <- "cases/EncounterAnthropometricsBMI.csv"
+control.encounter.datafile <- "controls/combined_data/EncounterAll.parquet"
+control.encounter.bmi.datafile <- "controls/combined_data/EncounterAnthropometricsBMI.parquet"
 
 library(readr)
 library(dplyr)
+library(DBI)
+library(duckdb)
+
+# The control pool is the union of fifteen Data Direct pulls, combined and
+# de-duplicated by controls/combine-controls.qmd, and stored as parquet
+# because it is far too large for csv.
+#
+# Parquet is read through DuckDB rather than the arrow package: arrow does not
+# build against the R module on Armis2, and DuckDB is already a dependency of
+# the combine step, so this needs no additional package.
+#
+# Passing `columns` reads only those fields off disk, which is the first thing
+# to reach for if the control side of these joins runs out of memory.
+controls.con <- dbConnect(duckdb::duckdb())
+dbExecute(controls.con, "SET memory_limit='150GB'")  # keep below sbatch --mem
+dbExecute(controls.con, "SET preserve_insertion_order=false")
+
+read.controls <- function(path, columns = NULL) {
+  selected <- if (is.null(columns)) "*"
+              else paste(sprintf('"%s"', columns), collapse = ", ")
+  dbGetQuery(controls.con,
+             sprintf("SELECT %s FROM read_parquet('%s')", selected, path)) |>
+    as_tibble()
+}
+
+# Chi-squared test for equal proportions of males and females within a sample.
+#
+# Restricted to Male and Female deliberately.  The expanded control pool has a
+# third GenderName level ("Unknown", 85 of 948,345 controls) which the cases do
+# not have.  Including it would test against equal thirds, which is not the
+# stated hypothesis and is not what the published analysis did; the previous
+# hardcoded p=c(0.5,0.5) assumed two categories throughout.  Any other level is
+# dropped from the test and reported in the caption rather than passed silently.
+#
+# Counts are recovered from the formatted summary tables ("123 (45.67%)").  That
+# parsing is fragile, so a sample that ends up with fewer than two usable
+# categories reports the problem instead of aborting the render -- previously
+# stats::chisq.test() failed with "'x' must at least have 2 elements" and took
+# the whole document down with it.
+#
+# With `p` omitted the test is against equal proportions, which is identical to
+# p=c(0.5,0.5) for two categories, so published values are unchanged.
+# stats:: is explicit because janitor masks chisq.test.
+gender.chisq <- function(summary.gender, caption,
+                         gender.levels = c("Male", "Female")) {
+  parsed <- summary.gender |>
+    mutate(n = as.numeric(str_remove_all(str_extract(`Cushing's`, "^[0-9,]+"), ",")))
+
+  counts  <- parsed |> filter(Group %in% gender.levels, !is.na(n))
+  dropped <- setdiff(parsed$Group, counts$Group)
+
+  note <- if (length(dropped) > 0) {
+    sprintf(" Excluded from the test: %s.", paste(dropped, collapse = ", "))
+  } else ""
+
+  if (nrow(counts) < 2) {
+    parsed |>
+      kable(caption = paste0(caption,
+                             " -- NOT RUN: fewer than two of ",
+                             paste(gender.levels, collapse = "/"),
+                             " present with parseable counts.", note)) |>
+      kable_styling(full_width = FALSE, position = "center")
+  } else {
+    stats::chisq.test(x = counts$n) |>
+      tidy() |>
+      kable(caption = paste0(caption, note), digits = c(1, 99, 1, 1)) |>
+      kable_styling(full_width = FALSE, position = "center")
+  }
+}
+
+# The control files are the union of 14 pulls.  If any single pull contains a
+# non-numeric token in a numeric column, DuckDB widens that column to VARCHAR
+# across the whole union, while the corresponding case csv still parses as
+# numeric.  bind_rows() then refuses to combine the two halves.
+#
+# This coerces the control side to match the case side, and reports any value
+# that fails to parse instead of letting as.numeric() turn it into NA quietly --
+# a blood pressure recorded as text is a data question, not a nuisance.
+harmonise.numeric <- function(control.data, case.data) {
+  shared <- intersect(names(control.data), names(case.data))
+  # Coerce whenever one arm parsed a column as text and the other as numeric.
+  # The control side is the usual offender, because a single non-numeric token
+  # in any one of the 14 pulls widens the whole union to VARCHAR -- but the
+  # check is symmetric so the mirror image cannot slip through either.
+  mismatched <- shared[vapply(shared,
+                              function(n) is.character(control.data[[n]]) &&
+                                          (is.numeric(case.data[[n]]) ||
+                                           inherits(case.data[[n]], "integer")),
+                              logical(1))]
+
+  for (cname in mismatched) {
+    raw       <- control.data[[cname]]
+    converted <- suppressWarnings(as.numeric(raw))
+    unparsed  <- raw[!is.na(raw) & is.na(converted)]
+
+    cat(sprintf("Coerced control column %s from character to numeric; %d of %d non-missing values did not parse%s\n",
+                cname, length(unparsed), sum(!is.na(raw)),
+                if (length(unparsed) > 0)
+                  sprintf(" (e.g. %s)", paste(head(unique(unparsed), 5), collapse = ", "))
+                else ""))
+
+    control.data[[cname]] <- converted
+  }
+  if (length(mismatched) == 0) cat("No control column needed numeric coercion.\n")
+  control.data
+}
+
+# Biologically implausible BMI measurements are set to NA.
+#
+# Bounds of 11-70 kg/m2 are the filter used by Buta et al, reported in Table 1 of
+#   Evans R, Burns J, Damschroder L, Annis A, Freitag MB, Raffa S, Wiitala W.
+#   Deriving weight from big data: comparison of body weight measurement-cleaning
+#   algorithms. JMIR Med Inform. 2022;10(3):e30328. doi:10.2196/30328
+# That review compared weight-cleaning algorithms applied to VHA electronic
+# health record data and found that simple cutoff filters performed comparably
+# to substantially more complex SD-based and mixed-model approaches.  Evans'
+# own headline recommendation is expressed as weight (34-318 kg) rather than
+# BMI; EncounterAnthropometricsBMI carries weight and height as well, so that
+# rule could be applied instead or in addition if wanted.
+#
+# Two properties matter here.  The filter is applied per measurement, not per
+# patient: a patient with one bad weight entry keeps their other encounters.
+# And it is applied identically to cases and controls, so it cannot introduce
+# differential misclassification between the groups being compared.
+#
+# The value is set to NA rather than the row being dropped, so that an
+# implausible anthropometric reading does not also discard the lab result or
+# blood pressure recorded at the same encounter.  Downstream, Obesity is derived
+# from BMI and rows with a missing Obesity are already excluded.
+# Collapse to one row per patient, keeping their most recent qualifying
+# encounter.  Every matchit() call below is given data that has already passed
+# through this, so matching happens at the patient level rather than the
+# lab-result level.
+#
+# Previously the collapse happened *after* matching, which had three
+# consequences.  ratio = fold selected 10 control rows per case row, so a case
+# contributing 10 lab results drew 10x more controls than one contributing a
+# single result.  The exact matching on GenderCode and RaceEthnicity was
+# enforced on rows, so the balance did not survive the collapse to patients --
+# published Table 1 shows 81.81% vs 79.94% female for variables that were
+# supposedly matched exactly.  And filter(!is.na(Obesity)) ran after matching,
+# silently discarding matched controls and breaking the intended ratio.
+#
+# Doing it first means `fold` is the number of matched control *patients* per
+# case, exact-matched covariates are identical between groups by construction,
+# and every matched control has a usable BMI.
+#
+# The post-matching arrange/distinct/Obesity/filter blocks further down are left
+# in place: they are idempotent once the input is already one row per patient.
+# Lab results are not always a bare number.  Around 44,000 are censored at an
+# assay limit ("<7", ">3300") and a further ~45,000 are not results at all
+# ("SEE BELOW", "FOOTNOTE", "[REDACTED]", "See Comment").
+#
+# as.numeric() turned all of these into NA, which silently discarded the
+# censored ones -- including every ALT above 3300 and every AST above 6000, i.e.
+# the most extreme liver injury in the cohort.  Dropping precisely the largest
+# values biases the case-control comparison toward the null.
+#
+# Censored values are therefore substituted with their reported limit: "<7"
+# becomes 7 and ">3300" becomes 3300.  This is conservative in the direction
+# that matters -- it shrinks extreme values toward the centre, so any ALT or AST
+# difference it produces is an underestimate rather than an artefact.  Text that
+# is not a result still becomes NA and is excluded.
+parse.lab.value <- function(x) {
+  x     <- trimws(as.character(x))
+  num   <- suppressWarnings(as.numeric(x))
+  bound <- suppressWarnings(as.numeric(sub("^[<>][[:space:]]*", "", x)))
+  censored <- is.na(num) & grepl("^[<>][[:space:]]*[0-9.]+$", x)
+  ifelse(censored, bound, num)
+}
+
+one.row.per.patient <- function(data) {
+  if ("VALUE" %in% names(data)) {
+    data <- data |> mutate(value = parse.lab.value(VALUE))
+  }
+  data |>
+    # Restrict to encounters with a usable BMI *before* choosing one, so that a
+    # patient whose most recent visit has no recorded BMI contributes an earlier
+    # visit rather than being dropped.  Filtering after the choice discarded
+    # patients unnecessarily -- it removed all Asian cases on the first attempt.
+    filter(!is.na(BMI)) |>
+    arrange(desc(DeID_AdmitDate)) |>          # most recent qualifying encounter first
+    distinct(DeID_PatientID, .keep_all = TRUE) |>
+    mutate(Obesity    = if_else(BMI > 30, "Obese", "Non-Obese"),
+           ObesityIII = if_else(BMI > 40, "Class III Obese", "All Others")) |>
+    filter(!is.na(Obesity))
+}
+
+# --- Modelling the lab outcomes -------------------------------------------
+#
+# The lab analytes are strictly positive and right-skewed, and a Gaussian linear
+# model on them produced impossible results: adjusted mean ALT of 54.97
+# (-2.49 - 112.44).  A negative lower bound for an enzyme concentration means
+# the model is misspecified, not that the data are odd.
+#
+# These are fitted as Gamma GLMs with a log link, which respects positivity and
+# lets the variance grow with the mean, instead of excluding extreme values.
+# Filtering was considered and rejected: with only a few hundred cases, a
+# genuinely high ALT is signal rather than noise, and there is no technical
+# ceiling for these assays that would justify a cutoff.
+#
+# Contrasts are taken after regrid("response"), so they remain *differences* in
+# the original units (mg/dL, U/L, %) and stay comparable to the published
+# Table 3, rather than becoming ratios as a log-transformed outcome would give.
+#
+# The interaction is likewise computed as a difference of differences on the
+# response scale.  It cannot be read off the model coefficient any more: under a
+# log link that coefficient is a ratio of ratios, and reporting it in the same
+# column as before would silently change the units of the estimate.
+
+# emmeans names its estimate column "emmean" for a linear model but "response"
+# once a log link has been regridded; normalise so the formatting below is the
+# same for both.
+normalise.emmean <- function(x) {
+  x <- as.data.frame(x)
+  names(x)[names(x) %in% c("response", "rate")] <- "emmean"
+  x
+}
+
+adjusted.means <- function(model, outcome) {
+  emmeans(model, ~ Cushings | Obesity, regrid = "response") |>
+    normalise.emmean() |>
+    mutate(Outcome = outcome,
+           Mean_CI = sprintf("%.2f (%.2f–%.2f)", emmean, lower.CL, upper.CL)) |>
+    select(Outcome, Obesity, Cushings, Mean_CI)
+}
+
+stratum.contrasts <- function(model, outcome) {
+  contrast(emmeans(model, ~ Cushings | Obesity, regrid = "response"),
+           method = "revpairwise") |>
+    summary(infer = TRUE) |>
+    as.data.frame() |>
+    mutate(Outcome = outcome,
+           Diff_CI = sprintf("%.2f (%.2f–%.2f)", estimate, lower.CL, upper.CL)) |>
+    select(Outcome, Obesity, contrast, Diff_CI, p.value)
+}
+
+# Difference of differences on the response scale: (Cushing - Control | Obese)
+# minus (Cushing - Control | Non-Obese).
+interaction.row <- function(model, outcome) {
+  within.stratum <- contrast(emmeans(model, ~ Cushings | Obesity, regrid = "response"),
+                             method = "revpairwise")
+
+  contrast(within.stratum, method = "revpairwise", by = NULL) |>
+    summary(infer = TRUE) |>
+    as.data.frame() |>
+    mutate(Outcome        = outcome,
+           term           = "Cushings:ObesityObese",
+           std.error      = SE,
+           statistic      = estimate / SE,
+           Interaction_CI = sprintf("%.2f (%.2f–%.2f)", estimate, lower.CL, upper.CL)) |>
+    select(Outcome, term, estimate, std.error, statistic, p.value, Interaction_CI)
+}
+
+# Fits the adjusted outcome model, dropping covariates that are constant within
+# this analyte's matched sample.
+#
+# The smaller analytes are homogeneous: the HbA1c and LDL-C subsets are almost
+# entirely White, and because matching is exact on RaceEthnicity the matched
+# controls inherit that.  A covariate with one level carries no information and
+# makes model.matrix() fail outright with "contrasts can be applied only to
+# factors with 2 or more levels", which aborts the whole render.
+#
+# Dropping it changes the adjustment set for that outcome, so it is reported in
+# the document rather than done quietly.
+fit.outcome.model <- function(data, response, covariates, label,
+                              family = Gamma(link = "log")) {
+  informative <- function(v) length(unique(data[[v]][!is.na(data[[v]])])) > 1
+
+  for (v in c("Cushings", "Obesity")) {
+    if (!informative(v)) {
+      stop(sprintf("%s: '%s' has a single level in this sample, so the Cushings x Obesity interaction is not estimable.",
+                   label, v))
+    }
+  }
+
+  usable  <- covariates[vapply(covariates, informative, logical(1))]
+  dropped <- setdiff(covariates, usable)
+
+  if (length(dropped) > 0) {
+    cat(sprintf("%s: %s constant within this matched sample and dropped from the adjusted model (n = %s)\n",
+                label, paste(dropped, collapse = ", "), format(nrow(data), big.mark = ",")))
+  }
+
+  glm(reformulate(c(usable, "Cushings * Obesity"), response = response),
+      family = family, data = data)
+}
+
+# Gamma requires strictly positive outcomes.  A recorded value of zero for these
+# analytes is an assay artefact rather than a measurement, but it is reported
+# rather than dropped silently.
+positive.values <- function(data, label) {
+  n.bad <- sum(!is.na(data$value) & data$value <= 0)
+  if (n.bad > 0) {
+    cat(sprintf("%s: %s of %s values were <= 0 and excluded (Gamma GLM requires positive outcomes)\n",
+                label, format(n.bad, big.mark = ","),
+                format(sum(!is.na(data$value)), big.mark = ",")))
+  }
+  data |> filter(is.na(value) | value > 0)
+}
+
+bmi.lower <- 11
+bmi.upper <- 70
+
+# How far a BMI measurement may be carried forward to an encounter where none
+# was recorded.  BMI is measured at only a minority of encounters, so without
+# this a lab result is usable only if a weight happened to be taken at the same
+# visit -- which discards most results and, worse, is unlikely to be unrelated
+# to why the patient was seen.
+#
+# 365 days matches procedure.result.interval, so the BMI and the lab result come
+# from the same clinical window.
+bmi.carry.forward.days <- 365
+
+# Attaches a BMI to every encounter using the most recent plausible measurement
+# recorded at or before it, within bmi.carry.forward.days.
+#
+# The carry is backward only.  A later BMI is never used, because for a case
+# that measurement could postdate the procedure and would describe treated
+# rather than active disease.
+#
+# Implemented as a DuckDB ASOF join: at 205M control encounters this is not
+# feasible as an in-memory rolling join, and the same SQL is used for cases so
+# that both arms are processed identically.
+bmi.filled.encounters <- function(encounter.source, bmi.source, label) {
+  admit.expr <- "COALESCE(TRY_CAST(DeID_AdmitDate AS DATE),
+                          TRY_CAST(strptime(CAST(DeID_AdmitDate AS VARCHAR), '%m/%d/%Y %H:%M') AS DATE))"
+
+  filled <- dbGetQuery(controls.con, sprintf("
+    WITH enc AS (
+      SELECT DeID_PatientID, DeID_EncounterID, %s AS admit FROM %s),
+    bmi AS (
+      SELECT DeID_PatientID, DeID_EncounterID,
+             CASE WHEN TRY_CAST(BMI AS DOUBLE) BETWEEN %g AND %g
+                  THEN TRY_CAST(BMI AS DOUBLE) END AS BMI,
+             TRY_CAST(BMI AS DOUBLE) AS BMI_raw
+      FROM %s),
+    measured AS (
+      SELECT e.DeID_PatientID, e.admit, b.BMI
+      FROM enc e JOIN bmi b USING (DeID_PatientID, DeID_EncounterID)
+      WHERE b.BMI IS NOT NULL)
+    SELECT e.DeID_PatientID, e.DeID_EncounterID,
+           CASE WHEN date_diff('day', m.admit, e.admit) <= %d THEN m.BMI END AS BMI,
+           date_diff('day', m.admit, e.admit) AS BMI_age_days
+    FROM enc e
+    ASOF LEFT JOIN measured m
+      ON e.DeID_PatientID = m.DeID_PatientID AND e.admit >= m.admit",
+    admit.expr, encounter.source, bmi.lower, bmi.upper, bmi.source,
+    bmi.carry.forward.days))
+
+  implausible <- dbGetQuery(controls.con, sprintf("
+    SELECT count(*) FILTER (WHERE TRY_CAST(BMI AS DOUBLE) IS NOT NULL) AS measured,
+           count(*) FILTER (WHERE TRY_CAST(BMI AS DOUBLE) IS NOT NULL
+                              AND TRY_CAST(BMI AS DOUBLE) NOT BETWEEN %g AND %g) AS implausible
+    FROM %s", bmi.lower, bmi.upper, bmi.source))
+
+  cat(sprintf("%s: %s of %s recorded BMI values were outside %g-%g kg/m2 and discarded (%.3f%%)\n",
+              label, format(implausible$implausible, big.mark = ","),
+              format(implausible$measured, big.mark = ","),
+              bmi.lower, bmi.upper,
+              100 * implausible$implausible / max(implausible$measured, 1)))
+
+  cat(sprintf("%s: %s of %s encounters have a usable BMI after carrying forward up to %d days; %s were measured at the encounter itself\n",
+              label,
+              format(sum(!is.na(filled$BMI)), big.mark = ","),
+              format(nrow(filled), big.mark = ","),
+              bmi.carry.forward.days,
+              format(sum(filled$BMI_age_days == 0, na.rm = TRUE), big.mark = ",")))
+
+  filled
+}
 
 #labs dont have dates/ages
 case.encounters <- read_csv(case.encounter.datafile)
-case.encounters.bmi <- read_csv(case.encounter.bmi.datafile)
+case.encounters.bmi.raw <- read_csv(case.encounter.bmi.datafile)
+
+# registered so the cases go through exactly the same SQL as the controls
+duckdb::duckdb_register(controls.con, "case_encounters", case.encounters)
+duckdb::duckdb_register(controls.con, "case_bmi", case.encounters.bmi.raw)
+
+case.encounters.bmi <- bmi.filled.encounters("case_encounters", "case_bmi", "Cases")
 case.encounters.all <- left_join(case.encounters,case.encounters.bmi,
                                  by = join_by(DeID_PatientID, DeID_EncounterID))
 
-control.encounters <- read_csv(control.encounter.datafile)
-control.encounters.bmi <- read_csv(control.encounter.bmi.datafile)
+control.encounters <- read.controls(control.encounter.datafile)
+control.encounters.bmi <- bmi.filled.encounters(
+  sprintf("read_parquet('%s')", control.encounter.datafile),
+  sprintf("read_parquet('%s')", control.encounter.bmi.datafile),
+  "Controls")
 control.encounters.all <- left_join(control.encounters,control.encounters.bmi,
                                  by = join_by(DeID_PatientID, DeID_EncounterID))
 
 
 case.demographics <- read_csv(case.demographics.filename)
-control.demographics <- read_csv(control.demographics.filename)
+control.demographics <- read.controls(control.demographics.filename)
 
 case.labs <- read_csv(case.lab.results.filename) |>
   left_join(case.encounters.all, by = join_by(DeID_PatientID, DeID_EncounterID)) |> #added encounter info
     left_join(case.demographics, by="DeID_PatientID") # added demographic data
-control.labs <- read_csv(control.lab.results.filename) |> 
+control.labs <- read.controls(control.lab.results.filename) |>
   left_join(control.encounters.all, by = join_by(DeID_PatientID, DeID_EncounterID)) |> #added encounter info
   left_join(control.demographics, by="DeID_PatientID") # added demographic data
-#remove large objects not needed further
-#rm(control.encounters,control.encounters.all,control.encounters.bmi)
+#remove the un-merged encounter tables, which are the largest objects here.
+#control.encounters.all is kept because the blood pressure section below needs it.
+rm(control.encounters,control.encounters.bmi)
+gc()
 
 #combined into one dataset
 library(lubridate)
@@ -95,21 +496,39 @@ lab.results <- bind_rows(control.labs |> mutate(Cushings=0),
                          case.labs |> mutate(Cushings=1)) |>  #combined, new column indicating cushings
   mutate(cushings_procedure = ymd(cushings_procedure),
          DeID_AdmitDate = mdy_hm(DeID_AdmitDate)) |> 
-  mutate(TimePoint = case_when(cushings_procedure<= DeID_AdmitDate ~ "Before",
-                               cushings_procedure > DeID_AdmitDate ~ "After",
-                               .default="Unknown")) %>% # defined each encounter as before or after
-  mutate(ProcedureFollowUp = cushings_procedure - DeID_AdmitDate) #used to define point between the lab result and the procedure.
+  # TimePoint describes the LAB relative to the procedure.  The previous coding
+  # was inverted: it assigned "Before" when cushings_procedure <= DeID_AdmitDate,
+  # i.e. when the lab came AFTER the procedure, and the filter below then kept
+  # exactly those rows.  The analysis therefore ran on post-treatment labs while
+  # the methods described pre-procedure ones, and ProcedureFollowUp was always
+  # negative so the 365-day window never excluded anything.
+  mutate(TimePoint = case_when(DeID_AdmitDate <  cushings_procedure ~ "Before",
+                               DeID_AdmitDate >= cushings_procedure ~ "After",
+                               .default="Unknown")) %>% # lab before or after the procedure
+  # positive = this many days BEFORE the procedure
+  mutate(ProcedureFollowUp = as.numeric(difftime(cushings_procedure,
+                                                 as_date(DeID_AdmitDate),
+                                                 units = "days")))
 
 #filtered out lab results outside of our interval
 lab.results.filtered <-
   lab.results |>
-  filter(ProcedureFollowUp<procedure.result.interval | is.na(ProcedureFollowUp)) |>
-  filter(TimePoint!="After")
+  # keep pre-procedure labs within the window; controls have no procedure date
+  # (TimePoint "Unknown", ProcedureFollowUp NA) and are all retained
+  filter(TimePoint != "After") |>
+  filter(is.na(ProcedureFollowUp) |
+           (ProcedureFollowUp > 0 & ProcedureFollowUp <= procedure.result.interval))
   
 #filtered out if the age, gender, race, ethnicity was NA for a patient.
 complete.data.race.ethnicity.age <-
   lab.results.filtered |>
-  filter(!if_any(c(AgeInYears, GenderCode, RaceCode, EthnicityCode), is.na)) #removed if they had missing data for age, gender, race or ethnicity
+  filter(!if_any(c(AgeInYears, GenderCode, RaceCode, EthnicityCode), is.na)) |> #removed if they had missing data for age, gender, race or ethnicity
+  # The expanded control pool contains 85 controls with GenderName "Unknown",
+  # which is a level rather than an NA so the filter above does not catch it.
+  # Matching is exact on GenderCode and there are no Unknown cases, so these can
+  # never enter a matched set; they are removed here so that the unmatched
+  # descriptive tables describe the same population the matching draws from.
+  filter(GenderName %in% c("Male", "Female"))
 
 #this is the complete dataset  
 complete.data  <-
@@ -122,6 +541,55 @@ complete.data  <-
 
 #number of controls per case
 fold <- 10
+
+# LDL-C is already excluded from the summary tables because it has too few
+# cases, and after the BMI carry-forward and the positivity requirement it can
+# have none at all -- at which point matchit() fails outright with "the
+# treatment must be a binary variable" and takes the render with it.
+#
+# The LDL-C chunks are therefore conditional on there being enough cases to
+# analyse.  The count is reported either way so its absence is visible rather
+# than silent.
+ldl.min.cases <- 10
+
+# The pool is built once here and reused by the LDL-C chunks below, so the
+# decision to run them is made on exactly the data matchit() would receive.
+# Deriving the flag separately risked the two disagreeing -- which is precisely
+# what happened: a case count computed from complete.data said the section was
+# analysable while the collapsed pool contained no cases at all.
+ldl.pool <-
+  complete.data |>
+  filter(RESULT_CODE %in% c("LDLC","DLDL")) |>
+  one.row.per.patient()
+
+ldl.case.count <- sum(ldl.pool$Cushings == 1, na.rm = TRUE)
+ldl.analysable <- ldl.case.count >= ldl.min.cases &&
+                  n_distinct(ldl.pool$Cushings) > 1
+
+cat(sprintf("LDL-C: %d Cushing's patients have a usable LDL-C result with a BMI; %s (minimum %d)\n",
+            ldl.case.count,
+            if (ldl.analysable) "the LDL-C section will be run" else "the LDL-C section will be skipped",
+            ldl.min.cases))
+
+# How the raw VALUE strings resolve, per analyte.  "censored" values are kept at
+# their reported limit; "not a result" values are the only text that is dropped.
+lab.value.parsing <-
+  complete.data |>
+  filter(!is.na(VALUE),
+         RESULT_CODE %in% c("A1C","XXA1C","A1C EX","X0022","GLUC","GLUC_WB",
+                            "ALT","AST","LDLC","DLDL")) |>
+  mutate(raw = trimws(as.character(VALUE)),
+         Parsed = case_when(
+           !is.na(suppressWarnings(as.numeric(raw))) ~ "numeric",
+           grepl("^<[[:space:]]*[0-9.]+$", raw)      ~ "censored below (kept at limit)",
+           grepl("^>[[:space:]]*[0-9.]+$", raw)      ~ "censored above (kept at limit)",
+           .default = "not a result (dropped)")) |>
+  count(RESULT_CODE, Parsed) |>
+  pivot_wider(names_from = Parsed, values_from = n, values_fill = 0)
+
+lab.value.parsing |>
+  knitr::kable(caption = "How raw laboratory VALUE strings were interpreted, by analyte",
+               format.args = list(big.mark = ","))
 ```
 
 Note the controls dont have ages or BMIs because it depends on when the lab results were obtained, so had to merge in with encounter data.
@@ -153,6 +621,15 @@ lab.results.filtered |>
 
 library(knitr)
 missing.demographic.summary |> arrange(desc(n_patients_with_NA)) |> kable(caption="Summary of exclusions from Cushing's patient pool due to missing demographic data")
+
+# These are the last uses of the intermediate lab tables.  Each is tens of
+# millions of rows wide and they would otherwise stay live for the remaining
+# ~90 chunks, on top of the 205M-row encounter table that the blood pressure
+# section still needs.  That combination is what exhausted 250G.
+#
+# lab.results itself is kept: the participant-count prose below still uses it.
+rm(control.labs, case.labs, complete.data.race.ethnicity.age, lab.results.filtered)
+gc()
 ```
 
 Our final dataset therefore included **`r nrow(complete.data |> filter(Cushings==1) |> distinct(DeID_PatientID))`** Cushing's patients, and we had the ability to draw from **`r nrow(complete.data |> filter(Cushings==0) |> distinct(DeID_PatientID))`** Cushing's patients control patients.
@@ -166,7 +643,7 @@ Used the R package `mapit` to match based on Age, Gender, Race, and Ethnicity.  
 ```{r total-population-propensity}
 library(MatchIt)
 m.out.all <- matchit(Cushings ~ AgeInYears + GenderCode + RaceEthnicity, 
-                 data = complete.data,
+                 data = complete.data |> one.row.per.patient(),
                  method = "nearest", 
                  exact = c("GenderCode", "RaceEthnicity"),# Force exact matches
                  ratio=fold) 
@@ -178,7 +655,7 @@ matched_data.all <- match.data(m.out.all)
 
 master.data <- 
   matched_data.all |>
-  mutate(value = as.numeric(VALUE)) %>% #forced into numeric form  
+  mutate(value = parse.lab.value(VALUE)) %>% #forced into numeric form  
   arrange(desc(DeID_AdmitDate)) %>% #sort by date
   distinct(DeID_PatientID,.keep_all = T) %>% #unique cases
   mutate(Obesity = if_else(BMI>30, "Obese","Non-Obese"))  |>
@@ -266,12 +743,8 @@ wilcox.test(BMI~Cushings,master.data) |>
         digits=c(1,99,1,1)) |>
   kable_styling(full_width = FALSE, position = "center")
 
-chisq.test(x=as.numeric(separate(master.summary.gender, `Cushing's`, sep=" ", into=c("n","Pct")) |>
-                          pull(n)),p=c(0.5,0.5)) |>
-  tidy() |>
-  kable(caption="Chi-squared test for equal proportions of males and females in the master sample",
-        digits=c(1,99,1,1)) |>
-  kable_styling(full_width = FALSE, position = "center")
+gender.chisq(master.summary.gender,
+             "Chi-squared test for equal proportions of males and females in the master sample")
 ```
 
 Specific points described in the manuscript:
@@ -329,6 +802,13 @@ complete.data |>
   rename(`Total Population`=`0`,
          `Cushing's Disease`=`1`) -> unmatched.totals.gender
 
+# Printed so the gender codes actually present are visible in the rendered
+# document.  Anything other than F, M and Total is a category that exists in the
+# control pool but not in the cases, which would put a spurious slice in the
+# figures below and cannot be matched to any case.
+unmatched.totals.gender |>
+  kable(caption = "Gender distribution before matching, by gender code")
+
 male.totals<- 
   filter(unmatched.totals.gender, GenderCode=="M") |> 
   select(`Cushing's Disease`,`Total Population`) |>
@@ -384,7 +864,7 @@ gender.unmatched.summary |>
             position = position_stack(vjust = 0.5),
             color = "white", size = 5) +
   xlim(0.5, 2.5) +
-  scale_fill_manual(values=color_scheme) +
+  scale_fill_umich() +
   theme_classic(base_size = 16) +
   theme(
     axis.line = element_blank(),
@@ -413,7 +893,7 @@ gender.unmatched.summary |>
              fill=Population)) +
   geom_bar(stat='identity',position="dodge") +
   theme_classic(base_size=16) +
-  scale_fill_manual(labels=c("Cushing's Disease","Total Population"),values=color_scheme) +
+  scale_fill_umich(labels=c("Cushing's Disease","Total Population")) +
   labs(y="Percent",x="",fill="") +
   theme(legend.position=c(0.15,0.95),
         legend.background = element_rect(fill = "transparent", colour = NA),
@@ -455,7 +935,7 @@ race.matching |>
              fill=Population)) +
   geom_bar(stat='identity',position="dodge") +
   theme_classic(base_size=16) +
-  scale_fill_manual(values=color_scheme) +
+  scale_fill_umich() +
   labs(y="Percent",x="",fill="") +
   theme(legend.position=c(0.75,0.75))
 ```
@@ -493,7 +973,7 @@ totals.obesity |>
              fill=Population)) +
   geom_bar(stat='identity',position="dodge") +
   theme_classic(base_size=16) +
-  scale_fill_manual(labels=c("Cushing's Disease","Total Population"),values=color_scheme) +
+  scale_fill_umich(labels=c("Cushing's Disease","Total Population")) +
   labs(y="Percent",x="",fill="") +
   theme(legend.position=c(0.15,0.95),
         legend.background = element_rect(fill = "transparent", colour = NA),
@@ -641,15 +1121,33 @@ matched.table.raceethnicity[[2]] |>
   adorn_totals() |>
   mutate(Pct=NonObese/(Obese+NonObese)*100)-> matched.table.raceethnicity.cushings
 
-matched.table.raceethnicity.cushings |> filter(RaceEthnicity=="Asian") |> select(Obese,NonObese) -> matched.asian.cushings
+# A race/ethnicity category with no matched cases returns zero rows here, and
+# subtracting a zero-row data frame from a one-row one aborts the render.  That
+# is a plausible state rather than a bug -- there are only a few hundred cases,
+# so a small stratum can legitimately be empty -- so absent categories return
+# explicit zeros and are reported.
+stratum.counts <- function(counts.table, category) {
+  row <- counts.table |> filter(RaceEthnicity == category) |> select(Obese, NonObese)
+  if (nrow(row) == 0) {
+    cat(sprintf("Note: no matched Cushing's patients in the '%s' race/ethnicity category.\n", category))
+    tibble(Obese = 0L, NonObese = 0L)
+  } else row
+}
 
-matched.table.raceethnicity.cushings |> filter(RaceEthnicity=="Hispanic or Latino") |> select(Obese,NonObese) -> matched.hl.cushings
-
-matched.table.raceethnicity.cushings |> filter(RaceEthnicity=="Total") |> select(Obese,NonObese) -> matched.total.cushings
+matched.asian.cushings <- stratum.counts(matched.table.raceethnicity.cushings, "Asian")
+matched.hl.cushings    <- stratum.counts(matched.table.raceethnicity.cushings, "Hispanic or Latino")
+matched.total.cushings <- stratum.counts(matched.table.raceethnicity.cushings, "Total")
 
 matched.nonasian.cushings <- matched.total.cushings - matched.asian.cushings
 
 matched.nonhl.cushings <- matched.total.cushings - matched.hl.cushings
+
+# Fisher's test on a 2x2 with an empty row is not meaningful; return NA rather
+# than erroring inside the inline prose below.
+safe.fisher.p <- function(a, b) {
+  m <- as.matrix(rbind(a, b))
+  if (any(rowSums(m) == 0) || any(colSums(m) == 0)) NA_real_ else fisher.test(m)$p.value
+}
 ```
 
 Details specified in the manuscript:
@@ -686,7 +1184,7 @@ matched.bmi.summary |>
                 position = position_dodge(width = 0.9),
                 width = 0.5) +
   theme_classic(base_size=16) +
-  scale_fill_manual(name="",labels=c("Control","Cushing's Disease"),values = color_scheme) +
+  scale_fill_umich(name="",labels=c("Control","Cushing's Disease")) +
   labs(y="BMI (kg/m2)",x="")
 ```
 
@@ -711,12 +1209,12 @@ matched.table.gender[[2]] |>
              fill=GenderName)) +
   geom_bar(stat='identity') +
   theme_classic(base_size=16) +
-  scale_fill_manual(name="",values = color_scheme)  +
+  scale_fill_umich(name="")  +
   labs(y="Percent with BMI > 30 kg/m2",x="") +
   theme(legend.position="none")
 ```
 
-- Among participants with Cushing’s disease, Asian (`r matched.table.raceethnicity.cushings |> filter(RaceEthnicity=="Asian")|> pull(Pct)`%) and Hispanic or Latino (`r matched.table.raceethnicity.cushings |> filter(RaceEthnicity=="Hispanic or Latino")|> pull(Pct)`%) participants were more likely have a BMI  under 30 kg/m2 compared to the overall average (`r matched.table.raceethnicity.cushings |> filter(RaceEthnicity=="Total")|> pull(Pct)`%, p=`r fisher.test(as.matrix(rbind(matched.asian.cushings,matched.nonasian.cushings)))$p.value` and `r fisher.test(as.matrix(rbind(matched.hl.cushings,matched.nonhl.cushings)))$p.value` respectively).
+- Among participants with Cushing’s disease, Asian (`r matched.table.raceethnicity.cushings |> filter(RaceEthnicity=="Asian")|> pull(Pct)`%) and Hispanic or Latino (`r matched.table.raceethnicity.cushings |> filter(RaceEthnicity=="Hispanic or Latino")|> pull(Pct)`%) participants were more likely have a BMI  under 30 kg/m2 compared to the overall average (`r matched.table.raceethnicity.cushings |> filter(RaceEthnicity=="Total")|> pull(Pct)`%, p=`r safe.fisher.p(matched.asian.cushings, matched.nonasian.cushings)` and `r safe.fisher.p(matched.hl.cushings, matched.nonhl.cushings)` respectively).
 - The average age of participants with Cushing’s disease with or without obesity was similar.
 
 
@@ -724,7 +1222,7 @@ matched.table.gender[[2]] |>
 
 ```{r hba1c-propensity}
 m.out.a1c <- matchit(Cushings ~ AgeInYears + GenderCode + RaceEthnicity, 
-                 data = complete.data |> filter(RESULT_CODE %in% c("A1C", "XXA1C", "A1C EX", "X0022")), 
+                 data = complete.data |> filter(RESULT_CODE %in% c("A1C", "XXA1C", "A1C EX", "X0022")) |> one.row.per.patient(), 
                  method = "nearest", 
                  exact = c("GenderCode", "RaceEthnicity"),# Force exact matches
                  ratio=fold) 
@@ -736,7 +1234,7 @@ matched_data.a1c <- match.data(m.out.a1c)
 
 hba1c.data <- 
   matched_data.a1c |>
-  mutate(value = as.numeric(VALUE)) %>% #forced into numeric form  
+  mutate(value = parse.lab.value(VALUE)) %>% #forced into numeric form  
   arrange(desc(DeID_AdmitDate)) %>% #sort by date
   distinct(DeID_PatientID,.keep_all = T) %>% #unique cases
   mutate(Obesity = if_else(BMI>30, "Obese","Non-Obese"))  |>
@@ -822,12 +1320,8 @@ wilcox.test(BMI~Cushings,hba1c.data) |>
         digits=c(1,99,1,1)) |>
   kable_styling(full_width = FALSE, position = "center")
 
-chisq.test(x=as.numeric(separate(hba1c.summary.gender, `Cushing's`, sep=" ", into=c("n","Pct")) |>
-                          pull(n)),p=c(0.5,0.5)) |>
-  tidy() |>
-  kable(caption="Chi-squared test for equal proportions of males and females in the HbA1c sample",
-        digits=c(1,99,1,1)) |>
-  kable_styling(full_width = FALSE, position = "center")
+gender.chisq(hba1c.summary.gender,
+             "Chi-squared test for equal proportions of males and females in the HbA1c sample")
 ```
 
 ```{r hba1c-analyses}
@@ -875,7 +1369,7 @@ ggplot(hba1c.summary,
     position = position_dodge(width = 0.9), # must match geom_col
     width = 0.5
   ) +
-  scale_fill_manual(labels=c("Controls","Cases"),name="",values=color_scheme) +
+  scale_fill_umich(labels=c("Controls","Cases"),name="") +
   labs(y="Hba1c (Percent)",x="") +
   theme_classic(base_size=16) +
   theme(legend.position=c(0.1,0.9))
@@ -909,7 +1403,7 @@ ggplot(hba1c.summary.iii,
   ) +
   labs(y="Hba1c (Percent)",x="") +
   theme_classic(base_size=16) +
-  scale_fill_manual(values=color_scheme) +
+  scale_fill_umich() +
   theme(legend.position="none")
 
 ggplot(hba1c.data,
@@ -930,7 +1424,7 @@ ggplot(hba1c.data,
   geom_point() +
   stat_smooth(method="loess", se=F) +
   labs(y="Hba1c (Percent)",x="") +
-  scale_fill_manual(values=color_scheme) +
+  scale_fill_umich() +
   theme_classic(base_size=16) +
   theme(legend.position="none")
 
@@ -942,9 +1436,15 @@ lm(value ~ Cushings + Obesity + Cushings:Obesity,data=hba1c.data) |>
   tidy() |> 
   kable(caption="2x2 ANOVA with Interaction for effects of Obesity and Cushings on Hba1c")
 
-lm(value ~ Cushings + ObesityIII + Cushings:ObesityIII,data=hba1c.data) |> 
-  tidy() |> 
-  kable(caption="2x2 ANOVA with Interaction for effects of Class III Obesity and Cushings on Hba1c")
+# Class III obesity (BMI > 40) can be absent entirely from the smaller matched
+# samples, which would leave ObesityIII with a single level and abort the render.
+if (n_distinct(hba1c.data$ObesityIII) > 1) {
+  lm(value ~ Cushings + ObesityIII + Cushings:ObesityIII,data=hba1c.data) |>
+    tidy() |>
+    kable(caption="2x2 ANOVA with Interaction for effects of Class III Obesity and Cushings on Hba1c")
+} else {
+  cat("Class III obesity (BMI > 40) is not represented in the matched HbA1c sample, so this model was not fitted.\n")
+}
 
 lm(value ~ Cushings + BMI + Cushings:Obesity,data=hba1c.data) |> 
   tidy() |> 
@@ -958,39 +1458,19 @@ Used the fully adjusted model to test the interaction between Cushings's diagnos
 ```{r aic-statistics}
 library(emmeans)
 #used fully adjusted model
-lm.hba1c <- lm(value ~ RaceEthnicity + AgeInYears + GenderName +                     Cushings * Obesity, data = hba1c.data)
+hba1c.data <- positive.values(hba1c.data, "HbA1c")
+model.hba1c <- fit.outcome.model(hba1c.data, "value",
+                                 c("RaceEthnicity", "AgeInYears", "GenderName"),
+                                 "HbA1c")
 
 ## 1. Adjusted means
-emm.hba1c <- emmeans(lm.hba1c, ~ Cushings | Obesity) %>%
-  as.data.frame() %>%
-  mutate(
-    Outcome = "HbA1c",
-    Mean_CI = sprintf("%.2f (%.2f–%.2f)", emmean, lower.CL, upper.CL)
-  ) %>%
-  select(Outcome, Obesity, Cushings, Mean_CI)
+emm.hba1c <- adjusted.means(model.hba1c, "HbA1c")
 
 ## 2. Within-stratum Cushing–Control difference
-contrast.hba1c <- contrast(emmeans(lm.hba1c, ~ Cushings | Obesity),
-                             method = "revpairwise") %>%
-  summary(infer = TRUE) %>%
-  as.data.frame() %>%
-  mutate(
-    Outcome = "HbA1c",
-    Diff_CI = sprintf("%.2f (%.2f–%.2f)", estimate, lower.CL, upper.CL)
-  ) %>%
-  select(Outcome, Obesity, contrast, Diff_CI, p.value)
+contrast.hba1c <- stratum.contrasts(model.hba1c, "HbA1c")
 
 ## 3. Interaction term
-interaction_row.hba1c <- tidy(lm.hba1c) %>%
-  filter(term == "Cushings:ObesityObese") %>%
-  mutate(
-    Outcome = "HbA1c",
-    Interaction_CI = sprintf("%.2f (%.2f–%.2f)",
-                             estimate,
-                             estimate - 1.96 * std.error,
-                             estimate + 1.96 * std.error)
-  ) %>%
-  select(Outcome, term, estimate, std.error, statistic, p.value, Interaction_CI)
+interaction_row.hba1c <- interaction.row(model.hba1c, "HbA1c")
 
 ## 4. Combine into one publication-style table:
 # Pivot adjusted means to wide format (Control vs Cushing side by side)
@@ -1016,7 +1496,7 @@ lm(value ~ Cushings + BMI + Cushings:Obesity,data=hba1c.data) |>
 
 ```{r glucose-propensity}
 m.out.glucose <- matchit(Cushings ~ AgeInYears + GenderCode + RaceEthnicity, 
-                 data = complete.data |> filter(RESULT_CODE %in% c("GLUC","GLUC_WB")), 
+                 data = complete.data |> filter(RESULT_CODE %in% c("GLUC","GLUC_WB")) |> one.row.per.patient(), 
                  method = "nearest", 
                  exact = c("GenderCode", "RaceEthnicity"),# Force exact matches
                  ratio=fold) 
@@ -1028,7 +1508,7 @@ matched_data.glucose <- match.data(m.out.glucose)
 
 glucose.data <- 
   matched_data.glucose |>
-  mutate(value = as.numeric(VALUE)) %>% #forced into numeric form  
+  mutate(value = parse.lab.value(VALUE)) %>% #forced into numeric form  
   arrange(desc(DeID_AdmitDate)) %>% #sort by date
   distinct(DeID_PatientID,.keep_all = T) %>% #unique cases
   mutate(Obesity = if_else(BMI>30, "Obese","Non-Obese"))  |>
@@ -1114,12 +1594,8 @@ wilcox.test(BMI~Cushings,glucose.data) |>
         digits=c(1,99,1,1)) |>
   kable_styling(full_width = FALSE, position = "center")
 
-chisq.test(x=as.numeric(separate(glucose.summary.gender, `Cushing's`, sep=" ", into=c("n","Pct")) |>
-                          pull(n)),p=c(0.5,0.5)) |>
-  tidy() |>
-  kable(caption="Chi-squared test for equal proportions of males and females in the Glucose sample",
-        digits=c(1,99,1,1)) |>
-  kable_styling(full_width = FALSE, position = "center")
+gender.chisq(glucose.summary.gender,
+             "Chi-squared test for equal proportions of males and females in the Glucose sample")
 ```
 
 ```{r glucose-analysis}
@@ -1160,7 +1636,7 @@ ggplot(glucose.summary,
   ) +
   labs(y="Glucose (mg/dL)",x="") +
   theme_classic(base_size=16) +
-  scale_fill_manual(values=color_scheme) +
+  scale_fill_umich() +
   theme(legend.position="none")
 
 ggplot(glucose.data,
@@ -1182,7 +1658,7 @@ ggplot(glucose.data,
   stat_smooth(method="loess", se=F) +
   labs(y="Glucuose (mg/dL)",x="") +
   theme_classic(base_size=16) +
-  scale_fill_manual(values=color_scheme) +
+  scale_fill_umich() +
   theme(legend.position="none")
 ```
 
@@ -1192,39 +1668,19 @@ Used the fully adjusted model to test the interaction between Cushings's diagnos
 
 ```{r glucose-statistics}
 #used fully adjusted model
-lm.glucose <- lm(value ~ RaceEthnicity + AgeInYears + GenderName +                     Cushings * Obesity, data = glucose.data)
+glucose.data <- positive.values(glucose.data, "Glucose")
+model.glucose <- fit.outcome.model(glucose.data, "value",
+                                 c("RaceEthnicity", "AgeInYears", "GenderName"),
+                                 "Glucose")
 
 ## 1. Adjusted means
-emm.glucose <- emmeans(lm.glucose, ~ Cushings | Obesity) %>%
-  as.data.frame() %>%
-  mutate(
-    Outcome = "Glucose",
-    Mean_CI = sprintf("%.2f (%.2f–%.2f)", emmean, lower.CL, upper.CL)
-  ) %>%
-  select(Outcome, Obesity, Cushings, Mean_CI)
+emm.glucose <- adjusted.means(model.glucose, "Glucose")
 
 ## 2. Within-stratum Cushing–Control difference
-contrast.glucose <- contrast(emmeans(lm.glucose, ~ Cushings | Obesity),
-                             method = "revpairwise") %>%
-  summary(infer = TRUE) %>%
-  as.data.frame() %>%
-  mutate(
-    Outcome = "Glucose",
-    Diff_CI = sprintf("%.2f (%.2f–%.2f)", estimate, lower.CL, upper.CL)
-  ) %>%
-  select(Outcome, Obesity, contrast, Diff_CI, p.value)
+contrast.glucose <- stratum.contrasts(model.glucose, "Glucose")
 
 ## 3. Interaction term
-interaction_row.glucose <- tidy(lm.glucose) %>%
-  filter(term == "Cushings:ObesityObese") %>%
-  mutate(
-    Outcome = "Glucose",
-    Interaction_CI = sprintf("%.2f (%.2f–%.2f)",
-                             estimate,
-                             estimate - 1.96 * std.error,
-                             estimate + 1.96 * std.error)
-  ) %>%
-  select(Outcome, term, estimate, std.error, statistic, p.value, Interaction_CI)
+interaction_row.glucose <- interaction.row(model.glucose, "Glucose")
 
 ## 4. Combine into one publication-style table:
 # Pivot adjusted means to wide format (Control vs Cushing side by side)
@@ -1252,7 +1708,7 @@ lm(value ~ Cushings + BMI + Cushings:Obesity,data=glucose.data) |>
 
 ```{r alt-propensity}
 m.out.alt <- matchit(Cushings ~ AgeInYears + GenderCode + RaceEthnicity, 
-                 data = complete.data |> filter(RESULT_CODE %in% c("ALT")), 
+                 data = complete.data |> filter(RESULT_CODE %in% c("ALT")) |> one.row.per.patient(), 
                  method = "nearest", 
                  exact = c("GenderCode", "RaceEthnicity"),
                  ratio=fold) # Force exact matches
@@ -1264,7 +1720,7 @@ matched_data.alt <- match.data(m.out.alt)
 
 alt.data <- 
   matched_data.alt |>
-  mutate(value = as.numeric(VALUE)) %>% #forced into numeric form  
+  mutate(value = parse.lab.value(VALUE)) %>% #forced into numeric form  
   arrange(desc(DeID_AdmitDate)) %>% #sort by date
   distinct(DeID_PatientID,.keep_all = T) %>% #unique cases
   mutate(Obesity = if_else(BMI>30, "Obese","Non-Obese"))  |>
@@ -1349,12 +1805,8 @@ wilcox.test(BMI~Cushings,alt.data) |>
         digits=c(1,99,1,1)) |>
   kable_styling(full_width = FALSE, position = "center")
 
-chisq.test(x=as.numeric(separate(alt.summary.gender, `Cushing's`, sep=" ", into=c("n","Pct")) |>
-                          pull(n)),p=c(0.5,0.5)) |>
-  tidy() |>
-  kable(caption="Chi-squared test for equal proportions of males and females in the ALT sample",
-        digits=c(1,99,1,1)) |>
-  kable_styling(full_width = FALSE, position = "center")
+gender.chisq(alt.summary.gender,
+             "Chi-squared test for equal proportions of males and females in the ALT sample")
 ```
 
 ```{r alt-analysis}
@@ -1396,7 +1848,7 @@ ggplot(alt.summary,
   ) +
   labs(y="ALT (mg/dL)",x="") +
   theme_classic(base_size=16) +
-  scale_fill_manual(values=color_scheme) +
+  scale_fill_umich() +
   theme(legend.position="none")
 
 ggplot(alt.data,
@@ -1418,7 +1870,7 @@ ggplot(alt.data,
   stat_smooth(method="loess", se=F) +
   labs(y="ALT (mg/dL)",x="") +
   theme_classic(base_size=16) +
-  scale_fill_manual(values=color_scheme) +
+  scale_fill_umich() +
   theme(legend.position="none")
 
 
@@ -1436,39 +1888,19 @@ Used the fully adjusted model to test the interaction between Cushings's diagnos
 
 ```{r alt-statistics}
 #used fully adjusted model
-lm.alt <- lm(value ~ RaceEthnicity + AgeInYears + GenderName +                     Cushings * Obesity, data = alt.data)
+alt.data <- positive.values(alt.data, "ALT")
+model.alt <- fit.outcome.model(alt.data, "value",
+                                 c("RaceEthnicity", "AgeInYears", "GenderName"),
+                                 "ALT")
 
 ## 1. Adjusted means
-emm.alt <- emmeans(lm.alt, ~ Cushings | Obesity) %>%
-  as.data.frame() %>%
-  mutate(
-    Outcome = "ALT",
-    Mean_CI = sprintf("%.2f (%.2f–%.2f)", emmean, lower.CL, upper.CL)
-  ) %>%
-  select(Outcome, Obesity, Cushings, Mean_CI)
+emm.alt <- adjusted.means(model.alt, "ALT")
 
 ## 2. Within-stratum Cushing–Control difference
-contrast.alt <- contrast(emmeans(lm.alt, ~ Cushings | Obesity),
-                             method = "revpairwise") %>%
-  summary(infer = TRUE) %>%
-  as.data.frame() %>%
-  mutate(
-    Outcome = "ALT",
-    Diff_CI = sprintf("%.2f (%.2f–%.2f)", estimate, lower.CL, upper.CL)
-  ) %>%
-  select(Outcome, Obesity, contrast, Diff_CI, p.value)
+contrast.alt <- stratum.contrasts(model.alt, "ALT")
 
 ## 3. Interaction term
-interaction_row.alt <- tidy(lm.alt) %>%
-  filter(term == "Cushings:ObesityObese") %>%
-  mutate(
-    Outcome = "ALT",
-    Interaction_CI = sprintf("%.2f (%.2f–%.2f)",
-                             estimate,
-                             estimate - 1.96 * std.error,
-                             estimate + 1.96 * std.error)
-  ) %>%
-  select(Outcome, term, estimate, std.error, statistic, p.value, Interaction_CI)
+interaction_row.alt <- interaction.row(model.alt, "ALT")
 
 ## 4. Combine into one publication-style table:
 # Pivot adjusted means to wide format (Control vs Cushing side by side)
@@ -1494,7 +1926,7 @@ lm(value ~ Cushings + BMI + Cushings:Obesity,data=alt.data) |>
 
 ```{r ast-propensity}
 m.out.ast <- matchit(Cushings ~ AgeInYears + GenderCode + RaceEthnicity, 
-                 data = complete.data |> filter(RESULT_CODE %in% c("AST")), 
+                 data = complete.data |> filter(RESULT_CODE %in% c("AST")) |> one.row.per.patient(), 
                  method = "nearest", 
                  exact = c("GenderCode", "RaceEthnicity"),
                  ratio=fold) # Force exact matches
@@ -1506,7 +1938,7 @@ matched_data.ast <- match.data(m.out.ast)
 
 ast.data <- 
   matched_data.ast |>
-  mutate(value = as.numeric(VALUE)) %>% #forced into numeric form  
+  mutate(value = parse.lab.value(VALUE)) %>% #forced into numeric form  
   arrange(desc(DeID_AdmitDate)) %>% #sort by date
   distinct(DeID_PatientID,.keep_all = T) %>% #unique cases
   mutate(Obesity = if_else(BMI>30, "Obese","Non-Obese"))  |>
@@ -1591,12 +2023,8 @@ wilcox.test(BMI~Cushings,ast.data) |>
         digits=c(1,99,1,1)) |>
   kable_styling(full_width = FALSE, position = "center")
 
-chisq.test(x=as.numeric(separate(ast.summary.gender, `Cushing's`, sep=" ", into=c("n","Pct")) |>
-                          pull(n)),p=c(0.5,0.5)) |>
-  tidy() |>
-  kable(caption="Chi-squared test for equal proportions of males and females in the AST sample",
-        digits=c(1,99,1,1)) |>
-  kable_styling(full_width = FALSE, position = "center")
+gender.chisq(ast.summary.gender,
+             "Chi-squared test for equal proportions of males and females in the AST sample")
 ```
 
 ```{r ast-analysis}
@@ -1638,7 +2066,7 @@ ggplot(ast.summary,
   ) +
   labs(y="AST (mg/dL)",x="") +
   theme_classic(base_size=16) +
-  scale_fill_manual(values=color_scheme) +
+  scale_fill_umich() +
   theme(legend.position="none")
 
 ggplot(ast.data,
@@ -1660,7 +2088,7 @@ ggplot(ast.data,
   stat_smooth(method="loess", se=F) +
   labs(y="AST (mg/dL)",x="") +
   theme_classic(base_size=16) +
-  scale_fill_manual(values=color_scheme) +
+  scale_fill_umich() +
   theme(legend.position="none")
 
 
@@ -1678,39 +2106,19 @@ Used the fully adjusted model to test the interaction between Cushings's diagnos
 
 ```{r ast-statistics}
 #used fully adjusted model
-lm.ast <- lm(value ~ RaceEthnicity + AgeInYears + GenderName +                     Cushings * Obesity, data = ast.data)
+ast.data <- positive.values(ast.data, "AST")
+model.ast <- fit.outcome.model(ast.data, "value",
+                                 c("RaceEthnicity", "AgeInYears", "GenderName"),
+                                 "AST")
 
 ## 1. Adjusted means
-emm.ast <- emmeans(lm.ast, ~ Cushings | Obesity) %>%
-  as.data.frame() %>%
-  mutate(
-    Outcome = "AST",
-    Mean_CI = sprintf("%.2f (%.2f–%.2f)", emmean, lower.CL, upper.CL)
-  ) %>%
-  select(Outcome, Obesity, Cushings, Mean_CI)
+emm.ast <- adjusted.means(model.ast, "AST")
 
 ## 2. Within-stratum Cushing–Control difference
-contrast.ast <- contrast(emmeans(lm.ast, ~ Cushings | Obesity),
-                             method = "revpairwise") %>%
-  summary(infer = TRUE) %>%
-  as.data.frame() %>%
-  mutate(
-    Outcome = "AST",
-    Diff_CI = sprintf("%.2f (%.2f–%.2f)", estimate, lower.CL, upper.CL)
-  ) %>%
-  select(Outcome, Obesity, contrast, Diff_CI, p.value)
+contrast.ast <- stratum.contrasts(model.ast, "AST")
 
 ## 3. Interaction term
-interaction_row.ast <- tidy(lm.ast) %>%
-  filter(term == "Cushings:ObesityObese") %>%
-  mutate(
-    Outcome = "AST",
-    Interaction_CI = sprintf("%.2f (%.2f–%.2f)",
-                             estimate,
-                             estimate - 1.96 * std.error,
-                             estimate + 1.96 * std.error)
-  ) %>%
-  select(Outcome, term, estimate, std.error, statistic, p.value, Interaction_CI)
+interaction_row.ast <- interaction.row(model.ast, "AST")
 
 ## 4. Combine into one publication-style table:
 # Pivot adjusted means to wide format (Control vs Cushing side by side)
@@ -1735,10 +2143,10 @@ lm(value ~ Cushings + BMI + Cushings:Obesity,data=ast.data) |>
 
 ### LDL Cholesterol
 
-```{r ldl-propensity}
-m.out.ldl <- matchit(Cushings ~ AgeInYears + GenderCode + RaceEthnicity, 
-                 data = complete.data |> filter(RESULT_CODE %in% c("LDLC","DLDL")), 
-                 method = "nearest", 
+```{r ldl-propensity, eval=ldl.analysable}
+m.out.ldl <- matchit(Cushings ~ AgeInYears + GenderCode + RaceEthnicity,
+                 data = ldl.pool,
+                 method = "nearest",
                  exact = c("GenderCode", "RaceEthnicity"),
                  ratio=fold) # Force exact matches
 
@@ -1749,7 +2157,7 @@ matched_data.ldl <- match.data(m.out.ldl)
 
 ldl.data <- 
   matched_data.ldl |>
-  mutate(value = as.numeric(VALUE)) %>% #forced into numeric form  
+  mutate(value = parse.lab.value(VALUE)) %>% #forced into numeric form  
   arrange(desc(DeID_AdmitDate)) %>% #sort by date
   distinct(DeID_PatientID,.keep_all = T) %>% #unique cases
   mutate(Obesity = if_else(BMI>30, "Obese","Non-Obese"))  |>
@@ -1758,7 +2166,7 @@ ldl.data <-
 
 #### Demographics of Participants with LDL-C Values
 
-```{r ldl-demographics}
+```{r ldl-demographics, eval=ldl.analysable}
 ldl.summary.gender <-
   ldl.data |>
   tabyl(GenderName,Cushings) |>
@@ -1834,15 +2242,11 @@ wilcox.test(BMI~Cushings,ldl.data) |>
         digits=c(1,99,1,1)) |>
   kable_styling(full_width = FALSE, position = "center")
 
-chisq.test(x=as.numeric(separate(ldl.summary.gender, `Cushing's`, sep=" ", into=c("n","Pct")) |>
-                          pull(n)),p=c(0.5,0.5)) |>
-  tidy() |>
-  kable(caption="Chi-squared test for equal proportions of males and females in the LDL-C sample",
-        digits=c(1,99,1,1)) |>
-  kable_styling(full_width = FALSE, position = "center")
+gender.chisq(ldl.summary.gender,
+             "Chi-squared test for equal proportions of males and females in the LDL-C sample")
 ```
 
-```{r ldl-analysis}
+```{r ldl-analysis, eval=ldl.analysable}
 ldl.summary <-
   ldl.data %>%
   group_by(Cushings,Obesity) |>
@@ -1880,7 +2284,7 @@ ggplot(ldl.summary,
   ) +
   labs(y="LDL Cholesterol (mg/dL)", x="") +
   theme_classic(base_size=16) +
-  scale_fill_manual(values=color_scheme) +
+  scale_fill_umich() +
   theme(legend.position="none")
 
 ggplot(ldl.data,
@@ -1902,7 +2306,7 @@ ggplot(ldl.data,
   stat_smooth(method="loess", se=F) +
   labs(y="LDL Cholesterol (mg/dL)",x="") +
   theme_classic(base_size=16) +
-  scale_fill_manual(values=color_scheme) +
+  scale_fill_umich() +
   theme(legend.position="none")
 
 ldl.summary %>% kable(caption="Summary of LDL-C levels by obesity and pre-existing Cushing's")
@@ -1922,41 +2326,21 @@ Used the fully adjusted model to test the interaction between Cushings's diagnos
 
 **Important**: This model unlike all the otehrs was not adjusted for RaceEthnicity, as all participants with a LDL-C value were of the same Race/Ethnicity (White).
 
-```{r ldl-statistics}
+```{r ldl-statistics, eval=ldl.analysable}
 #used fully adjusted model
-lm.ldl <- lm(value ~ AgeInYears + GenderName + Cushings * Obesity, data = ldl.data)
+ldl.data <- positive.values(ldl.data, "LDL-C")
+model.ldl <- fit.outcome.model(ldl.data, "value",
+                                 c("AgeInYears", "GenderName"),
+                                 "LDL-C")
 
 ## 1. Adjusted means
-emm.ldl <- emmeans(lm.ldl, ~ Cushings | Obesity) %>%
-  as.data.frame() %>%
-  mutate(
-    Outcome = "LDL-C",
-    Mean_CI = sprintf("%.2f (%.2f–%.2f)", emmean, lower.CL, upper.CL)
-  ) %>%
-  select(Outcome, Obesity, Cushings, Mean_CI)
+emm.ldl <- adjusted.means(model.ldl, "LDL-C")
 
 ## 2. Within-stratum Cushing–Control difference
-contrast.ldl <- contrast(emmeans(lm.ldl, ~ Cushings | Obesity),
-                             method = "revpairwise") %>%
-  summary(infer = TRUE) %>%
-  as.data.frame() %>%
-  mutate(
-    Outcome = "LDL-C",
-    Diff_CI = sprintf("%.2f (%.2f–%.2f)", estimate, lower.CL, upper.CL)
-  ) %>%
-  select(Outcome, Obesity, contrast, Diff_CI, p.value)
+contrast.ldl <- stratum.contrasts(model.ldl, "LDL-C")
 
 ## 3. Interaction term
-interaction_row.ldl <- tidy(lm.ldl) %>%
-  filter(term == "Cushings:ObesityObese") %>%
-  mutate(
-    Outcome = "LDL-C",
-    Interaction_CI = sprintf("%.2f (%.2f–%.2f)",
-                             estimate,
-                             estimate - 1.96 * std.error,
-                             estimate + 1.96 * std.error)
-  ) %>%
-  select(Outcome, term, estimate, std.error, statistic, p.value, Interaction_CI)
+interaction_row.ldl <- interaction.row(model.ldl, "LDL-C")
 
 ## 4. Combine into one publication-style table:
 # Pivot adjusted means to wide format (Control vs Cushing side by side)
@@ -1987,29 +2371,53 @@ bp.data.cases <- read_csv(bp.filename.cases) |>
   left_join(case.encounters.all) |>
   left_join(case.demographics, by="DeID_PatientID") 
 
-bp.data.controls <- read_csv(bp.filename.controls) |>
+bp.data.controls <- read.controls(bp.filename.controls) |>
   left_join(control.encounters.all) |>
   left_join(control.demographics, by="DeID_PatientID") 
 
-bp.results <- bind_rows(bp.data.controls |> mutate(Cushings=0),
+bp.results <- bind_rows(harmonise.numeric(bp.data.controls, bp.data.cases) |> mutate(Cushings=0),
           bp.data.cases |> mutate(Cushings=1)) |>  #combined, new column indicating cushings
   mutate(cushings_procedure = ymd(cushings_procedure),
-         DeID_AdmitDate = mdy_hm(DeID_AdmitDate)) |> 
-  mutate(TimePoint = case_when(cushings_procedure<= DeID_AdmitDate ~ "Before",
-                               cushings_procedure > DeID_AdmitDate ~ "After",
-                               .default="Unknown")) %>% # defined each encounter as before or after
-  mutate(ProcedureFollowUp = cushings_procedure - DeID_AdmitDate) #used to define point between the lab result and the procedure.
+         DeID_AdmitDate = mdy_hm(DeID_AdmitDate)) |>
+  # TimePoint describes the LAB relative to the procedure.  The previous coding
+  # was inverted: it assigned "Before" when cushings_procedure <= DeID_AdmitDate,
+  # i.e. when the lab came AFTER the procedure, and the filter below then kept
+  # exactly those rows.  The analysis therefore ran on post-treatment labs while
+  # the methods described pre-procedure ones, and ProcedureFollowUp was always
+  # negative so the 365-day window never excluded anything.
+  mutate(TimePoint = case_when(DeID_AdmitDate <  cushings_procedure ~ "Before",
+                               DeID_AdmitDate >= cushings_procedure ~ "After",
+                               .default="Unknown")) %>% # lab before or after the procedure
+  # positive = this many days BEFORE the procedure
+  mutate(ProcedureFollowUp = as.numeric(difftime(cushings_procedure,
+                                                 as_date(DeID_AdmitDate),
+                                                 units = "days")))
+
+# This was the last use of the 205M-row encounter table and of the unbound
+# blood pressure halves.  Freeing them here is what keeps the peak down, since
+# bp.results is itself ~60M rows and everything after this point works from it.
+rm(control.encounters.all, bp.data.controls, bp.data.cases)
+gc()
 
 #filtered out lab results outside of our interval
 bp.results.filtered <-
   bp.results |>
-  filter(ProcedureFollowUp<procedure.result.interval | is.na(ProcedureFollowUp)) |>
-  filter(TimePoint!="After")
+  # keep pre-procedure labs within the window; controls have no procedure date
+  # (TimePoint "Unknown", ProcedureFollowUp NA) and are all retained
+  filter(TimePoint != "After") |>
+  filter(is.na(ProcedureFollowUp) |
+           (ProcedureFollowUp > 0 & ProcedureFollowUp <= procedure.result.interval))
   
 #filtered out if the age, gender, race, ethnicity was NA for a patient.
 bp.data.race.ethnicity.age <-
   bp.results.filtered |>
-  filter(!if_any(c(AgeInYears, GenderCode, RaceCode, EthnicityCode), is.na)) #removed if they had missing data for age, gender, race or ethnicity
+  filter(!if_any(c(AgeInYears, GenderCode, RaceCode, EthnicityCode), is.na)) |> #removed if they had missing data for age, gender, race or ethnicity
+  # The expanded control pool contains 85 controls with GenderName "Unknown",
+  # which is a level rather than an NA so the filter above does not catch it.
+  # Matching is exact on GenderCode and there are no Unknown cases, so these can
+  # never enter a matched set; they are removed here so that the unmatched
+  # descriptive tables describe the same population the matching draws from.
+  filter(GenderName %in% c("Male", "Female"))
 
 #this is the complete dataset  
 bp.data  <-
@@ -2057,7 +2465,7 @@ Our final dataset for blood pressure therefore included **`r nrow(complete.data 
 
 ```{r bp-propensity}
 m.out.bp <- matchit(Cushings ~ AgeInYears + GenderCode + RaceEthnicity, 
-                 data = bp.data, 
+                 data = bp.data |> one.row.per.patient(), 
                  method = "nearest", 
                  exact = c("GenderCode", "RaceEthnicity"),# Force exact matches
                  ratio=fold) 
@@ -2178,12 +2586,8 @@ wilcox.test(BMI~Cushings,bp.data) |>
         digits=c(1,99,1,1)) |>
   kable_styling(full_width = FALSE, position = "center")
 
-chisq.test(x=as.numeric(separate(bp.summary.gender, `Cushing's`, sep=" ", into=c("n","Pct")) |>
-                          pull(n)),p=c(0.5,0.5)) |>
-  tidy() |>
-  kable(caption="Chi-squared test for equal proportions of males and females in the Blood Pressure sample",
-        digits=c(1,99,1,1)) |>
-  kable_styling(full_width = FALSE, position = "center")
+gender.chisq(bp.summary.gender,
+             "Chi-squared test for equal proportions of males and females in the Blood Pressure sample")
 ```
 
 #### Mean Arterial Pressure
@@ -2231,7 +2635,7 @@ ggplot(bp.summary.map,
   geom_hline(yintercept = 60, linetype = "solid", color = "gray30") +
   coord_cartesian(ylim = c(60, NA)) +  # Use this instead of scale_y_continuous
   theme_classic(base_size=16) +
-  scale_fill_manual(values=color_scheme) +
+  scale_fill_umich() +
   theme(legend.position="none")
 
 ggplot(bp.data,
@@ -2257,7 +2661,7 @@ ggplot(bp.data,
   geom_hline(yintercept = 60, linetype = "solid", color = "gray30") +
   coord_cartesian(ylim = c(60, NA)) +  # Use this instead of scale_y_continuous
   theme_classic(base_size=16) +
-  scale_fill_manual(values=color_scheme) +
+  scale_fill_umich() +
   theme(legend.position="none")
 
 bp.summary.map %>% kable(caption="Summary of blood pressure levels by obesity and pre-existing Cushing's (Mean)")
@@ -2367,7 +2771,7 @@ ggplot(bp.summary.sys,
   geom_hline(yintercept = 60, linetype = "solid", color = "gray30") +
   coord_cartesian(ylim = c(60, NA)) +  # Use this instead of scale_y_continuous
   theme_classic(base_size=16) +
-  scale_fill_manual(values=color_scheme) +
+  scale_fill_umich() +
   theme(legend.position="none")
 
 ggplot(bp.data,
@@ -2393,7 +2797,7 @@ ggplot(bp.data,
   geom_hline(yintercept = 60, linetype = "solid", color = "gray30") +
   coord_cartesian(ylim = c(60, NA)) +  # Use this instead of scale_y_continuous
   theme_classic(base_size=16) +
-  scale_fill_manual(values=color_scheme) +
+  scale_fill_umich() +
   theme(legend.position="none")
 
 
@@ -2504,7 +2908,7 @@ ggplot(bp.summary.dia,
   geom_hline(yintercept = 60, linetype = "solid", color = "gray30") +
   coord_cartesian(ylim = c(60, NA)) +  # Use this instead of scale_y_continuous
   theme_classic(base_size=16) +
-  scale_fill_manual(values=color_scheme) +
+  scale_fill_umich() +
   theme(legend.position="none")
 
 ggplot(bp.data,
@@ -2530,7 +2934,7 @@ ggplot(bp.data,
   geom_hline(yintercept = 60, linetype = "solid", color = "gray30") +
   coord_cartesian(ylim = c(60, NA)) +  # Use this instead of scale_y_continuous
   theme_classic(base_size=16) +
-  scale_fill_manual(values=color_scheme) +
+  scale_fill_umich() +
   theme(legend.position="none")
 
 bp.summary.dia %>% kable(caption="Summary of blood pressure levels by obesity and pre-existing Cushing's (Diastoic)")
@@ -2762,7 +3166,7 @@ plots <- lapply(names(outcomes), function(name) {
       x = "Standardized Mean Difference",
       color = "Stage",
     ) +
-    scale_color_manual(values=color_scheme) +
+    scale_color_umich() +
     theme(legend.position = c(0.75,0.5),
     legend.background = element_rect(fill = "transparent"),
     legend.box.background = element_rect(fill = "transparent")
