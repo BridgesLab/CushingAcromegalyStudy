@@ -1,0 +1,184 @@
+---
+title: "BMI → T2D, latent confounding, and stress: Stages 0–4"
+author: "Dave Bridges"
+date: today
+format:
+  html:
+    toc: true
+    code-fold: true
+    embed-resources: true
+execute:
+  echo: true
+  warning: false
+  message: false
+---
+
+Reads only `results/` (written by `_targets.R`). Re-render after any pipeline run. CAUSE rows exist only after the Great Lakes run.
+
+Scales: classical, MRBEE and GRAPPLE estimates are per unit of each GWAS beta. That is SD for the UKB traits and log-OR for T2D. MR-APSS and CAUSE are per SD of exposure on per SD of outcome, observed scale for T2D. Compare across method families on sign and significance, not magnitude.
+
+```{r setup}
+library(dplyr)
+library(tidyr)
+library(readr)
+library(ggplot2)
+library(knitr)
+
+res <- function(f) read_csv(file.path("results", f), show_col_types = FALSE)
+has <- function(f) file.exists(file.path("results", f))
+uv  <- res("results_univariable.csv")
+med <- if (has("results_mediation.csv")) res("results_mediation.csv") else NULL
+lab <- c(bmi = "BMI", t2d = "T2D", tense = "Tenseness", neuro = "Neuroticism")
+
+forest <- function(d, xlab) {
+  d |>
+    mutate(label = paste0(method, "  [", method_class, "]"),
+           label = forcats::fct_rev(forcats::fct_inorder(label))) |>
+    ggplot(aes(x = b, y = label, colour = method_class)) +
+    geom_vline(xintercept = 0, linetype = "dashed", colour = "grey50") +
+    geom_errorbarh(aes(xmin = ci_lo, xmax = ci_hi), height = 0.2) +
+    geom_point(size = 2.4) +
+    facet_wrap(~ scale, scales = "free_x", ncol = 1) +
+    scale_colour_manual(values = c("core (overlap-aware)" = "#1b6ca8",
+                                   "sensitivity (overlap-aware)" = "#6a9f3a",
+                                   "reference (assumes no overlap)" = "grey45")) +
+    labs(x = xlab, y = NULL, colour = NULL) +
+    theme_classic(base_size = 12) + theme(legend.position = "bottom")
+}
+fmt_tab <- function(d) d |> mutate(across(where(is.numeric), \(x) signif(x, 3)))
+```
+
+# Stage 0: setup
+
+```{r stage0}
+res("datasets.csv") |> fmt_tab() |> kable(caption = "Datasets, instrument counts and strength, effect-scale check")
+res("scale_checks.csv") |> fmt_tab() |>
+  kable(caption = "Effect scale: implied SD of trait from se·√(2Nf(1−f)); ≈1 means betas are per SD")
+res("ldsc_pairs.csv") |> fmt_tab() |>
+  kable(caption = "Cross-trait LDSC (block jackknife). error_cor = C12/√(C11·C22), used for MRBEE/GRAPPLE/MVMR")
+if (has("ldsc_check.csv")) res("ldsc_check.csv") |> fmt_tab() |>
+  kable(caption = "Check: jackknife LDSC reproduces MRAPSS::est_paras()")
+```
+
+# Stage 1: BMI → T2D
+
+```{r stage1, fig.height=6}
+s1 <- uv |> filter(stage == 1)
+s1 |> select(exposure, outcome, method, method_class, b, se, ci_lo, ci_hi, p, n_snp, note) |>
+  fmt_tab() |> kable(caption = "Stage 1, both directions (T2D as exposure = genetic liability)")
+forest(s1 |> filter(assoc_id == "bmi__t2d"), "Effect of BMI on T2D")
+forest(s1 |> filter(assoc_id == "t2d__bmi"), "Effect of T2D liability on BMI")
+```
+
+## Latent residual heritable confounding
+
+```{r latent}
+uv |> filter(stage == 1, method %in% c("CAUSE", "MR-APSS")) |>
+  select(any_of(c("assoc_id", "method", "b", "ci_lo", "ci_hi", "latent_label", "latent", "latent_lo",
+                  "latent_hi", "fraction_latent", "fraction_latent_lo", "fraction_latent_hi",
+                  "cause_q_med", "flag_q_high", "flag_denominator_spans_0", "elpd_sharing_vs_causal",
+                  "elpd_se", "sample_structure_slope", "sample_structure_slope_lo",
+                  "sample_structure_slope_hi"))) |>
+  fmt_tab() |> kable(caption = "One row per method: causal estimate + CI and latent term + CI")
+```
+
+MR-APSS background slope Ω_xy/Ω_xx is an **upper bound on residual heritable confounding**. It may also include causal signal from SNPs that aren't instruments. The sample-structure slope C_xy/C_xx is reported separately and is not a confounding estimate. Both are on the MR-APSS β scale.
+
+# Stage 2: collider-risk arm tests
+
+```{r stage2, fig.height=8}
+arms <- res("arm_verdicts.csv")
+arms |> fmt_tab() |> kable(caption = "Each arm: detected / equivalent to null / inconclusive (verdict on MR-APSS, SD/SD)")
+forest(uv |> filter(stage == 2) |> mutate(method = paste(lab[exposure], "→", lab[outcome], ":", method)),
+       "Arm estimate")
+```
+
+# Stage 3: negative-control mediation (BMI → stress → T2D)
+
+```{r stage3, fig.height=5}
+if (!is.null(med)) {
+  med |> select(any_of(c("mvmr_id", "family", "n_snp_mvmr", "cond_F_x", "cond_F_m", "mvmr_Q_p",
+                         "total_b", "xm_b", "direct_b", "direct_mc_lo", "direct_mc_hi",
+                         "indirect_b", "indirect_se_delta", "indirect_mc_lo", "indirect_mc_hi",
+                         "indirect_verdict", "gate_summary", "proportion_b"))) |>
+    fmt_tab() |> kable(caption = "Mediation decomposition (MRBEE primary). Percent mediated only if all gates pass")
+  med |> select(mvmr_id, family, starts_with(c("total_mc", "direct_mc", "indirect_mc"))) |>
+    pivot_longer(-c(mvmr_id, family), names_to = c("term", ".value"), names_pattern = "(.*)_mc_(.*)") |>
+    filter(term %in% c("total", "direct", "indirect")) |>
+    ggplot(aes(x = median, y = interaction(family, term, sep = " · "), colour = term)) +
+    geom_vline(xintercept = 0, linetype = "dashed", colour = "grey50") +
+    geom_errorbarh(aes(xmin = lo, xmax = hi), height = 0.2) + geom_point(size = 2.4) +
+    facet_wrap(~ mvmr_id, ncol = 1) +
+    labs(x = "log-OR T2D per SD BMI (Monte Carlo median, 95% interval)", y = NULL, colour = NULL) +
+    theme_classic(base_size = 12)
+}
+```
+
+# Stage 4: stress → T2D
+
+```{r stage4, fig.height=6}
+s4 <- uv |> filter(stage == 4)
+s4 |> select(any_of(c("exposure", "outcome", "method", "method_class", "b", "ci_lo", "ci_hi", "p",
+                      "n_snp", "mean_F", "latent", "latent_lo", "latent_hi"))) |>
+  fmt_tab() |> kable(caption = "Univariable stress → T2D (latent terms as in Stage 1)")
+forest(s4 |> mutate(method = paste(lab[exposure], ":", method)), "Effect of stress on T2D")
+if (!is.null(med))
+  med |> select(any_of(c("mvmr_id", "family", "my_b", "my_se", "my_mc_lo", "my_mc_hi", "cond_F_m",
+                         "stress_direct_verdict"))) |>
+    fmt_tab() |> kable(caption = "Direct effect of stress on T2D conditional on BMI (from the Stage 3 MVMR)")
+```
+
+## Latent-confounding link
+
+Here the BMI → T2D latent term from Stage 1 sits next to the change in the BMI coefficient when stress is added. The change is measured on the same union instrument set, so it isn't confounded by a change of instruments. A small change means stress explains little of the latent shared factor. The comparison uses the scale-free fraction.
+
+```{r link}
+res("latent_stage1.csv") |> fmt_tab() |> kable(caption = "Stage 1 latent terms (BMI → T2D)")
+res("latent_bmi_change.csv") |> fmt_tab() |> kable(caption = "BMI coefficient: alone vs | stress")
+```
+
+# Exploratory (stage 6): stress → obesity
+
+This is outside the pre-specified plan and isn't used in the Stage 5 decision. It has its own FDR family. Stress betas are in raw units, so multiply by 0.61 (tenseness) or 3.20 (neuroticism) to get per-SD values.
+
+```{r stage6, fig.height=6}
+s6 <- uv |> filter(stage == 6)
+if (nrow(s6)) {
+  s6 |> select(any_of(c("exposure", "outcome", "method", "method_class", "b", "ci_lo", "ci_hi", "p",
+                        "n_snp", "Q_p", "presso_global_p"))) |>
+    fmt_tab() |> kable(caption = "Stress → BMI")
+  forest(s6 |> mutate(method = paste(lab[exposure], ":", method)), "Effect of stress on BMI")
+}
+```
+
+# Equivalence-bound sensitivity
+
+The bounds were set on 2026-10-07, after the local results had been viewed. Each is anchored to an external quantity (see `config.yml`):
+- Stage 2 arms: 0.05 SD/SD.
+- Stage 3 indirect: 0.055 log-OR per SD BMI, which is 5% of the total.
+- Stage 4 stress direct: OR 1.05 per SD of stress, converted to raw units for each trait.
+
+The table shows every verdict at ½×, 1× and 2× each bound.
+
+```{r bound-sens}
+res("bound_sensitivity.csv") |>
+  mutate(bound = signif(bound, 3)) |>
+  tidyr::pivot_wider(id_cols = c(term, test), names_from = multiplier, values_from = verdict,
+                     names_prefix = "bound × ") |>
+  kable(caption = "Verdicts at 0.5×, 1× and 2× each equivalence bound")
+```
+
+# Multiplicity
+
+```{r fdr}
+res("fdr.csv") |> fmt_tab() |> kable(caption = "BH-FDR across every test in Stages 1–4, with nominal p")
+```
+
+# Log
+
+```{r log}
+res("config_log.csv") |> kable(caption = "Pre-specified equivalence bounds as used in this run")
+res("package_versions.csv") |> kable(caption = "Package versions")
+read_csv("results/instrument_attrition.csv.gz", show_col_types = FALSE) |>
+  select(-removed) |> kable(caption = "Instrument / variant attrition (SNP lists in the CSV)")
+```

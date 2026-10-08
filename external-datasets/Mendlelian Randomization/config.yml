@@ -1,0 +1,142 @@
+# config.yml — BMI -> T2D, latent confounding, and stress (negative-control mediation + direct effect).
+#
+# Run with targets::tar_make() from this folder (see README.md). Every target is built from this
+# file; editing one section invalidates only the targets that read it.
+#
+# This folder is STANDALONE: no code or data is read from other repositories. Reference data are
+# fetched into data/cache/ by scripts/fetch_reference.sh (gitignored).
+
+seed: 20261007
+
+paths:
+  gwas_dir: data/cache/gwas                        # OpenGWAS VCFs (gitignored)
+  ld_bfile: data/cache/reference/EUR               # 1000G EUR plink panel (the OpenGWAS clumping panel)
+  hapmap3: data/cache/reference/w_hm3.snplist      # LDSC HapMap3 SNP list
+  ldscores: data/cache/reference/eur_w_ld_chr      # LDSC EUR LD scores (+ .M_5_50)
+  plink2: ~/bin/plink2                             # overridden by env PLINK2_BIN (Great Lakes)
+  results_dir: results                             # CSV outputs (tracked)
+
+qc:
+  maf_min: 0.01
+
+# ---- datasets ---------------------------------------------------------------------------------
+# IDs for BMI and T2D confirmed by Dave 2026-10-07. Sample sizes are OpenGWAS gwasinfo() values,
+# used only where a VCF row has no SS field. cohorts: used to describe overlap; the analyses do not
+# rely on it (overlap is estimated by LDSC intercepts).
+datasets:
+  bmi:
+    id: ukb-b-2303
+    label: "BMI (UKB, MRC-IEU)"
+    sample_size: 454884
+    type: continuous
+    unit: "SD (OpenGWAS)"
+    cohorts: [UKB]
+    covariates: "MRC-IEU pipeline (BOLT-LMM): sex + genotyping array; confirm"
+    case_definition: null
+  t2d:
+    id: ebi-a-GCST006867
+    label: "Type 2 diabetes (Xue 2018)"
+    sample_size: 655666                       # OpenGWAS lists ncontrol = 1178, which is wrong
+    type: binary
+    unit: "log-OR"
+    cohorts: [DIAGRAM, GERA, UKB]
+    covariates: "per-cohort; meta-analysis (Xue 2018 Methods); not BMI-adjusted"
+    case_definition: "OpenGWAS ncase 61,714; UKB case definition per Xue 2018 Methods: TO CONFIRM"
+  tense:
+    id: ukb-b-5664
+    label: "Frequency of tenseness/restlessness, last 2 weeks (UKB 2070)"
+    sample_size: 445194
+    type: continuous                          # ordinal PHESANT
+    # OpenGWAS says "SD", but scale_check gives implied sd_y = 0.61 (2026-10-07): betas are per
+    # raw category unit, not per SD. MR-APSS/CAUSE (z-based) are unaffected.
+    unit: "raw category units (OpenGWAS label 'SD' is wrong; implied sd_y 0.61)"
+    cohorts: [UKB]
+    covariates: "MRC-IEU pipeline (BOLT-LMM): sex + genotyping array; confirm"
+    case_definition: null
+  neuro:
+    id: ukb-b-4630
+    label: "Neuroticism score (UKB 20127)"
+    sample_size: 374323
+    type: continuous
+    # OpenGWAS says "SD", but scale_check gives implied sd_y = 3.20 (2026-10-07): betas are per
+    # neuroticism-score point (0-12), not per SD. MR-APSS/CAUSE (z-based) are unaffected.
+    unit: "score points (OpenGWAS label 'SD' is wrong; implied sd_y 3.20)"
+    cohorts: [UKB]
+    covariates: "MRC-IEU pipeline (BOLT-LMM): sex + genotyping array; confirm"
+    case_definition: null
+
+stress_traits: [tense, neuro]                 # primary first
+
+# ---- associations (univariable) ---------------------------------------------------------------
+# stage: which plan stage the row reports into. Every row gets the full method set.
+associations:
+  - {stage: 1, exposure: bmi,   outcome: t2d}
+  - {stage: 1, exposure: t2d,   outcome: bmi,   note: "reverse; T2D exposure = genetic liability"}
+  - {stage: 2, exposure: bmi,   outcome: tense}
+  - {stage: 2, exposure: bmi,   outcome: neuro}
+  - {stage: 2, exposure: t2d,   outcome: tense, note: "T2D exposure = genetic liability"}
+  - {stage: 2, exposure: t2d,   outcome: neuro, note: "T2D exposure = genetic liability"}
+  - {stage: 4, exposure: tense, outcome: t2d}
+  - {stage: 4, exposure: neuro, outcome: t2d}
+  # Stage 6: EXPLORATORY stress -> obesity (BMI), outside the plan (added 2026-10-07 on Dave's request). Separate FDR family;
+  # not used by the Stage 5 decision.
+  - {stage: 6, exposure: tense, outcome: bmi, note: "exploratory: stress -> obesity"}
+  - {stage: 6, exposure: neuro, outcome: bmi, note: "exploratory: stress -> obesity"}
+
+# ---- multivariable (Stage 3) ------------------------------------------------------------------
+mvmr:
+  - {id: bmi_tense__t2d, exposure: bmi, mediator: tense, outcome: t2d}
+  - {id: bmi_neuro__t2d, exposure: bmi, mediator: neuro, outcome: t2d}
+
+# ---- EQUIVALENCE BOUNDS ------------------------------------------------------------------------
+# Agreed with Dave 2026-10-07. NOT blind: set AFTER the local Stage 1-4 results had been viewed.
+# Each bound is anchored to an external quantity (below), not to the data's precision, and the
+# report shows verdicts at 0.5x and 2x every bound (bound_sensitivity.csv) so no verdict rests on
+# the exact choice.
+#   arm_sd_per_sd         Stage 2 arms, MR-APSS (SD stress per SD exposure; z-based). 0.05 SD/SD
+#                         (R2 < 0.25%): too small to open a material collider path when
+#                         stratifying on stress.
+#   indirect              Stage 3 indirect, MRBEE MVMR, log-OR T2D per SD BMI. 0.055 = 5% of the
+#                         total BMI -> T2D effect (1.11): mediation below that would not change
+#                         the design.
+#   stress_direct_per_sd  Stage 4 stress -> T2D | BMI, log-OR per SD of stress. log(1.05) = 0.049
+#                         (OR 1.05/SD), below any meaningful common-cause effect. Converted to each
+#                         trait's raw units with the scale check's implied SD (tenseness ~0.61 ->
+#                         0.080/category; neuroticism ~3.2 -> 0.015/point).
+# Verdicts: "equivalent to null" (90% CI inside +/-bound), "detected" (95% CI excludes 0 and 90% CI
+# not inside), "detected but negligible (within bound)" (both), else "inconclusive".
+equivalence:
+  set_on: "2026-10-07 (after local Stage 1-4 results were viewed; anchors above)"
+  arm_sd_per_sd: 0.05
+  indirect: 0.055
+  stress_direct_per_sd: 0.04879                # log(1.05)
+  sensitivity_multipliers: [0.5, 1, 2]
+  alpha: 0.05                                 # TOST: 90% interval inside (-bound, +bound)
+
+# ---- instruments and methods ------------------------------------------------------------------
+instruments:
+  classical: {p: 5.0e-8, r2: 0.001, kb: 10000}     # prior univariable criteria (not drug-target)
+
+methods:
+  presso_nboot: 1000
+  grapple_loss: tukey
+  mrapss: {iv_threshold: 5.0e-5, clump_r2: 0.001, clump_kb: 1000, cor_selection_bias: true}
+  cause: {n_param_variants: 1000000, prune_p: 1.0e-3, prune_r2: 0.01, prune_kb: 10000}
+  ldsc: {n_blocks: 200}
+  mediation: {n_draws: 10000, n_boot_cor: 300, cond_f_min: 10}
+  latent_flags: {q_max: 0.5}
+
+# ---- Great Lakes (env PIPELINE_PROFILE=greatlakes) --------------------------------------------
+# The controller job (greatlakes/run_greatlakes.sbatch) submits `heavy` targets (MR-APSS, CAUSE,
+# LDSC, MR-PRESSO-bearing classical fits) as separate Slurm jobs through crew.cluster.
+greatlakes:
+  account: davebrid0
+  partition: standard
+  workers: 8
+  memory_gb: 48
+  cpus: 4
+  time_minutes: 360
+  script_lines:
+    - "module load R gcc"
+    # plink2 from ~/bin: the cluster's plink2 modules (2.00a4, Jan 2023) cannot --clump.
+    - "export PLINK2_BIN=$HOME/bin/plink2"

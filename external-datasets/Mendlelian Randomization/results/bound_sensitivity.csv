@@ -1,0 +1,25 @@
+term,test,multiplier,bound,verdict
+"Stage 2 arm (MR-APSS, SD/SD)",bmi__neuro,0.5,0.025,inconclusive
+"Stage 2 arm (MR-APSS, SD/SD)",bmi__neuro,1,0.05,equivalent to null
+"Stage 2 arm (MR-APSS, SD/SD)",bmi__neuro,2,0.1,equivalent to null
+"Stage 2 arm (MR-APSS, SD/SD)",bmi__tense,0.5,0.025,detected
+"Stage 2 arm (MR-APSS, SD/SD)",bmi__tense,1,0.05,detected but negligible (within bound)
+"Stage 2 arm (MR-APSS, SD/SD)",bmi__tense,2,0.1,detected but negligible (within bound)
+"Stage 2 arm (MR-APSS, SD/SD)",t2d__neuro,0.5,0.025,inconclusive
+"Stage 2 arm (MR-APSS, SD/SD)",t2d__neuro,1,0.05,inconclusive
+"Stage 2 arm (MR-APSS, SD/SD)",t2d__neuro,2,0.1,equivalent to null
+"Stage 2 arm (MR-APSS, SD/SD)",t2d__tense,0.5,0.025,detected
+"Stage 2 arm (MR-APSS, SD/SD)",t2d__tense,1,0.05,detected
+"Stage 2 arm (MR-APSS, SD/SD)",t2d__tense,2,0.1,detected but negligible (within bound)
+Stage 3 indirect (log-OR/SD BMI),bmi_tense__t2d,0.5,0.0275,inconclusive
+Stage 4 stress direct | BMI (raw units),bmi_tense__t2d,0.5,0.03970236007191855,inconclusive
+Stage 3 indirect (log-OR/SD BMI),bmi_tense__t2d,1,0.055,equivalent to null
+Stage 4 stress direct | BMI (raw units),bmi_tense__t2d,1,0.0794047201438371,inconclusive
+Stage 3 indirect (log-OR/SD BMI),bmi_tense__t2d,2,0.11,equivalent to null
+Stage 4 stress direct | BMI (raw units),bmi_tense__t2d,2,0.1588094402876742,inconclusive
+Stage 3 indirect (log-OR/SD BMI),bmi_neuro__t2d,0.5,0.0275,equivalent to null
+Stage 4 stress direct | BMI (raw units),bmi_neuro__t2d,0.5,0.007618064631167676,detected
+Stage 3 indirect (log-OR/SD BMI),bmi_neuro__t2d,1,0.055,equivalent to null
+Stage 4 stress direct | BMI (raw units),bmi_neuro__t2d,1,0.015236129262335352,detected
+Stage 3 indirect (log-OR/SD BMI),bmi_neuro__t2d,2,0.11,equivalent to null
+Stage 4 stress direct | BMI (raw units),bmi_neuro__t2d,2,0.030472258524670705,detected

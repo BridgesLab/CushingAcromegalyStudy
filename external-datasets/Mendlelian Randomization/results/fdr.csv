@@ -1,0 +1,119 @@
+stage,test,method,term,p,fdr_family,p_fdr
+6,tense -> bmi,IVW-FE,univariable,5.468738970892661e-6,exploratory (stage 6),1.0937477941785323e-4
+6,tense -> bmi,MR-PRESSO,univariable,0.00734994538739837,exploratory (stage 6),0.05584039603406432
+6,tense -> bmi,Weighted median,univariable,0.011130793135474524,exploratory (stage 6),0.05584039603406432
+6,tense -> bmi,GRAPPLE,univariable,0.011168079206812865,exploratory (stage 6),0.05584039603406432
+6,tense -> bmi,MR-APSS,univariable,0.014025,exploratory (stage 6),0.0561
+6,neuro -> bmi,Weighted median,univariable,0.03246898255975217,exploratory (stage 6),0.10822994186584056
+6,tense -> bmi,IVW-MRE,univariable,0.06810959242252101,exploratory (stage 6),0.17945564280585624
+6,tense -> bmi,MR-Egger,univariable,0.08318305588040083,exploratory (stage 6),0.17945564280585624
+6,neuro -> bmi,Weighted mode,univariable,0.09049514731223306,exploratory (stage 6),0.17945564280585624
+6,neuro -> bmi,MR-PRESSO,univariable,0.0946671166179017,exploratory (stage 6),0.17945564280585624
+6,tense -> bmi,MRBEE,univariable,0.09870060354322094,exploratory (stage 6),0.17945564280585624
+6,tense -> bmi,CAUSE,univariable,0.1798775848838978,exploratory (stage 6),0.29979597480649633
+6,neuro -> bmi,MR-APSS,univariable,0.21206,exploratory (stage 6),0.32624615384615385
+6,tense -> bmi,Weighted mode,univariable,0.23025623884103574,exploratory (stage 6),0.3289374840586225
+6,neuro -> bmi,MR-Egger,univariable,0.3306499984665576,exploratory (stage 6),0.4177826936748052
+6,neuro -> bmi,CAUSE,univariable,0.33422615493984414,exploratory (stage 6),0.4177826936748052
+6,neuro -> bmi,GRAPPLE,univariable,0.37959572298845184,exploratory (stage 6),0.4465832035158257
+6,neuro -> bmi,IVW-FE,univariable,0.6512143538305859,exploratory (stage 6),0.7235715042562066
+6,neuro -> bmi,MRBEE,univariable,0.8571792793443598,exploratory (stage 6),0.8838759354209664
+6,neuro -> bmi,IVW-MRE,univariable,0.8838759354209664,exploratory (stage 6),0.8838759354209664
+1,bmi -> t2d,IVW-FE,univariable,0,plan (stages 1-4),0
+1,bmi -> t2d,GRAPPLE,univariable,8.496937925818588e-190,plan (stages 1-4),4.163499583651108e-188
+1,bmi -> t2d,IVW-MRE,univariable,8.745033094679247e-161,plan (stages 1-4),2.856710810928554e-159
+1,bmi -> t2d,MRBEE,univariable,7.320459373706228e-144,plan (stages 1-4),1.793512546558026e-142
+1,bmi -> t2d,Weighted median,univariable,7.629618852152542e-113,plan (stages 1-4),1.4954052950218984e-111
+1,bmi -> t2d,MR-PRESSO,univariable,4.53095847882416e-110,plan (stages 1-4),7.400565515412794e-109
+1,bmi -> t2d,MR-APSS,univariable,5.987099999999999e-29,plan (stages 1-4),8.38194e-28
+1,bmi -> t2d,MR-Egger,univariable,8.010292552908684e-23,plan (stages 1-4),9.812608377313138e-22
+1,t2d -> bmi,IVW-FE,univariable,2.964062725439938e-14,plan (stages 1-4),3.227534967701266e-13
+2,bmi -> tense,IVW-FE,univariable,1.279416645242559e-10,plan (stages 1-4),1.253828312337708e-9
+1,bmi -> t2d,CAUSE,univariable,2.652351126109707e-10,plan (stages 1-4),2.3630037305341027e-9
+1,t2d -> bmi,Weighted median,univariable,3.1850431667935374e-10,plan (stages 1-4),2.601118586214722e-9
+1,bmi -> t2d,Weighted mode,univariable,1.6504029666161597e-5,plan (stages 1-4),1.2441499286798742e-4
+2,bmi -> tense,IVW-MRE,univariable,2.7404635757259104e-5,plan (stages 1-4),1.9183245030081374e-4
+4,neuro -> t2d,IVW-FE,univariable,6.530891703488178e-5,plan (stages 1-4),4.083333333333333e-4
+2,bmi -> tense,MR-PRESSO,univariable,8.28221782837368e-5,plan (stages 1-4),4.083333333333333e-4
+2,t2d -> tense,IVW-FE,univariable,9.006938893814118e-5,plan (stages 1-4),4.083333333333333e-4
+2,bmi -> tense,MRBEE,univariable,9.963321238910154e-5,plan (stages 1-4),4.083333333333333e-4
+3,bmi_tense__t2d,MRBEE,BMI direct | stress,1e-4,plan (stages 1-4),4.083333333333333e-4
+3,bmi_tense__t2d,MV-IVW,BMI direct | stress,1e-4,plan (stages 1-4),4.083333333333333e-4
+3,bmi_tense__t2d,GRAPPLE,BMI direct | stress,1e-4,plan (stages 1-4),4.083333333333333e-4
+3,bmi_neuro__t2d,MRBEE,BMI direct | stress,1e-4,plan (stages 1-4),4.083333333333333e-4
+3,bmi_neuro__t2d,MV-IVW,BMI direct | stress,1e-4,plan (stages 1-4),4.083333333333333e-4
+3,bmi_neuro__t2d,GRAPPLE,BMI direct | stress,1e-4,plan (stages 1-4),4.083333333333333e-4
+2,bmi -> tense,GRAPPLE,univariable,1.4726735486721024e-4,plan (stages 1-4),5.772880310794641e-4
+2,bmi -> tense,Weighted median,univariable,7.98069026000426e-4,plan (stages 1-4),0.0030081063287708365
+4,neuro -> t2d,Weighted median,univariable,0.0017455947319568,plan (stages 1-4),0.006134038189478851
+2,t2d -> tense,MR-PRESSO,univariable,0.0017525823398511,plan (stages 1-4),0.006134038189478851
+2,t2d -> tense,IVW-MRE,univariable,0.004125454288327064,plan (stages 1-4),0.013941190353656976
+4,neuro -> t2d,MR-PRESSO,univariable,0.00507861331085033,plan (stages 1-4),0.016590136815444412
+2,t2d -> tense,GRAPPLE,univariable,0.008354248868398119,plan (stages 1-4),0.026410206100097276
+2,t2d -> tense,MR-APSS,univariable,0.010284,plan (stages 1-4),0.03149475
+2,t2d -> tense,MRBEE,univariable,0.013436398215391571,plan (stages 1-4),0.0389228
+4,bmi_neuro__t2d,MV-IVW,stress direct | BMI,0.0138,plan (stages 1-4),0.0389228
+2,bmi -> tense,MR-APSS,univariable,0.013901,plan (stages 1-4),0.0389228
+4,bmi_neuro__t2d,GRAPPLE,stress direct | BMI,0.0168,plan (stages 1-4),0.045733333333333334
+4,bmi_neuro__t2d,MRBEE,stress direct | BMI,0.0196,plan (stages 1-4),0.05191351351351351
+2,bmi -> neuro,IVW-FE,univariable,0.02312657656923236,plan (stages 1-4),0.05964222378380977
+4,neuro -> t2d,IVW-MRE,univariable,0.03121038805264602,plan (stages 1-4),0.07842610331177718
+2,bmi -> tense,CAUSE,univariable,0.034919787278582366,plan (stages 1-4),0.0855534788325268
+4,neuro -> t2d,GRAPPLE,univariable,0.044487528141082526,plan (stages 1-4),0.106336042873807
+4,neuro -> t2d,MRBEE,univariable,0.07362327447873596,plan (stages 1-4),0.17178764045038392
+4,neuro -> t2d,MR-APSS,univariable,0.090432,plan (stages 1-4),0.20610083720930233
+1,t2d -> bmi,MR-APSS,univariable,0.11304,plan (stages 1-4),0.2514019745711184
+1,t2d -> bmi,MR-Egger,univariable,0.11543968220102377,plan (stages 1-4),0.2514019745711184
+4,neuro -> t2d,CAUSE,univariable,0.1610892922468381,plan (stages 1-4),0.3431902313084812
+1,t2d -> bmi,IVW-MRE,univariable,0.17066368599404722,plan (stages 1-4),0.3558519410088644
+4,neuro -> t2d,Weighted mode,univariable,0.1918029203580059,plan (stages 1-4),0.391597629064262
+4,bmi_tense__t2d,MV-IVW,stress direct | BMI,0.2022,plan (stages 1-4),0.396312
+3,bmi_tense__t2d,MV-IVW,indirect via stress,0.2022,plan (stages 1-4),0.396312
+1,t2d -> bmi,MR-PRESSO,univariable,0.209592587509441,plan (stages 1-4),0.402746540704416
+4,tense -> t2d,MR-Egger,univariable,0.21836937004071216,plan (stages 1-4),0.411542274307496
+2,bmi -> neuro,IVW-MRE,univariable,0.23077900859429315,plan (stages 1-4),0.42575555555555555
+3,bmi_neuro__t2d,MV-IVW,indirect via stress,0.2346,plan (stages 1-4),0.42575555555555555
+2,t2d -> tense,CAUSE,univariable,0.2608847296468119,plan (stages 1-4),0.46077192982456144
+4,bmi_tense__t2d,GRAPPLE,stress direct | BMI,0.2678,plan (stages 1-4),0.46077192982456144
+3,bmi_tense__t2d,GRAPPLE,indirect via stress,0.268,plan (stages 1-4),0.46077192982456144
+2,bmi -> neuro,MRBEE,univariable,0.28770462372729166,plan (stages 1-4),0.48612160560818246
+3,bmi_neuro__t2d,MRBEE,indirect via stress,0.3008,plan (stages 1-4),0.49963389830508476
+4,tense -> t2d,MR-APSS,univariable,0.32071,plan (stages 1-4),0.5238263333333333
+2,bmi -> neuro,MR-PRESSO,univariable,0.332322165268981,plan (stages 1-4),0.5338946261698383
+2,bmi -> neuro,MR-APSS,univariable,0.35278,plan (stages 1-4),0.5567041487251047
+4,bmi_tense__t2d,MRBEE,stress direct | BMI,0.366,plan (stages 1-4),0.5567041487251047
+3,bmi_tense__t2d,MRBEE,indirect via stress,0.3662,plan (stages 1-4),0.5567041487251047
+1,t2d -> bmi,Weighted mode,univariable,0.36924254762379394,plan (stages 1-4),0.5567041487251047
+4,tense -> t2d,CAUSE,univariable,0.3848175582704648,plan (stages 1-4),0.5640926109765582
+1,t2d -> bmi,CAUSE,univariable,0.3856551524023408,plan (stages 1-4),0.5640926109765582
+2,t2d -> neuro,CAUSE,univariable,0.42472173030533167,plan (stages 1-4),0.6045619999999999
+2,bmi -> neuro,CAUSE,univariable,0.4257700050296193,plan (stages 1-4),0.6045619999999999
+2,t2d -> neuro,MR-APSS,univariable,0.43183,plan (stages 1-4),0.6045619999999999
+1,t2d -> bmi,GRAPPLE,univariable,0.45330265764434113,plan (stages 1-4),0.625685358438668
+2,bmi -> neuro,Weighted median,univariable,0.4897524266387014,plan (stages 1-4),0.662427027027027
+2,bmi -> neuro,GRAPPLE,univariable,0.49766109930191366,plan (stages 1-4),0.662427027027027
+3,bmi_neuro__t2d,GRAPPLE,indirect via stress,0.5002,plan (stages 1-4),0.662427027027027
+2,bmi -> tense,Weighted mode,univariable,0.5354494452375818,plan (stages 1-4),0.6925200705352751
+2,t2d -> neuro,Weighted median,univariable,0.5370563812314378,plan (stages 1-4),0.6925200705352751
+2,bmi -> neuro,MR-Egger,univariable,0.5615005658522805,plan (stages 1-4),0.7146370838119933
+2,bmi -> tense,MR-Egger,univariable,0.5701513992280094,plan (stages 1-4),0.7163440656967297
+2,t2d -> neuro,MR-PRESSO,univariable,0.60627655552148,plan (stages 1-4),0.7520899043177852
+2,t2d -> tense,MR-Egger,univariable,0.6227961428105557,plan (stages 1-4),0.7629252749429308
+2,t2d -> neuro,MR-Egger,univariable,0.6487914744128346,plan (stages 1-4),0.7788151298328919
+1,t2d -> bmi,MRBEE,univariable,0.65166163924793,plan (stages 1-4),0.7788151298328919
+2,t2d -> neuro,GRAPPLE,univariable,0.6911337071256689,plan (stages 1-4),0.816037389136332
+2,bmi -> neuro,Weighted mode,univariable,0.7819371063972251,plan (stages 1-4),0.9051774154696944
+4,tense -> t2d,IVW-FE,univariable,0.7851028603563677,plan (stages 1-4),0.9051774154696944
+2,t2d -> neuro,Weighted mode,univariable,0.7970571138132126,plan (stages 1-4),0.9077738598181371
+2,t2d -> neuro,MRBEE,univariable,0.8230707539532214,plan (stages 1-4),0.9077738598181371
+4,neuro -> t2d,MR-Egger,univariable,0.8442270822801189,plan (stages 1-4),0.9077738598181371
+4,tense -> t2d,IVW-MRE,univariable,0.8479394955677924,plan (stages 1-4),0.9077738598181371
+4,tense -> t2d,MRBEE,univariable,0.8509679599096467,plan (stages 1-4),0.9077738598181371
+4,tense -> t2d,GRAPPLE,univariable,0.8519761610974024,plan (stages 1-4),0.9077738598181371
+4,tense -> t2d,MR-PRESSO,univariable,0.8521958684007,plan (stages 1-4),0.9077738598181371
+2,t2d -> neuro,IVW-FE,univariable,0.8932957638036642,plan (stages 1-4),0.9413224177716031
+2,t2d -> tense,Weighted median,univariable,0.9110338325980788,plan (stages 1-4),0.949801229729912
+4,tense -> t2d,Weighted median,univariable,0.9336117670013393,plan (stages 1-4),0.9610185899015002
+2,t2d -> neuro,IVW-MRE,univariable,0.9414059656177962,plan (stages 1-4),0.9610185899015002
+4,tense -> t2d,Weighted mode,univariable,0.9583610099506523,plan (stages 1-4),0.9650071780151448
+2,t2d -> tense,Weighted mode,univariable,0.9650071780151448,plan (stages 1-4),0.9650071780151448

@@ -1,0 +1,220 @@
+# _targets.R — BMI -> T2D, latent confounding, and stress (Stages 0-4; Stage 5 is the report).
+#
+# Run from this folder:
+#   targets::tar_make()                                   # everything (CAUSE needs Great Lakes)
+#   targets::tar_make(names = !starts_with("cause_"))     # local, no CAUSE
+#   targets::tar_visnetwork()
+# On Great Lakes: sbatch greatlakes/run_greatlakes.sbatch  (sets PIPELINE_PROFILE=greatlakes)
+# Reports (local): quarto render stages.qmd; quarto render decision_summary.qmd  (read results/ only)
+#
+# Standalone: everything this folder needs is in R/, config.yml and data/cache/ (fetched by
+# scripts/fetch_reference.sh and the gwas_file targets).
+
+library(targets)
+library(tarchetypes)
+library(crew)
+
+tar_source("R")
+
+cfg     <- yaml::read_yaml("config.yml")
+ds      <- dataset_table(cfg)
+assoc   <- association_table(cfg)
+mvt     <- mvmr_table(cfg)
+profile <- Sys.getenv("PIPELINE_PROFILE", "local")
+
+CFG_QC   <- cfg$qc
+CFG_INST <- cfg$instruments$classical
+CFG_METH <- cfg$methods
+EQUIV    <- cfg$equivalence
+LD_BFILE <- cfg$paths$ld_bfile
+GWAS_DIR <- cfg$paths$gwas_dir
+RES_DIR  <- cfg$paths$results_dir
+HM3_PATH <- cfg$paths$hapmap3
+LDSC_DIR <- cfg$paths$ldscores
+PLINK2   <- cfg$paths$plink2
+SEED     <- cfg$seed
+STRESS   <- unlist(cfg$stress_traits)
+# Method settings as separate globals: tar_map() renames any symbol that matches a target defined
+# in the same map (so CFG_METH$ldsc / CFG_METH$cause would be rewritten inside those maps).
+LDSC_BLOCKS <- cfg$methods$ldsc$n_blocks
+CFG_CAUSE   <- cfg$methods$cause
+CFG_APSS    <- cfg$methods$mrapss
+
+# ---- controllers: local workers always; Slurm on Great Lakes ---------------------------------
+local_ctl <- crew_controller_local(name = "local", workers = 2, seconds_idle = 60)
+if (profile == "greatlakes") {
+  gl <- cfg$greatlakes
+  slurm_ctl <- crew.cluster::crew_controller_slurm(
+    name = "slurm", workers = gl$workers, seconds_idle = 300,
+    options_cluster = crew.cluster::crew_options_slurm(
+      script_lines = c(sprintf("#SBATCH --account=%s", gl$account), gl$script_lines),
+      memory_gigabytes_required = gl$memory_gb, cpus_per_task = gl$cpus,
+      time_minutes = gl$time_minutes, partition = gl$partition,
+      log_output = "logs/crew_%A.out", log_error = "logs/crew_%A.err"))
+  controller <- crew_controller_group(local_ctl, slurm_ctl)
+  heavy <- tar_resources(crew = tar_resources_crew(controller = "slurm"))
+} else {
+  controller <- local_ctl
+  heavy <- tar_resources(crew = tar_resources_crew(controller = "local"))
+}
+
+tar_option_set(
+  packages = c("data.table", "dplyr", "tidyr", "purrr", "tibble", "TwoSampleMR"),
+  format = "qs", memory = "transient", garbage_collection = TRUE,
+  controller = controller, seed = SEED)
+
+# ---- static branching tables ------------------------------------------------------------------
+sym <- function(x) rlang::syms(x)
+traits <- ds$key
+pair_name <- function(a, b) { o <- traits[sort(match(c(a, b), traits))]; paste(o, collapse = "_") }
+pairs <- t(utils::combn(traits, 2))
+v_pairs <- tibble::tibble(pair = apply(pairs, 1, paste, collapse = "_"), k1 = pairs[, 1], k2 = pairs[, 2],
+                          g1 = sym(paste0("gwas_", pairs[, 1])), g2 = sym(paste0("gwas_", pairs[, 2])),
+                          n1 = ds$n[match(pairs[, 1], traits)], n2 = ds$n[match(pairs[, 2], traits)])
+
+v_assoc <- assoc |>
+  dplyr::mutate(n_exp = ds$n[match(exposure, traits)], n_out = ds$n[match(outcome, traits)],
+                g_exp = sym(paste0("gwas_", exposure)), g_out = sym(paste0("gwas_", outcome)),
+                inst = sym(paste0("inst_", exposure)),
+                pair = sym(paste0("ldsc_", purrr::map2_chr(exposure, outcome, pair_name)))) |>
+  dplyr::select(assoc_id, exposure, outcome, n_exp, n_out, g_exp, g_out, inst, pair)
+
+v_mv <- mvt |>
+  dplyr::mutate(g_x = sym(paste0("gwas_", exposure)), g_m = sym(paste0("gwas_", mediator)),
+                g_y = sym(paste0("gwas_", outcome)),
+                i_x = sym(paste0("inst_", exposure)), i_m = sym(paste0("inst_", mediator)),
+                p_xm = sym(paste0("ldsc_", purrr::map2_chr(exposure, mediator, pair_name))),
+                p_xy = sym(paste0("ldsc_", purrr::map2_chr(exposure, outcome, pair_name))),
+                p_my = sym(paste0("ldsc_", purrr::map2_chr(mediator, outcome, pair_name))),
+                cl_total = sym(paste0("classical_", exposure, "__", outcome)),
+                cl_xm = sym(paste0("classical_", exposure, "__", mediator)),
+                sc_m = sym(paste0("scale_", mediator))) |>
+  dplyr::rename(x = exposure, m = mediator, y = outcome)
+
+# ---- Stage 0: reference data, datasets, scale checks, instruments, LDSC ---------------------
+t_reference <- list(
+  tar_target(config_file, "config.yml", format = "file"),
+  tar_target(bim_file, paste0(LD_BFILE, ".bim"), format = "file"),
+  tar_target(ld_bim, read_bim(sub("\\.bim$", "", bim_file))),
+  tar_target(hm3_file, HM3_PATH, format = "file"),
+  tar_target(hm3, data.table::fread(hm3_file)$SNP),
+  tar_target(ldsc_dir, LDSC_DIR, format = "file"),
+  tar_target(ldscores, read_ldscores(ldsc_dir))
+)
+
+t_datasets <- tar_map(
+  values = ds |> dplyr::select(key, id, n, type), names = "key", unlist = FALSE,
+  # Downloads need an OpenGWAS token: run these on the Mac and transfer (README).
+  tar_target(gwas_file, fetch_opengwas_vcf(id, GWAS_DIR), format = "file", deployment = "main"),
+  tar_target(gwas, load_gwas(gwas_file, key, n, ld_bim$SNP, CFG_QC)),
+  tar_target(gwas_qc, attr(gwas, "qc_log")),
+  tar_target(scale, scale_check(gwas, key, type)),
+  tar_target(inst, select_classical(gwas, key, CFG_INST, LD_BFILE, resolve_plink2(PLINK2))),
+  tar_target(inst_sum, instrument_summary(inst, key))
+)
+
+t_ldsc <- list(
+  tar_map(values = v_pairs, names = "pair", unlist = FALSE,
+    tar_target(ldsc, ldsc_pair(g1, g2, k1, k2, hm3, ldscores, n1, n2, LDSC_BLOCKS),
+               resources = heavy)),
+  # One-off: the jackknife LDSC must reproduce MRAPSS::est_paras() (relative diff ~ 0).
+  tar_target(ldsc_check, test_ldsc_matches_est_paras(gwas_bmi, gwas_t2d, hm3, ldscores, ds$n[ds$key == "bmi"],
+                                                     ds$n[ds$key == "t2d"], LDSC_BLOCKS),
+             resources = heavy)
+)
+
+# ---- Stages 1, 2, 4 (univariable): classical + MRBEE + GRAPPLE, MR-APSS, CAUSE ------------------
+m_assoc <- tar_map(values = v_assoc, names = "assoc_id", unlist = FALSE,
+  tar_target(Rxy, error_cor_matrix(list(pair), c(exposure, outcome))),
+  tar_target(classical, analyse_classical(inst, g_exp, g_out, assoc_id, exposure, outcome, Rxy,
+                                          CFG_METH$presso_nboot, CFG_METH$grapple_loss, SEED),
+             resources = heavy),
+  tar_target(apss, run_apss(pair, assoc_id, exposure, outcome, CFG_APSS, LD_BFILE,
+                            resolve_plink2(PLINK2)), resources = heavy),
+  tar_target(cause, run_cause(g_exp, g_out, assoc_id, exposure, outcome, hm3, n_exp, n_out, LD_BFILE,
+                              resolve_plink2(PLINK2), CFG_CAUSE, CFG_METH$latent_flags, SEED),
+             resources = heavy,
+             # Mac: CAUSE cannot run (loo >= 2.10, TBB load error); record and continue.
+             # Great Lakes: "continue", so one failed fit never cancels the other CAUSE jobs.
+             error = if (profile == "greatlakes") "continue" else "null")
+)
+
+# ---- Stage 3 (and Stage 4 direct | BMI): MVMR mediation ---------------------------------------
+m_mv <- tar_map(values = v_mv, names = "id", unlist = FALSE,
+  tar_target(R3, error_cor_matrix(list(p_xm, p_xy, p_my), c(x, m, y))),
+  tar_target(mvsel, mv_union(i_x, i_m, g_x, g_m, g_y, id, CFG_INST, LD_BFILE, resolve_plink2(PLINK2))),
+  tar_target(med, analyse_mediation(mvsel, cl_total, cl_xm, R3,
+                                    list(id = id, exposure = x, mediator = m, outcome = y),
+                                    CFG_METH$mediation, EQUIV, CFG_METH$grapple_loss, SEED,
+                                    sd_m = sc_m$sd_y_hat),
+             resources = heavy)
+)
+
+# ---- tables and CSV outputs -------------------------------------------------------------------
+pluck_all <- function(x, field) dplyr::bind_rows(purrr::map(purrr::compact(x), field))
+csv <- function(name, expr) tar_target_raw(paste0("csv_", name),
+  substitute(write_csv_target(E, file.path(RES_DIR, F)), list(E = expr, F = paste0(name, ".csv"))),
+  format = "file")
+csvgz <- function(name, expr) tar_target_raw(paste0("csv_", name),
+  substitute(write_csv_target(E, file.path(RES_DIR, F)), list(E = expr, F = paste0(name, ".csv.gz"))),
+  format = "file")
+
+t_tables <- list(
+  tar_combine(classical_all, m_assoc[["classical"]], command = list(!!!.x)),
+  tar_combine(apss_all, m_assoc[["apss"]], command = list(!!!.x)),
+  tar_combine(cause_all, m_assoc[["cause"]], command = list(!!!.x)),
+  tar_combine(med_all, m_mv[["med"]], command = list(!!!.x)),
+  tar_combine(ldsc_all, t_ldsc[[1]][["ldsc"]], command = list(!!!.x)),
+  tar_combine(scale_all, t_datasets[["scale"]], command = dplyr::bind_rows(!!!.x)),
+  tar_combine(inst_sum_all, t_datasets[["inst_sum"]], command = dplyr::bind_rows(!!!.x)),
+  tar_combine(dataset_qc, t_datasets[["gwas_qc"]], command = dplyr::bind_rows(!!!.x)),
+
+  tar_target(results_uv, assemble_uv(assoc, pluck_all(classical_all, "rows"), pluck_all(apss_all, "rows"),
+                                     pluck_all(cause_all, "rows"))),
+  tar_target(results_med, pluck_all(med_all, "rows")),
+  tar_target(arms, arm_verdicts(results_uv, EQUIV)),
+  tar_target(fdr, fdr_table(results_uv, results_med)),
+  tar_target(decision, decision_matrix(arms, results_med, STRESS, CFG_METH$mediation$cond_f_min)),
+  tar_target(link, latent_link(results_uv, results_med)),
+  tar_target(bound_sens, bound_sensitivity(results_uv, results_med, pluck_all(med_all, "draws"), EQUIV)),
+  tar_target(ldsc_summary, dplyr::bind_rows(purrr::map(ldsc_all, "summary"))),
+  tar_target(attrition, dplyr::bind_rows(
+    dataset_qc |> dplyr::transmute(association = dataset, instrument_set = "dataset QC", step,
+                                   n_after = as.integer(n_variants)),
+    pluck_all(classical_all, "attrition"), pluck_all(apss_all, "attrition"),
+    pluck_all(cause_all, "attrition"), pluck_all(med_all, "attrition")) |> dplyr::distinct()),
+  tar_target(versions, package_versions(), cue = tar_cue(mode = "always")),   # log the machine that ran it
+  tar_target(datasets_log, ds |> dplyr::left_join(inst_sum_all, by = c("key" = "dataset")) |>
+                             dplyr::left_join(scale_all |> dplyr::select(dataset, sd_y_hat, verdict),
+                                              by = c("key" = "dataset"))),
+  tar_target(config_log, tibble::tibble(equivalence_set_on = EQUIV$set_on %||% NA_character_,
+                                        arm_bound_sd_per_sd = EQUIV$arm_sd_per_sd %||% NA_real_,
+                                        indirect_bound = EQUIV$indirect %||% NA_real_,
+                                        stress_direct_bound_per_sd = EQUIV$stress_direct_per_sd %||% NA_real_,
+                                        profile = profile, seed = SEED)),
+
+  csv("results_univariable", quote(results_uv)),
+  csv("results_mediation", quote(results_med)),
+  csv("arm_verdicts", quote(arms)),
+  csv("fdr", quote(fdr)),
+  csv("bound_sensitivity", quote(bound_sens)),
+  csv("decision_matrix", quote(decision)),
+  csv("latent_stage1", quote(link$stage1_latent)),
+  csv("latent_bmi_change", quote(link$bmi_change)),
+  csv("ldsc_pairs", quote(ldsc_summary)),
+  csv("ldsc_check", quote(ldsc_check)),
+  csv("error_cor_mvmr", quote(pluck_all(med_all, "error_cor"))),
+  csv("leg_correlations", quote(pluck_all(med_all, "leg_cor"))),
+  csv("datasets", quote(datasets_log)),
+  csv("scale_checks", quote(scale_all)),
+  csv("package_versions", quote(versions)),
+  csv("config_log", quote(config_log)),
+  csv("instruments_classical", quote(pluck_all(classical_all, "instruments"))),
+  csv("instruments_mrapss", quote(pluck_all(apss_all, "instruments"))),
+  csv("cause_elpd", quote(pluck_all(cause_all, "elpd"))),
+  csvgz("cause_draws", quote(pluck_all(cause_all, "draws"))),
+  csvgz("mediation_draws", quote(pluck_all(med_all, "draws"))),
+  csvgz("instrument_attrition", quote(attrition))
+)
+
+list(t_reference, t_datasets, t_ldsc, m_assoc, m_mv, t_tables)

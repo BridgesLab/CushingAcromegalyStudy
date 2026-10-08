@@ -1,0 +1,5 @@
+dataset,type,n_variants_used,sd_y_hat,sd_y_iqr_lo,sd_y_iqr_hi,eaf_available,n_median,verdict
+bmi,continuous,4043504,0.9513566424485193,0.9494625816313289,0.9542162227051876,1,454884,per SD (consistent)
+t2d,binary,3791547,4.484641868506512,4.462218447839079,4.506216546125883,1,655666,binary: log-OR scale (sd_y not defined)
+tense,continuous,4800431,0.6144470997645948,0.6136067169963237,0.6161716446452559,1,445194,NOT per SD: implied sd_y = 0.61; check units
+neuro,continuous,4558074,3.202256896087898,3.197597405229093,3.2113398332851264,1,374323,NOT per SD: implied sd_y = 3.20; check units

@@ -1,0 +1,73 @@
+---
+title: "Stage 5 checkpoint: decision summary"
+author: "Dave Bridges"
+date: today
+format:
+  html:
+    embed-resources: true
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r}
+library(dplyr)
+library(readr)
+library(knitr)
+res <- function(f) read_csv(file.path("results", f), show_col_types = FALSE)
+cfg <- res("config_log.csv")
+uv  <- res("results_univariable.csv")
+med <- res("results_mediation.csv")
+```
+
+**STOP.** This is the review checkpoint. Don't start individual-level (stratified or factorial) work until it has been reviewed.
+
+```{r}
+#| results: asis
+if (!is.na(cfg$equivalence_set_on))
+  cat(sprintf("> **Equivalence bounds** (set %s): arms %.3g SD/SD; indirect %.3g log-OR per SD BMI; stress direct %.3g log-OR per SD stress. Verdicts at 0.5x and 2x each bound are in `stages.html`.\n",
+              cfg$equivalence_set_on, cfg$arm_bound_sd_per_sd, cfg$indirect_bound, cfg$stress_direct_bound_per_sd))
+if (is.na(cfg$equivalence_set_on))
+  cat("> **Equivalence bounds were not set before this run.** No result can be read as 'null'; every non-detected term is 'inconclusive (bound not set)'. Fill `equivalence:` in config.yml and re-run.\n")
+```
+
+## Interpretation matrix
+
+```{r}
+res("decision_matrix.csv") |> mutate(across(where(is.numeric), \(x) signif(x, 3))) |>
+  kable(col.names = c("Stress trait", "Stress direct | BMI", "Indirect via stress", "Arm tests",
+                      "Conditional F (stress)", "Reading"))
+```
+
+| Stress direct effect | Indirect via stress | Arm tests (BMI/T2D → stress) | Reading |
+|---|---|---|---|
+| Null | Null | Null/equivalent | Consistent with modifier (or irrelevant); stratification relatively safe → consider factorial MR + residual stratification in UKB |
+| Null | Null | Detected | Modifier still possible; stratification needs residual/doubly-ranked methods because of collider risk |
+| Non-null | Any | Any | Stress acts as common cause/mediator; revisit hypothesis before modification work |
+| Inconclusive | Inconclusive | Any | Underpowered; decide whether to pursue better stress instruments first |
+
+## Key numbers
+
+```{r}
+f <- function(b, lo, hi) sprintf("%.3f (%.3f, %.3f)", b, lo, hi)
+bt <- uv |> filter(assoc_id == "bmi__t2d", method %in% c("MR-APSS", "CAUSE", "MRBEE"))
+bt |> transmute(Method = method, `BMI → T2D` = f(b, ci_lo, ci_hi),
+                `Latent term` = if_else(is.na(latent), "", f(latent, latent_lo, latent_hi)),
+                Scale = scale) |> kable(caption = "Stage 1")
+med |> filter(family == "MRBEE") |>
+  transmute(Mediator = mediator, `Total` = f(total_b, total_mc_lo, total_mc_hi),
+            `Direct (BMI | stress)` = f(direct_b, direct_mc_lo, direct_mc_hi),
+            `Indirect` = f(indirect_b, indirect_mc_lo, indirect_mc_hi),
+            `Stress | BMI` = f(my_b, my_mc_lo, my_mc_hi),
+            `Cond. F (BMI, stress)` = sprintf("%.1f, %.1f", cond_F_x, cond_F_m),
+            Gates = gate_summary) |>
+  kable(caption = "Stages 3–4, MRBEE MVMR. Total/direct/indirect: log-OR T2D per SD BMI; Stress | BMI: log-OR per raw stress unit (tenseness category / neuroticism point). Monte Carlo 95% intervals")
+```
+
+## Before any individual-level work
+
+- Confirm the equivalence bounds were fixed before results were inspected (`config_log`).
+- Check the Stage 2 arms. Any "detected" arm means naive stratification on stress is collider-biased.
+- Check conditional F for stress. If it's ≤ 10, MVMR terms involving stress are weak-instrument-limited.
+- Next steps, if warranted: factorial MR (Rees et al., IJE 2020; PMID 31369124) and residual or doubly-ranked stratification in UKB.

@@ -1,0 +1,9 @@
+data/cache/
+_targets/
+logs/
+*.html
+*_files/
+.Rhistory
+.DS_Store
+renv/library/
+greatlakes/check_transfer.sh
