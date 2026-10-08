@@ -1,0 +1,135 @@
+# Summary: BMI → T2D, latent confounding, and stress (MR, Stage 5 checkpoint)
+
+*Status as of 2026-10-08. All stages through the Stage 5 review checkpoint are complete, including CAUSE (run on Great Lakes). **STOP:** no individual-level work has started. Numbers come from `results/`; full tables and figures are in `stages.html` and `decision_summary.html`.*
+
+## Bottom line
+
+1. **BMI causally increases T2D risk, and that effect is not explained by a heritable shared confounder.** Every method agrees. CAUSE strongly prefers a causal model over a shared-factor model, and its shared-factor term is essentially zero.
+2. **Stress does not mediate BMI → T2D.** The indirect effect through tenseness or neuroticism is formally *equivalent to null*: below 5% of the total effect.
+3. **Causal effects of stress on T2D or BMI are not established.** Point estimates are small and mostly positive. They can't be distinguished from shared pleiotropy, and the stress instruments are too weak to rule out modest effects. This is "not shown", not "shown absent".
+4. **Effect modification by stress remains plausible but untested.** Summary-data MR can't test modification. These results remove the mediator explanation and don't support a common-cause role, which leaves modification as the open hypothesis for individual-level work.
+
+## Question and design
+
+The working hypothesis is that stress is an effect *modifier* of obesity → diabetes, not a mediator or a common cause. Stress was therefore treated as a negative-control mediator.
+
+| Role | Trait | OpenGWAS ID | N | Instruments (p < 5×10⁻⁸) |
+|---|---|---|---|---|
+| Exposure | BMI (UKB) | ukb-b-2303 | 454,884 | 444 (mean F 64) |
+| Outcome | T2D (Xue 2018; DIAGRAM+GERA+UKB) | ebi-a-GCST006867 | 655,666 | 118 (mean F 75) |
+| Stress, primary | Tenseness/restlessness, last 2 weeks (UKB) | ukb-b-5664 | 445,194 | **17** (mean F 37) |
+| Stress, sensitivity | Neuroticism score (UKB) | ukb-b-4630 | 374,323 | 115 (mean F 41) |
+
+All four GWAS include UK Biobank, so sample overlap is substantial. It was handled with LDSC intercepts throughout. The core methods model overlap: CAUSE, MR-APSS and MRBEE, with GRAPPLE as a sensitivity analysis. The classical methods (IVW, Egger, weighted median/mode, MR-PRESSO) are reported as a reference suite that assumes no overlap.
+
+**Units caveat.** OpenGWAS labels both stress traits "SD", but an empirical scale check shows their betas are in raw units. One tenseness category is about 0.61 SD and one neuroticism point is about 1/3.2 SD. CAUSE and MR-APSS work on standardised z-scores, so they're unaffected. Classical and MRBEE estimates for stress are per raw unit.
+
+## Findings by stage
+
+### Stage 1: BMI → T2D and latent confounding
+
+| Method | Estimate (95% CI) | Scale |
+|---|---|---|
+| MRBEE | 1.113 (1.027, 1.198) → **OR ≈ 3.0 per SD BMI** | log-OR per SD BMI |
+| IVW-MRE | 1.081 (1.003, 1.160) | log-OR per SD BMI |
+| MR-APSS | 0.211 (0.174, 0.248) | SD/SD |
+| CAUSE | 0.104 (0.091, 0.118); causal ≫ sharing (ΔELPD −7.3 ± 1.2, p 3×10⁻¹⁰) | SD/SD |
+
+- **Shared-factor (latent) term.**
+  - CAUSE q·η: ≈ 0 (−0.002, 0.001); fraction of the effect ≈ 0.
+  - MR-APSS background slope Ω_xy/Ω_xx: 0.22 (0.20, 0.24). This is an *upper bound* that also absorbs causal signal from SNPs outside the instrument set. Given CAUSE, it most likely reflects polygenic causal signal rather than confounding.
+- **Reverse direction (T2D liability → BMI).** Null for every method. CAUSE attributes about 63% (35–96%) of it to a shared factor, which is expected because many T2D loci are adiposity loci.
+- **Genetic correlation.** rg(BMI, T2D) = 0.53 (SE 0.03).
+
+### Stage 2: collider-risk arms (do BMI or T2D affect stress?)
+
+Verdicts are on MR-APSS against an equivalence bound of ±0.05 SD/SD.
+
+| Arm | MR-APSS | CAUSE | Verdict |
+|---|---|---|---|
+| BMI → tenseness | 0.028 (0.006, 0.050) | 0.024 (0.010, 0.039) | **Detected but negligible**: real, but inside the bound |
+| BMI → neuroticism | 0.014 (−0.016, 0.044) | 0.013 (−0.006, 0.033) | **Equivalent to null** |
+| T2D → tenseness | 0.050 (0.012, 0.088) | 0.035 (0.003, 0.068); sharing not rejected | **Detected** |
+| T2D → neuroticism | 0.022 (−0.033, 0.076) | 0.033 (−0.010, 0.075) | Inconclusive |
+
+The collider risk for any stratification on stress comes mainly from **T2D liability → tenseness**, not from BMI.
+
+### Stage 3: negative-control mediation (BMI → stress → T2D)
+
+MRBEE MVMR on the re-clumped union instrument set. Effects are log-OR T2D per SD BMI, with Monte Carlo 95% intervals.
+
+| Mediator | Total | Direct (BMI \| stress) | Indirect via stress | Verdict (bound 0.055 = 5% of total) |
+|---|---|---|---|---|
+| Tenseness | 1.113 (1.027, 1.197) | 1.102 (1.013, 1.189) | 0.010 (−0.013, 0.032) | **Equivalent to null** |
+| Neuroticism | 1.113 (1.028, 1.199) | 1.112 (1.030, 1.196) | 0.004 (−0.003, 0.013) | **Equivalent to null** |
+
+- **The BMI effect doesn't move when stress is added.** The direct effect ≈ the total effect, and the BMI coefficient changes by 0.010 (tenseness) and −0.003 (neuroticism). Stress explains essentially none of the BMI → T2D effect.
+- **Why this is robust despite weak stress instruments.** The indirect effect is BMI → stress × stress → T2D, and BMI → stress is tiny (about 0.025 SD/SD). The product therefore stays negligible even if the stress → T2D term is inflated by weak instruments.
+- **Sensitivity to the bound.** The verdict holds at 2× the bound for both traits. At ½× it holds for neuroticism; tenseness becomes inconclusive.
+
+### Stage 4: stress → T2D
+
+| | Univariable: MR-APSS (SD/SD) | Univariable: CAUSE (SD/SD) | MVMR, conditional on BMI (MRBEE, per raw unit) | Conditional F (stress) |
+|---|---|---|---|---|
+| Neuroticism | 0.047 (−0.007, 0.102) | 0.026 (0.002, 0.049); sharing not rejected (p 0.16) | 0.071 (0.012, 0.129) per point ≈ OR 1.25 per SD | 7.6 |
+| Tenseness | 0.060 (−0.058, 0.179) | 0.036 (−0.009, 0.083) | 0.38 (−0.48, 1.22) per category | 2.6 |
+
+- **Neuroticism → T2D** is small and consistently positive across methods. But CAUSE can't separate it from shared pleiotropy, and the MVMR term is weak-instrument-limited (conditional F < 10). The equivalence test against OR 1.05 per SD was *not* passed.
+- **Tenseness → T2D** is uninformative: only 10 instruments survive harmonisation.
+
+### Exploratory (outside the plan): stress → BMI
+
+This was added on request and kept in a separate FDR family.
+
+| | MR-APSS (SD/SD) | CAUSE (SD/SD) | MRBEE (per raw unit) |
+|---|---|---|---|
+| Tenseness → BMI | 0.347 (0.070, 0.624) | 0.089 (0.004, 0.174); sharing not rejected | 0.285 (−0.053, 0.623) |
+| Neuroticism → BMI | 0.069 (−0.040, 0.178) | 0.034 (−0.008, 0.077) | −0.002 (−0.027, 0.023) |
+
+- **Tenseness → BMI.** It looked causal under MR-APSS, but it shrinks fourfold under CAUSE, sharing isn't rejected, and its FDR is 0.30. It runs in both directions (BMI → tenseness was also detected), which is the signature of correlated pleiotropy. **Not established.**
+- **Neuroticism → BMI.** Null.
+
+## Stage 5 decision (interpretation matrix)
+
+| Stress trait | Stress direct \| BMI | Indirect | Arms | Reading |
+|---|---|---|---|---|
+| Tenseness | Inconclusive | Equivalent to null | BMI: negligible; T2D: detected | **Underpowered** (conditional F 2.6) |
+| Neuroticism | Point estimate non-zero, weak-instrument-limited | Equivalent to null | BMI: null; T2D: inconclusive | **Underpowered** (conditional F 7.6) |
+
+The pre-specified rule treats any stress term with conditional F ≤ 10 as underpowered rather than as evidence of a common cause. The matrix therefore points to: *decide whether to pursue better stress instruments before modification work.*
+
+## Caveats
+
+- **Weak stress instruments are the main limitation.** Tenseness has 17 genome-wide significant SNPs, and conditional F for stress is below 10 for both traits. Absence of a stress → T2D effect is *not* demonstrated.
+- **The equivalence bounds were not blind.** They were set on 2026-10-07, *after* the local results had been viewed, and anchored to external quantities:
+  - Arms: 0.05 SD/SD.
+  - Indirect: 5% of the total effect.
+  - Stress direct: OR 1.05 per SD.
+
+  Every verdict is also reported at ½× and 2× the bound (`results/bound_sensitivity.csv`).
+- **All-UKB exposures.** BMI and both stress GWAS are UKB-only, and T2D is partly UKB. Overlap is modelled (LDSC error correlations of 0.02–0.19), but the methods that assume no overlap should be read only as a reference.
+- **Heterogeneity.** It is high for the BMI and neuroticism instrument sets (MVMR Q p < 10⁻¹⁸), which is part of why the robust and overlap-aware methods are primary.
+- **T2D as an exposure** means genetic liability, and its observed-scale "SD" is not a clinical unit.
+
+## What this means for next steps
+
+- **The case for testing modification.** The data support moving to individual-level tests of *effect modification*: stress isn't a mediator, and a common-cause role isn't established.
+- **Design implications.**
+  - **Avoid naive phenotypic stratification on tenseness.** The detected T2D-liability → tenseness arm means stratifying on it risks collider bias.
+  - **Prefer designs robust to that bias:** factorial MR (Rees et al., IJE 2020, PMID 31369124), or residual / doubly-ranked stratification in UKB.
+  - **Same instrument limit.** Factorial MR inherits the weak stress instruments.
+- **Decision for Dave before Stage 6.** Should we look for stronger stress instruments first? For neuroticism, one option is a larger meta-analysed GWAS such as Nagel et al. 2018 (about 449k); its OpenGWAS availability is not yet checked. Or proceed with neuroticism (115 SNPs) as the better-instrumented stress measure.
+
+## Where things are
+
+| | |
+|---|---|
+| Pipeline | `_targets.R`, `R/`, `config.yml` (datasets, bounds, methods); README.md has the how-to |
+| Results | `results/*.csv`: `results_univariable.csv`, `results_mediation.csv`, `arm_verdicts.csv`, `decision_matrix.csv`, `bound_sensitivity.csv`, `fdr.csv`, `ldsc_pairs.csv` |
+| Reports | `stages.qmd` → stages.html (all stages, forest plots); `decision_summary.qmd` → decision_summary.html |
+| Posterior / MC draws | `results/cause_draws.csv.gz`, `results/mediation_draws.csv.gz` (for later Bayesian summaries) |
+| Compute | CAUSE on Great Lakes (`greatlakes/`); everything else runs locally or on the cluster |
+
+## References
+
+CAUSE: Morrison et al., Nat Genet 2020 (PMID 32451458) · MR-APSS: Hu et al., PNAS 2022 (PMID 35787050) · MRBEE: Lorincz-Comi et al., HGG Adv 2024 (PMID 38582968) · MR mediation: Carter et al., Eur J Epidemiol 2021 (PMID 33961203) · Overlap bias: Burgess et al., Genet Epidemiol 2016 (PMID 27625185) · Factorial MR: Rees et al., IJE 2020 (PMID 31369124)
