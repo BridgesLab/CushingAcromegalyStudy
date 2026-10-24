@@ -1,0 +1,2 @@
+exposure,outcome,method,filter,scale,b,se,ci_lo,ci_hi,p,n_snp_kept,n_snp_removed,n_steiger_untestable,obesity_loci_removed,b_unfiltered,ci_lo_unfiltered,ci_hi_unfiltered
+t2d,bmi,MR-APSS,steiger_K0.1,"SD(BMI) per SD(T2D liability, observed)",-0.157536505173037,0.03846882788471279,-0.23293540782707406,-0.08213760251899992,4.2185e-5,391,50,0,FTO;MC4R,0.10117384488150945,-0.023961131026826635,0.22630882078984554

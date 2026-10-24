@@ -126,6 +126,18 @@ methods:
   mediation: {n_draws: 10000, n_boot_cor: 300, cond_f_min: 10}
   latent_flags: {q_max: 0.5}
 
+# ---- Reverse direction with Steiger filtering (added 2026-10-22) ------------------------------
+# T2D liability -> BMI after removing T2D instruments that act more on BMI than on T2D (FTO, MC4R
+# and similar adiposity loci). T2D R2 is put on the liability scale, which needs case/control
+# counts and a population prevalence. ncase is the OpenGWAS value for ebi-a-GCST006867; ncontrol
+# = total N (655,666) - ncase, because OpenGWAS's own ncontrol (1,178) is wrong.
+steiger:
+  ncase: 61714
+  ncontrol: 593952
+  prevalence: [0.05, 0.10, 0.15]      # population T2D prevalence K; sensitivity range
+  prevalence_primary: 0.10
+  bmi_locus_p: 5.0e-8                 # "BMI locus" filter: T2D instruments GW-significant for BMI
+
 # ---- Great Lakes (env PIPELINE_PROFILE=greatlakes) --------------------------------------------
 # The controller job (greatlakes/run_greatlakes.sbatch) submits `heavy` targets (MR-APSS, CAUSE,
 # LDSC, MR-PRESSO-bearing classical fits) as separate Slurm jobs through crew.cluster.

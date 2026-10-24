@@ -84,6 +84,36 @@ uv |> filter(stage == 1, method %in% c("CAUSE", "MR-APSS")) |>
 
 MR-APSS background slope Ω_xy/Ω_xx is an **upper bound on residual heritable confounding**. It may also include causal signal from SNPs that aren't instruments. The sample-structure slope C_xy/C_xx is reported separately and is not a confounding estimate. Both are on the MR-APSS β scale.
 
+## Reverse direction with Steiger filtering (T2D liability → BMI)
+
+Many T2D instruments are adiposity loci, such as FTO and MC4R, and they carry BMI's own effect into a T2D → BMI estimate. We remove SNPs that explain more variance in BMI than in T2D liability. T2D R² is put on the liability scale with K = 0.05, 0.10 and 0.15; K = 0.10 is primary. As a cruder cross-check, we also remove T2D instruments that are genome-wide significant for BMI. Estimates are per unit log-odds of T2D liability, in SD of BMI. MR-APSS is per SD/SD.
+
+```{r steiger, fig.height=6}
+if (has("t2d_bmi_steiger_results.csv")) {
+  fl <- res("t2d_bmi_steiger_flags.csv")
+  fl |> filter(drop_steiger | !is.na(obesity_locus)) |>
+    transmute(SNP, chr, pos, obesity_locus, rsq_t2d_liability, rsq_bmi,
+              ratio_bmi_to_t2d = rsq_bmi / rsq_t2d_liability, steiger_p, removed = drop_steiger, p_bmi) |>
+    fmt_tab() |> kable(caption = "T2D instruments removed by Steiger (K = 0.10), plus any at FTO/MC4R")
+  sr <- res("t2d_bmi_steiger_results.csv") |>
+    filter(method %in% c("IVW-MRE", "MRBEE", "GRAPPLE", "Weighted median", "MR-Egger", "MR-PRESSO"),
+           filter %in% c("none", "steiger_K0.1", "steiger_strict", "bmi_locus")) |>
+    mutate(ci_lo = b - 1.96 * se, ci_hi = b + 1.96 * se,
+           filter = factor(filter, c("none", "steiger_K0.1", "steiger_strict", "bmi_locus"),
+                           c("All instruments", "Steiger (K = 0.10)", "Steiger, strict (p < 0.05)",
+                             "Drop BMI GW-significant")))
+  sr |> select(filter, method, n_snp_kept, b, ci_lo, ci_hi, p, obesity_loci_removed) |>
+    fmt_tab() |> kable(caption = "T2D liability → BMI by instrument filter")
+  print(ggplot(sr, aes(x = b, y = method)) +
+    geom_vline(xintercept = 0, linetype = "dashed", colour = "grey50") +
+    geom_errorbarh(aes(xmin = ci_lo, xmax = ci_hi), height = 0.2) + geom_point(size = 2.2) +
+    facet_wrap(~ filter, ncol = 1) +
+    labs(x = "SD BMI per unit log-odds of T2D liability", y = NULL) + theme_classic(base_size = 11))
+  res("t2d_bmi_steiger_mrapss.csv") |> fmt_tab() |>
+    kable(caption = "MR-APSS refit without Steiger-flagged instruments (vs unfiltered)")
+}
+```
+
 # Stage 2: collider-risk arm tests
 
 ```{r stage2, fig.height=8}

@@ -38,7 +38,29 @@ All four GWAS include UK Biobank, so sample overlap is substantial. It was handl
 - **Shared-factor (latent) term.**
   - CAUSE q·η: ≈ 0 (−0.002, 0.001); fraction of the effect ≈ 0.
   - MR-APSS background slope Ω_xy/Ω_xx: 0.22 (0.20, 0.24). This is an *upper bound* that also absorbs causal signal from SNPs outside the instrument set. Given CAUSE, it most likely reflects polygenic causal signal rather than confounding.
-- **Reverse direction (T2D liability → BMI).** Null for every method. CAUSE attributes about 63% (35–96%) of it to a shared factor, which is expected because many T2D loci are adiposity loci.
+- **Reverse direction (T2D liability → BMI), unfiltered.** Null or near-null for the core methods: MRBEE −0.006 (−0.031, 0.019); MR-APSS 0.10 (−0.02, 0.23); CAUSE 0.069 (−0.009, 0.143). CAUSE attributes about 63% (35–96%) of it to a shared factor, which is expected because many T2D loci are adiposity loci.
+
+#### Reverse direction with Steiger filtering (added 2026-10-22)
+
+Many T2D instruments are adiposity loci, and they carry BMI's own effect into a T2D → BMI estimate. We removed SNPs explaining more variance in BMI than in T2D. T2D R² was put on the **liability scale** (case/control counts plus population prevalence K) so the comparison isn't biased against the binary trait. Results are in `results/t2d_bmi_steiger_*.csv` and `R/steiger.R`.
+
+- **What was removed.** **7 of 115** T2D instruments are Steiger-flagged, identically at K = 0.05, 0.10 and 0.15. They include **FTO** (rs7185735; BMI R² 3× its T2D liability R²) and **MC4R** (rs12970134; 5×). The others sit at chr2:0.62 Mb, chr6:50.8 Mb and chr14:79.9 Mb, which by position are the known obesity loci TMEM18, TFAP2B and NRXN3 (not checked against gene annotation). A stricter filter, which also drops SNPs whose Steiger test isn't significant, removes 17. Dropping T2D instruments that are genome-wide significant for BMI removes 13.
+
+  T2D liability → BMI by filter. Estimates are SD BMI per unit log-odds of T2D liability; MR-APSS is per SD/SD.
+
+  | Filter | n SNPs | IVW-MRE | MRBEE | GRAPPLE | Weighted median | MR-APSS (SD/SD) |
+  |---|---|---|---|---|---|---|
+  | All instruments | 115 | 0.022 (−0.010, 0.054) | −0.006 (−0.031, 0.019) | −0.009 (−0.031, 0.014) | −0.038 (−0.050, −0.026) | 0.101 (−0.024, 0.226) |
+  | **Steiger, K = 0.10** | 108 | −0.010 (−0.028, 0.007) | −0.011 (−0.034, 0.011) | −0.013 (−0.030, 0.004) | −0.038 (−0.050, −0.026) | **−0.158 (−0.233, −0.082)**, 391 of 441 SNPs kept |
+  | Steiger, strict | 98 | −0.021 (−0.035, −0.006) | −0.022 (−0.040, −0.003) | −0.020 (−0.035, −0.005) | −0.038 (−0.050, −0.026) | — |
+  | Drop BMI GW-significant | 102 | −0.007 (−0.024, 0.010) | −0.008 (−0.026, 0.009) | −0.009 (−0.026, 0.008) | −0.018 (−0.031, −0.005) | — |
+
+- **Interpretation.**
+  - **The positive reverse signal was driven by adiposity loci.** Without them, genetic liability to T2D does **not** raise BMI. If anything it slightly *lowers* it: the strict filter is significant across methods, and MR-APSS flips from +0.10 to −0.16.
+  - **The negative effect is biologically plausible.** Diabetes can cause weight loss through catabolism, glycosuria or treatment, and some insulin-secretion T2D loci are known to associate with lower BMI.
+  - **The effect is tiny.** About −0.01 to −0.02 SD BMI per unit log-odds (≈ −0.05 to −0.1 kg/m²). Heterogeneity remains large (Q p < 10⁻⁶⁹), consistent with the known biological heterogeneity among T2D loci (insulin resistance vs β-cell function).
+- **Conclusion.** The BMI ↔ T2D relationship is **unidirectional from BMI**, and the apparent reverse association reflected shared adiposity loci.
+- **Design implication for observational work.** Any T2D → weight-loss effect would bias measured-BMI analyses *toward the null*. That supports measuring BMI before diagnosis and excluding prevalent T2D. CAUSE wasn't refit on the filtered set (Great Lakes only).
 - **Genetic correlation.** rg(BMI, T2D) = 0.53 (SE 0.03).
 
 ### Stage 2: collider-risk arms (do BMI or T2D affect stress?)

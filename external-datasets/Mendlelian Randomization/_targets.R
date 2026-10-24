@@ -39,6 +39,7 @@ STRESS   <- unlist(cfg$stress_traits)
 LDSC_BLOCKS <- cfg$methods$ldsc$n_blocks
 CFG_CAUSE   <- cfg$methods$cause
 CFG_APSS    <- cfg$methods$mrapss
+CFG_STEIGER <- cfg$steiger
 
 # ---- controllers: local workers always; Slurm on Great Lakes ---------------------------------
 local_ctl <- crew_controller_local(name = "local", workers = 2, seconds_idle = 60)
@@ -217,4 +218,18 @@ t_tables <- list(
   csvgz("instrument_attrition", quote(attrition))
 )
 
-list(t_reference, t_datasets, t_ldsc, m_assoc, m_mv, t_tables)
+# ---- Reverse direction with Steiger filtering (R/steiger.R) -----------------------------------
+# Separate targets and CSVs: nothing in t_tables depends on these, so adding them never rebuilds
+# the Stage 1-5 tables (whose CAUSE rows exist only in the Great Lakes store).
+t_steiger <- list(
+  tar_target(steiger_t2d_bmi, analyse_reverse_steiger(classical_t2d__bmi, gwas_t2d, gwas_bmi, Rxy_t2d__bmi,
+                                                      CFG_STEIGER, CFG_METH$presso_nboot,
+                                                      CFG_METH$grapple_loss, SEED), resources = heavy),
+  tar_target(steiger_apss_t2d_bmi, apss_reverse_steiger(apss_t2d__bmi, ldsc_bmi_t2d, gwas_t2d, gwas_bmi,
+                                                        CFG_STEIGER, CFG_APSS), resources = heavy),
+  csv("t2d_bmi_steiger_results", quote(steiger_t2d_bmi$rows)),
+  csv("t2d_bmi_steiger_flags", quote(steiger_t2d_bmi$flags)),
+  csv("t2d_bmi_steiger_mrapss", quote(steiger_apss_t2d_bmi))
+)
+
+list(t_reference, t_datasets, t_ldsc, m_assoc, m_mv, t_tables, t_steiger)
