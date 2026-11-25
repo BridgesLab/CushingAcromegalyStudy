@@ -46,10 +46,14 @@ sensitises (Fkbp5 down, Nr3c1 flat, targets up) -- two distinct states, not a co
 
 ## Follow-up 3: chronic GC histone marks vs the HFD ATAC classes
 
-`CORT-CHROMATIN.md`. CORT-gained H3K27ac is enriched at HFD-specific ATAC peaks
-(OR 2.87, p = 7.9e-44) and depleted at CHD-specific and shared chromatin — chronic GC
-and HFD converge on the same enhancer repertoire, and they do so where measured GR is
-depleted. Note the spike-in normalisation caveat: all four marks are near-exclusively
+`CORT-CHROMATIN.md`. **The OR 2.87 "convergence" result is RETRACTED.** On
+width-adjusted re-test with the GR-ChIPseq framework (ATAC-peak as unit, shared as
+background) CORT-gained H3K27ac is *depleted* at HFD-specific peaks (posterior OR 0.60,
+width-adjusted 0.66; 0.35 at 15W) — the same direction as measured GR, and the shuffled
+null shows nothing enriched above chance. The first analysis conditioned on being a
+tested H3K27ac region, which kept only the 12.8% of HFD-specific peaks that sit in
+acetylated chromatin. The comparison also cannot answer the question, because GSE153934
+has no HFD arm. Treat this as uninformative about AP-1 priming. Note the spike-in normalisation caveat: all four marks are near-exclusively
 "gained", so only the relative spatial contrasts are interpretable. GSE153934 ChIP is
 mm9 and is lifted to mm10 here.
 
@@ -57,3 +61,4 @@ Also amends the "opposite states" reframe in `CORT-AGONIST-TEST.md`, which confl
 chronic steady-state readout with an acute challenge readout.
 
 - `scripts/05-lift-histone-peaks.R`, `scripts/06-histone-atac-enrichment.R`
+- `scripts/07-width-adjusted-retest.R` — the re-test that produced the retraction

@@ -1,11 +1,40 @@
 # Chronic GC histone marks vs the HFD ATAC classes (GSE153934 x GSE236575)
 
-**Headline: CORT-gained H3K27ac lands specifically on HFD-specific open chromatin
-(OR 2.87) and is depleted from chow-accessible and constitutive chromatin. Chronic GC
-and HFD converge on the same enhancer repertoire — the opposite of what I predicted.**
-
-Scripts: `scripts/05-lift-histone-peaks.R`, `scripts/06-histone-atac-enrichment.R`.
-Data: `data/GSE153934/chrom/`. Results: `results/cort_histone_vs_atac_enrichment.csv`.
+> # ⚠️ RETRACTED — the OR 2.87 "convergence" result was an artefact
+>
+> **The width-adjusted re-test reverses the direction.** Under the lab's established
+> convention (ATAC-peak as the unit, shared peaks as background, width-adjusted — the
+> same framework as `GR-ChIPseq/gr-enrichment.qmd`), CORT-gained H3K27ac is
+> **DEPLETED** at HFD-specific peaks: posterior OR **0.60** (95% CrI 0.53–0.67),
+> width-adjusted **0.66** (0.59–0.74). At 15W it is 0.35, and H3K4me3 is 0.06. That is
+> the **same direction as measured GR** (OR 0.09), not the opposite.
+>
+> The shuffled-background null agrees: empirical p = 1.000 for every histone contrast,
+> with null median OR 0.93–0.99 — nothing is enriched above chance. The null validates
+> itself by recovering the genuine measured-GR enrichment at CHD-specific peaks
+> (OR 2.16, empirical p = 0.005), and the framework reproduces the published GR result
+> exactly (0.09, CrI 0.08–0.09).
+>
+> **Why the first analysis inverted.** It used the histone region as the unit and
+> conditioned on being a *tested* H3K27ac region. But only **12.8% of HFD-specific ATAC
+> peaks** overlap any tested H3K27ac region, against **52.0% of shared** and **56.3% of
+> CHD-specific**. So conditioning discarded 87% of HFD-specific peaks and kept the
+> atypical minority that do sit in acetylated chromatin. Within that selected 12.8%,
+> gain was indeed more likely (36.7% vs 16.8%) — a true statement about a heavily
+> selected subset that reverses the population-level direction.
+>
+> **And the comparison is structurally unable to answer the question anyway.**
+> GSE153934 has no HFD arm: the acetylation is measured in chow-fed mice, where the
+> HFD-specific regions are by construction not open. Expecting them to carry H3K27ac in
+> an animal that never saw a high-fat diet is asking the wrong question, and the 12.8%
+> coverage is the measurement of that mismatch rather than a biological result.
+>
+> **Net effect on the AP-1 priming question: this analysis is uninformative, in either
+> direction.** Do not cite OR 2.87 or OR 0.60 as evidence about AP-1 priming. What the
+> question needs is H3K27ac (or CUT&RUN) in **HFD** adipocytes, with and without GC.
+>
+> The original analysis is kept below for the record. Numbers in it are arithmetically
+> correct but the inference drawn from them was wrong.
 
 ---
 
