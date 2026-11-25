@@ -18,3 +18,15 @@ Files live at `ftp.ncbi.nlm.nih.gov/geo/series/GSE317nnn/<GSE>/suppl/<GSE>_<tiss
 
 Render: `quarto render fkbp5-direction.qmd`
 (quarto on this mac: `/Applications/RStudio.app/Contents/Resources/app/quarto/bin/quarto`)
+
+## Follow-up: non-circular GR target sets
+
+`GR-TARGET-SETS.md` re-tests the reversal using gene sets built from measured GR
+occupancy (GSE64458 eWAT, strain-reproducible, FIMO MA0113.4 p<1e-4) rather than from
+our own HFD TRAP result. The reversal does not survive, and a |LFC|-matched GR-bound vs
+GR-unbound contrast shows no GR specificity. Read that file before citing anything from
+section 3 of `SUMMARY.md`.
+
+- `scripts/00-motif-threshold-calibration.R` — why FIMO replaced matchPWM
+- `scripts/01-gr-peaks-to-fasta.R`, `02-build-gene-sets.R`, `03-reversal-tests.R`
+- `results/fimo/` — cached FIMO scan, so it need not be rerun

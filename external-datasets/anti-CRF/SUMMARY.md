@@ -58,7 +58,16 @@ brake-release model, though bulk dilution leaves it short of significance.
 Note `Nr3c1` is significantly **down** in bulk fat on HFD (−0.37, padj 0.0096), i.e.
 their cross-tissue "↑Nr3c1 = restored sensitivity" claim does not hold in adipose either.
 
-## 3. H2 — anti-CRF reverses the GR-target programme, and only under HFD ✅
+## 3. H2 — anti-CRF reverses the GR-target programme, and only under HFD ⚠️ SUPERSEDED
+
+> **This did not survive a non-circular gene set. See `GR-TARGET-SETS.md`.**
+> The 5-gene score below was chosen because those genes were up on HFD in our own
+> TRAP-seq, which inflates both the HFD main effect and the apparent reversal, and makes
+> the "negative control" near-guaranteed. Rebuilt from measured GR occupancy (no diet
+> information), the interaction is directionally consistent but not significant
+> (Tier A p = 0.090, Tier B p = 0.054) and 5-6x smaller, and a |LFC|-matched
+> GR-bound vs GR-unbound contrast shows **no** GR specificity.
+> Do not cite this interaction as support for Aim 1.
 
 GR-target score = mean z-scored VST across `Cdkn1a, Lep, Angptl4, Sgk1, Dusp1`
 (the genes up in our HFD adipocytes).
@@ -83,9 +92,9 @@ anti-CRF returns the HFD score (+0.442) essentially to the LFD level (−0.170 v
 (`Tsc22d3, Per1, Klf15, Pnpla2, Lipe`) gives interaction **+0.002, p = 0.995**. The
 reversal is specific to the gene set our own data nominated — it is not a global shift.
 
-This is the strongest result here: an independent in-vivo intervention that lowers GC
-drive reverses the HFD-specific GR-target programme we identified, with no effect on
-the same genes under chow.
+At face value this looked like the strongest result here. It does not hold up: see the
+superseded notice at the top of this section and `GR-TARGET-SETS.md`. The reversal is
+best described as directionally consistent and underpowered.
 
 ## 4. H3 — brake–output coupling NOT detected in bulk ❌
 
@@ -114,9 +123,11 @@ than disagreement.
 
 1. **Their adipose data support our sign, not their framing.** `Fkbp5` down, `Nr3c1`
    down, GR targets up under HFD. The "GC resistance" story is not what adipose shows.
-2. **The reversal test passed with a specific negative control** (interaction p = 0.042;
-   flat-gene control p = 0.995). Lowering GC drive reverses the HFD GR-target programme
-   HFD-specifically.
+2. ~~The reversal test passed with a specific negative control.~~ **Withdrawn** -- the
+   gene set was selected on the diet axis. On a GR-occupancy-defined set the reversal is
+   directionally consistent but not significant, and shows no GR specificity. See
+   `GR-TARGET-SETS.md`. The decisive test needs an agonist-responsive (dex/CORT) gene
+   set, not an occupancy-defined one.
 3. **Their adipose tissue is not an adipose readout.** ~20% pancreas, `Adipoq` ~285 CPM,
    contamination unbalanced 3% vs 29% across compared groups. This is both a reviewer-
    grade caveat on their Supplemental Fig 4 adipose claims and the clearest
