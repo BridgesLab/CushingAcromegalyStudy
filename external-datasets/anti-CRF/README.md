@@ -43,3 +43,17 @@ sensitises (Fkbp5 down, Nr3c1 flat, targets up) -- two distinct states, not a co
 - `scripts/04-cort-responsive-sets.R`
 - `data/GSE153934/` — the authors' DESeq2 results, keyed by gene symbol
 - GSE153934 also has H3K27ac / H3K27me3 differential peaks, not yet analysed
+
+## Follow-up 3: chronic GC histone marks vs the HFD ATAC classes
+
+`CORT-CHROMATIN.md`. CORT-gained H3K27ac is enriched at HFD-specific ATAC peaks
+(OR 2.87, p = 7.9e-44) and depleted at CHD-specific and shared chromatin — chronic GC
+and HFD converge on the same enhancer repertoire, and they do so where measured GR is
+depleted. Note the spike-in normalisation caveat: all four marks are near-exclusively
+"gained", so only the relative spatial contrasts are interpretable. GSE153934 ChIP is
+mm9 and is lifted to mm10 here.
+
+Also amends the "opposite states" reframe in `CORT-AGONIST-TEST.md`, which conflated a
+chronic steady-state readout with an acute challenge readout.
+
+- `scripts/05-lift-histone-peaks.R`, `scripts/06-histone-atac-enrichment.R`

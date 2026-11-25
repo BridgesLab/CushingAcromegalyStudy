@@ -98,6 +98,19 @@ under HFD — both groups are obese. The concordance is plausibly **shared obesi
 biology**, and on the GC-specific genes the two axes actively diverge. Do not cite the
 rho as evidence that HFD reproduces a GC-excess state.
 
+### The reframe for Aim 1 — AMENDED, see `CORT-CHROMATIN.md`
+
+> **Correction (user, 2026-11-25).** The "opposite states" reading below overreached.
+> Our own dexamethasone/Cushing's work shows **sensitisation — augmented expression — in
+> adipocytes after HFD**. That does not conflict with GSE153934, because GSE153934
+> measures the **steady state** under continuous CORT (unchallenged), whereas our dex
+> work measures the **acute response to challenge** on an HFD background. A brake-release
+> model predicts precisely that pair: augmented challenge response, with homeostatic
+> downregulation of canonical targets when ligand is continuously present. Chronic
+> steady-state suppression and acute hyper-responsiveness are the normal signature of a
+> sensitised receptor system under sustained ligand, not a contradiction. Read the
+> divergence below as "different readouts", not "different states".
+
 ### The reframe for Aim 1
 
 HFD is **not** "more glucocorticoid". Two distinct states:
@@ -107,10 +120,11 @@ HFD is **not** "more glucocorticoid". Two distinct states:
 - **HFD adipocytes:** `Fkbp5` down, receptor unchanged, canonical targets up.
   Sensitisation at normal ligand.
 
-That is a cleaner and more interesting hypothesis than the one we started with, it
-explains why the anti-CRF intervention (which lowers *ligand*) does **not** reverse the
-HFD programme — consistent with Result 1 — and it makes FKBP51 rather than ligand the
-rational target, because lowering ligand is the wrong lever for a brake-release state.
+The part of this that survives the correction above: lowering **ligand** is the wrong
+lever for a brake-release state, which is consistent with Result 1 and makes FKBP51
+rather than ligand the rational target. What does **not** survive is the claim that HFD
+and GC excess are opposite states — on an acute challenge they point the same way, and
+`CORT-CHROMATIN.md` shows they also converge on the same enhancer repertoire.
 
 It also means the user's original instinct is supported on the part that matters: any
 adipocyte GR sensitivity on HFD is unlikely to be ligand-driven.
