@@ -44,19 +44,53 @@ color_scheme <- c("#00274c", "#ffcb05")
 # k is therefore reduced to what the data support, and the smooth is skipped
 # altogether when there are too few distinct values for any spline.  Returning
 # NULL rather than erroring keeps one sparse analyte from halting the document.
+#
+# Note that k = min(10, distinct - 1) leaves the fit IDENTICAL to a plain
+# s(BMI) whenever there are 11 or more distinct BMI values, since mgcv's own
+# default is k = 10.  It only takes effect where the default could not be
+# fitted at all.
+#
+# Each fit carries its n / distinct / k as an attribute so the tables and the
+# reporting sentences can state the basis they rest on, and an ML refit used
+# only for the AIC comparison (see gam.aic.table).
 bmi.gam <- function(data, extra.terms = "+ AgeInYears") {
   d <- data |> filter(!is.na(value), !is.na(BMI))
-  k <- n_distinct(d$BMI)
+  n.obs    <- nrow(d)
+  k.unique <- n_distinct(d$BMI)
 
-  if (nrow(d) < 10 || k < 5) {
+  if (n.obs < 10 || k.unique < 5) {
     cat(sprintf("Smooth not fitted: %d observations with %d distinct BMI values.\n",
-                nrow(d), k))
+                n.obs, k.unique))
     return(NULL)
   }
 
-  f <- as.formula(sprintf("value ~ s(BMI, k = %d) %s", min(10, k - 1), extra.terms))
-  tryCatch(mgcv::gam(f, data = d, REML = TRUE), error = function(e) NULL)
+  k.used <- min(10, k.unique - 1)
+  f <- as.formula(sprintf("value ~ s(BMI, k = %d) %s", k.used, extra.terms))
+
+  # Errors are reported rather than swallowed.  A bare NULL would make a typo,
+  # a missing column or a convergence failure indistinguishable from a genuine
+  # data limitation, and the document would print "Smooth not fitted" as though
+  # the data were at fault.
+  fit.with <- function(method) {
+    tryCatch(mgcv::gam(f, data = d, method = method),
+             error = function(e) {
+               cat(sprintf("Smooth not fitted (method = %s): mgcv::gam() failed with \"%s\".\n",
+                           method, conditionMessage(e)))
+               NULL
+             })
+  }
+
+  # REML for the reported fit; it is the recommended basis for inference on a
+  # smooth.  The ML refit is attached for the AIC comparison only.
+  fit <- fit.with("REML")
+  if (!is.null(fit)) {
+    attr(fit, "bmi.gam.info") <- list(n = n.obs, k.unique = k.unique, k.used = k.used)
+    attr(fit, "bmi.gam.ml")   <- fit.with("ML")
+  }
+  fit
 }
+
+gam.info <- function(model) attr(model, "bmi.gam.info")
 
 # EDF for the reporting sentences; NA when no smooth was fitted
 gam.edf <- function(model) {
@@ -69,17 +103,74 @@ gam.aic.table <- function(linear.model, smooth.model, caption) {
     return(knitr::kable(data.frame(Note = "Smooth not fitted; too few distinct BMI values"),
                         caption = caption))
   }
-  AIC(linear.model, smooth.model) |> knitr::kable(caption = caption)
+
+  # AIC across an lm (fitted by ML) and a REML-fitted GAM is not a like-for-like
+  # comparison: the REML criterion is the likelihood of the residual contrasts
+  # and so depends on the fixed-effect design.  The smooth is therefore
+  # refitted by ML for this table only; the reported smooth and its EDF stay
+  # REML.
+  ml <- attr(smooth.model, "bmi.gam.ml")
+  if (is.null(ml)) {
+    return(knitr::kable(data.frame(Note = "AIC not computed; ML refit unavailable"),
+                        caption = caption))
+  }
+
+  AIC(linear.model, ml) |>
+    knitr::kable(caption = paste0(caption, " (smooth refitted by ML for comparability)"))
 }
 
+# Smooth terms, with the n / distinct BMI / k the fit actually rests on, so a
+# sparse analyte cannot be read as equivalent evidence to a well-powered one.
 gam.terms.table <- function(model) {
   if (is.null(model)) return(invisible(NULL))
-  model |> broom::tidy() |> knitr::kable()
+  info <- gam.info(model)
+
+  model |>
+    broom::tidy() |>
+    mutate(n = info$n, distinct.BMI = info$k.unique, k.used = info$k.used) |>
+    knitr::kable()
 }
 
 gam.plot <- function(model) {
   if (is.null(model)) return(invisible(NULL))
   plot(model, pages = 1, residuals = TRUE)
+}
+
+# Reporting sentence that states what was found rather than asserting it.  The
+# previous wording ended "this was a better model fit based on the AIC"
+# regardless of what the AIC actually came out as.
+gam.nonlinearity.sentence <- function(smooth.model, linear.model) {
+  if (is.null(smooth.model)) {
+    return(paste("A splined term for BMI was not fitted: too few observations with",
+                 "distinct BMI values to support a smooth, so only the linear term",
+                 "is reported."))
+  }
+
+  info <- gam.info(smooth.model)
+  s    <- summary(smooth.model)$s.table
+  edf  <- s[1, "edf"]
+  pval <- s[1, "p-value"]
+
+  ml <- attr(smooth.model, "bmi.gam.ml")
+  aic.clause <- ""
+  if (!is.null(ml)) {
+    delta <- AIC(linear.model) - AIC(ml)       # positive favours the smooth
+    verdict <- if (delta > 2) "better supported than" else
+               if (delta < -2) "less well supported than" else
+               "indistinguishable from"
+    aic.clause <- sprintf(" By AIC the smooth model was %s the linear model (delta AIC = %+.1f).",
+                          verdict, delta)
+  }
+
+  # mgcv reports an underflowed p-value as a literal 0; show it as a bound
+  p.txt <- if (is.na(pval)) "NA" else
+           if (pval < 2e-16) "< 2e-16" else sprintf("= %.3g", pval)
+
+  sprintf(paste("Used a generalized additive model with a splined term for BMI",
+                "(n = %d, %d distinct BMI values, k = %d). The EDF was %.2f",
+                "(approximate p %s); an EDF near 1 indicates an effectively",
+                "linear BMI term, while $edf > 1$ suggests nonlinearity.%s"),
+          info$n, info$k.unique, info$k.used, edf, p.txt, aic.clause)
 }
 ```
 
@@ -239,7 +330,9 @@ lm.glucose %>%
 
 gam.plot(gam.glucose)
 ```
- 
+
+`r gam.nonlinearity.sentence(gam.glucose, lm.glucose)`
+
 ```{r before_t2d_hba1c}
 hba1c.data <-
   LabResults.data %>%
@@ -318,7 +411,7 @@ gam.terms.table(gam.hba1c)
 gam.plot(gam.hba1c)
 ```
 
-Used a generalized additive model with a splined term for BMI. The EDF for this was `r gam.edf(gam.hba1c)`, where $edf > 1$ suggests nonlinearity, this was a better model fit based on the AIC.
+`r gam.nonlinearity.sentence(gam.hba1c, lm.hba1c)`
 
 ### ALT
  
@@ -426,7 +519,7 @@ gam.terms.table(gam.alt)
 gam.plot(gam.alt)
 ```
 
-Used a generalized additive model with a splined term for BMI. The EDF for this was `r gam.edf(gam.alt)`, where $edf > 1$ suggests nonlinearity, this was a better model fit based on the AIC.
+`r gam.nonlinearity.sentence(gam.alt, lm.alt)`
 
 ### LDL Cholesterol
  
@@ -508,7 +601,7 @@ gam.terms.table(gam.ldl)
 gam.plot(gam.ldl)
 ```
 
-Used a generalized additive model with a splined term for BMI. The EDF for this was `r gam.edf(gam.ldl)`, where $edf > 1$ suggests nonlinearity, this was a better model fit based on the AIC.
+`r gam.nonlinearity.sentence(gam.ldl, lm.ldl)`
 
 
 ## Session Information
