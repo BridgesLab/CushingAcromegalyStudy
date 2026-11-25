@@ -1,0 +1,415 @@
+---
+title: "Does CRF neutralisation reverse the adipocyte GR brake-release programme?"
+subtitle: "GSE317086 (Krumm et al. 2026, anti-CRF mesenteric fat RNA-seq) vs GSE236578 adipocyte TRAP-seq"
+author: "davebrid"
+date: today
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    code-fold: show
+    df-print: paged
+    embed-resources: true
+execute:
+  warning: false
+  message: false
+  cache: false
+---
+
+## Rationale
+
+Our adipocyte TRAP-seq (Hinte et al., GSE236578; AdipER-Cre NuTRAP eWAT, CHD vs HFD)
+shows an apparent **GR brake-release** signature on HFD:
+
+* `Fkbp5` **down** (LFC −1.29, padj 0.0098) despite elevated circulating GC
+* `Nr3c1` flat (LFC −0.30, ns) — receptor abundance unchanged
+* canonical GR targets **up**: `Cdkn1a` +4.14, `Lep` +2.01, `Angptl4` +1.95, `Sgk1` +1.77, `Dusp1` +1.13
+* `Hsd11b1` down (−0.93, p = 0.021) — not local GC regeneration
+
+Krumm et al. (JCI Insight 2026;11(22):e210525, doi:10.1172/jci.insight.210525) treat
+middle-aged DIO mice with an anti-CRF monoclonal (CTRND05), lowering circulating
+corticosterone, and report ↓`Fkbp5` / ↑`Nr3c1` across five tissues — which they
+interpret as *restored GR sensitivity* reversing HFD-induced **GC resistance**.
+
+Those two framings carry **opposite signs for `Fkbp5` under HFD**. This analysis
+settles the sign in their own adipose data and asks whether lowering GC drive
+reverses our brake-release programme.
+
+Hypotheses:
+
+* **H1 (sign test).** In HFD/IgG1 vs LFD/IgG1 fat, `Fkbp5` is *down* (our model:
+  sensitisation) rather than *up* (their model: resistance).
+* **H2 (reversal).** anti-CRF under HFD moves the GR-target score back toward LFD.
+* **H3 (coupling).** Across individual animals, `Fkbp5` is inversely correlated with
+  the GR-target score — the brake, not receptor abundance, tracks output.
+* **H4 (concordance).** The bulk-fat diet effect recapitulates the adipocyte-specific
+  TRAP-seq diet effect, i.e. bulk mesenteric fat is a usable proxy.
+
+> **QC finding, see @sec-purity.** These "mesenteric fat" libraries carry a large and
+> group-unbalanced **exocrine pancreas** fraction (median 20.6% of reads, range 0–33%),
+> with `Adipoq` at only ~285 CPM median. Every model below therefore carries a
+> logit-transformed pancreas-fraction covariate, and the purity term is itself
+> significant for the GR-target score (p = 0.008).
+
+```{r setup}
+library(DESeq2)
+library(dplyr)
+library(tidyr)
+library(tibble)
+library(readr)
+library(stringr)
+library(purrr)
+library(ggplot2)
+library(AnnotationDbi)
+library(org.Mm.eg.db)
+
+select <- dplyr::select      # AnnotationDbi masks dplyr::select (see MEMORY)
+rename <- dplyr::rename
+set.seed(1)
+
+counts_file <- "data/GSE317086_fat_counts.csv.gz"
+trap_file   <- "../snATACseq/GSE236575/results/rnaseq/deseq2/rnaseq_deseq2_results.txt"
+out_dir     <- "results"
+dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
+```
+
+## Gene sets
+
+```{r gene-sets}
+# brake + receptor
+hpa_genes <- c("Fkbp5", "Nr3c1", "Hsd11b1", "Hsd11b2", "Nr3c2", "Fkbp4", "Hsp90aa1")
+
+# canonical GR targets that are UP in our HFD adipocytes (the brake-release readout)
+gr_up_set <- c("Cdkn1a", "Lep", "Angptl4", "Sgk1", "Dusp1")
+
+# canonical GR targets that were FLAT in our data — negative controls for the score
+gr_flat_set <- c("Tsc22d3", "Per1", "Klf15", "Pnpla2", "Lipe")
+
+focus_genes <- unique(c(hpa_genes, gr_up_set, gr_flat_set, "Plin4", "Crhr1", "Crhr2", "Crh"))
+```
+
+## Load counts and build the design
+
+Sample names encode the full design: `fat_{DIET}_{TREAT}_{SEX}_{rep}`.
+
+```{r load-counts}
+cts_raw <- read_csv(counts_file, show_col_types = FALSE) |>
+  rename(ensembl = 1) |>
+  column_to_rownames("ensembl") |>
+  as.matrix()
+
+coldata <- tibble(sample = colnames(cts_raw)) |>
+  separate(sample, into = c("tissue", "diet", "treat", "sex", "rep"),
+           sep = "_", remove = FALSE) |>
+  mutate(
+    diet  = factor(diet,  levels = c("LFD", "HFD")),
+    treat = factor(treat, levels = c("IgG1", "antiCRF")),
+    sex   = factor(sex,   levels = c("M", "F")),
+    group = factor(paste(diet, treat, sep = "."),
+                   levels = c("LFD.IgG1", "LFD.antiCRF", "HFD.IgG1", "HFD.antiCRF"))
+  ) |>
+  column_to_rownames("sample")
+
+stopifnot(identical(rownames(coldata), colnames(cts_raw)))
+table(coldata$group, coldata$sex)
+```
+
+```{r annotate}
+# ENSEMBL -> symbol; collapse duplicate symbols by summing counts
+sym <- AnnotationDbi::mapIds(org.Mm.eg.db, keys = rownames(cts_raw),
+                             keytype = "ENSEMBL", column = "SYMBOL",
+                             multiVals = "first")
+
+keep <- !is.na(sym)
+cts_sym <- rowsum(cts_raw[keep, , drop = FALSE], group = sym[keep])
+
+cat(sprintf("%d ENSEMBL ids -> %d unique symbols\n", nrow(cts_raw), nrow(cts_sym)))
+setdiff(focus_genes, rownames(cts_sym))   # should be empty
+```
+
+## Tissue purity QC {#sec-purity}
+
+Mesenteric fat is dissected off the gut mesentery, adjacent to the pancreas. Before
+interpreting anything we quantify what is actually in these libraries.
+
+```{r purity}
+panc_panel <- c("Prss1","Prss2","Cela1","Cela2a","Cela3b","Cpa1","Cpb1","Ctrb1",
+                "Clps","Pnlip","Amy2a5","Try4","Try5","Sycn","Cel","Reg1","Reg2",
+                "Ins1","Ins2","Pnliprp1")
+panc_panel <- intersect(panc_panel, rownames(cts_sym))
+
+cpm  <- t(t(cts_sym) / colSums(cts_sym)) * 1e6
+panc_frac <- colSums(cpm[panc_panel, ]) / 1e6
+
+coldata$panc <- panc_frac[rownames(coldata)]
+# logit transform so the covariate is roughly linear in effect
+coldata$lp   <- log((coldata$panc + 0.001) / (1 - coldata$panc + 0.001))
+
+qc <- coldata |>
+  rownames_to_column("sample") |>
+  mutate(pancreas_pct = round(panc * 100, 1),
+         Adipoq_cpm   = round(cpm["Adipoq", sample]),
+         Lep_cpm      = round(cpm["Lep", sample]),
+         Fkbp5_cpm    = round(cpm["Fkbp5", sample], 1)) |>
+  select(sample, diet, treat, sex, pancreas_pct, Adipoq_cpm, Lep_cpm, Fkbp5_cpm) |>
+  arrange(desc(pancreas_pct)) |>
+  as_tibble()
+
+write_csv(qc, file.path(out_dir, "GSE317086_purity_qc.csv"))
+
+cat(sprintf("pancreas fraction: median %.1f%%, range %.1f-%.1f%%\n",
+            median(coldata$panc) * 100, min(coldata$panc) * 100, max(coldata$panc) * 100))
+cat(sprintf("Adipoq CPM: median %.0f, range %.0f-%.0f\n",
+            median(cpm["Adipoq", ]), min(cpm["Adipoq", ]), max(cpm["Adipoq", ])))
+cat(sprintf("spearman(pancreas fraction, Adipoq) = %.2f\n",
+            cor(coldata$panc, cpm["Adipoq", rownames(coldata)], method = "spearman")))
+cat("\nmedian pancreas %% by group (contamination is NOT balanced across groups):\n")
+print(round(tapply(coldata$panc * 100, paste(coldata$diet, coldata$treat, coldata$sex), median), 1))
+qc
+```
+
+Interpretation: a median fifth of each library is exocrine pancreas, `Adipoq` sits
+around 285 CPM (orders of magnitude below pure adipose), the two are almost perfectly
+anti-correlated (a dilution series), and the fraction differs ~10-fold across the
+groups being compared. **Purity must be modelled**, and these data cannot be read as a
+clean adipose — let alone adipocyte — signal.
+
+## DESeq2
+
+Sex and pancreas fraction are modelled as covariates (the paper stratified by sex
+throughout; we pool with a sex term for power, then sex-stratify as a sensitivity
+check).
+
+```{r deseq-pooled}
+dds <- DESeqDataSetFromMatrix(
+  countData = cts_sym,
+  colData   = coldata,
+  design    = ~ sex + lp + group
+)
+dds <- dds[rowSums(counts(dds) >= 10) >= 4, ]
+dds <- DESeq(dds, quiet = TRUE)
+cat(sprintf("%d genes retained, %d samples\n", nrow(dds), ncol(dds)))
+
+get_res <- function(dds, a, b, label) {
+  results(dds, contrast = c("group", a, b)) |>
+    as.data.frame() |>
+    rownames_to_column("gene") |>
+    mutate(contrast = label) |>
+    as_tibble()
+}
+
+res_all <- bind_rows(
+  get_res(dds, "HFD.IgG1",    "LFD.IgG1", "HFD effect (IgG1)"),
+  get_res(dds, "HFD.antiCRF", "HFD.IgG1", "anti-CRF in HFD"),
+  get_res(dds, "LFD.antiCRF", "LFD.IgG1", "anti-CRF in LFD"),
+  get_res(dds, "HFD.antiCRF", "LFD.IgG1", "HFD + anti-CRF vs LFD")
+)
+
+write_csv(res_all, file.path(out_dir, "GSE317086_fat_deseq2_contrasts.csv"))
+
+res_all |>
+  group_by(contrast) |>
+  summarise(tested  = sum(!is.na(padj)),
+            fdr_05  = sum(padj < 0.05, na.rm = TRUE),
+            up      = sum(padj < 0.05 & log2FoldChange > 0, na.rm = TRUE),
+            down    = sum(padj < 0.05 & log2FoldChange < 0, na.rm = TRUE),
+            .groups = "drop")
+```
+
+### Purity-restricted sensitivity check
+
+Only 10/41 samples have < 10% pancreas, and they are badly unbalanced across groups,
+so this is a direction check only — not a powered analysis.
+
+```{r purity-subset}
+sub_cd <- coldata[coldata$panc < 0.10, , drop = FALSE]
+table(sub_cd$group, sub_cd$sex)
+
+dds_sub <- DESeqDataSetFromMatrix(cts_sym[, rownames(sub_cd), drop = FALSE],
+                                  sub_cd, ~ sex + group)
+dds_sub <- dds_sub[rowSums(counts(dds_sub) >= 10) >= 3, ]
+dds_sub <- DESeq(dds_sub, quiet = TRUE)
+
+bind_rows(
+  get_res(dds_sub, "HFD.IgG1",    "LFD.IgG1", "HFD effect (IgG1)"),
+  get_res(dds_sub, "HFD.antiCRF", "HFD.IgG1", "anti-CRF in HFD")
+) |>
+  filter(gene %in% c("Fkbp5", "Nr3c1", gr_up_set)) |>
+  select(gene, contrast, log2FoldChange, padj) |>
+  arrange(gene, contrast)
+```
+
+### H1 — the sign test
+
+```{r h1-sign}
+h1 <- res_all |>
+  filter(gene %in% c(hpa_genes, gr_up_set, gr_flat_set)) |>
+  mutate(set = case_when(gene %in% gr_up_set   ~ "GR target (up in our HFD)",
+                         gene %in% gr_flat_set ~ "GR target (flat in our HFD)",
+                         TRUE                  ~ "brake / receptor")) |>
+  select(set, gene, contrast, log2FoldChange, padj) |>
+  pivot_wider(names_from = contrast, values_from = c(log2FoldChange, padj)) |>
+  arrange(set, gene)
+
+h1
+```
+
+```{r h1-fkbp5}
+res_all |>
+  filter(gene %in% c("Fkbp5", "Nr3c1")) |>
+  select(gene, contrast, baseMean, log2FoldChange, lfcSE, pvalue, padj) |>
+  arrange(gene, contrast)
+```
+
+### H2 — does anti-CRF reverse the GR-target score?
+
+Score = mean z-scored VST expression across `gr_up_set`.
+
+```{r h2-score}
+vsd <- vst(dds, blind = FALSE)
+vmat <- assay(vsd)
+
+zscore <- function(x) (x - mean(x)) / sd(x)
+
+score_tbl <- coldata |>
+  rownames_to_column("sample") |>
+  mutate(
+    gr_score  = colMeans(t(apply(vmat[gr_up_set, , drop = FALSE], 1, zscore))),
+    flat_score = colMeans(t(apply(vmat[gr_flat_set, , drop = FALSE], 1, zscore))),
+    fkbp5     = vmat["Fkbp5", sample],
+    nr3c1     = vmat["Nr3c1", sample]
+  ) |>
+  as_tibble()
+
+score_tbl |>
+  group_by(diet, treat) |>
+  summarise(n = n(),
+            gr_score  = mean(gr_score),
+            flat_score = mean(flat_score),
+            fkbp5     = mean(fkbp5),
+            pancreas  = round(mean(panc) * 100),
+            .groups = "drop")
+
+# diet x treatment on the score, purity-adjusted. The interaction term is the test:
+# does anti-CRF remove the HFD-induced GR-target signal specifically under HFD?
+summary(lm(gr_score ~ sex + lp + diet * treat, data = score_tbl))$coefficients
+
+# negative control: same model on GR targets that were FLAT in our TRAP data
+summary(lm(flat_score ~ sex + lp + diet * treat, data = score_tbl))$coefficients
+```
+
+```{r h2-plot, fig.width = 8, fig.height = 3.5}
+score_tbl |>
+  pivot_longer(c(gr_score, fkbp5), names_to = "measure", values_to = "value") |>
+  mutate(measure = recode(measure,
+                          gr_score = "GR-target score (z)",
+                          fkbp5    = "Fkbp5 (VST)")) |>
+  ggplot(aes(interaction(treat, diet), value, colour = treat)) +
+  geom_boxplot(outlier.shape = NA, width = 0.6) +
+  geom_point(aes(shape = sex), position = position_jitter(width = 0.12), size = 1.8) +
+  facet_wrap(~measure, scales = "free_y") +
+  labs(x = NULL, y = NULL, colour = NULL, shape = NULL) +
+  theme_bw() +
+  theme(axis.text.x = element_text(angle = 30, hjust = 1))
+```
+
+### H3 — is the brake coupled to output across animals?
+
+```{r h3-coupling}
+cor_tests <- score_tbl |>
+  group_by(diet) |>
+  summarise(
+    r_fkbp5 = cor(fkbp5, gr_score, method = "pearson"),
+    p_fkbp5 = cor.test(fkbp5, gr_score)$p.value,
+    r_nr3c1 = cor(nr3c1, gr_score, method = "pearson"),
+    p_nr3c1 = cor.test(nr3c1, gr_score)$p.value,
+    .groups = "drop"
+  )
+cor_tests
+
+# pooled, with sex, purity and diet partialled out
+summary(lm(gr_score ~ sex + lp + diet + fkbp5, data = score_tbl))$coefficients
+```
+
+```{r h3-plot, fig.width = 5, fig.height = 3.5}
+ggplot(score_tbl, aes(fkbp5, gr_score, colour = diet, shape = treat)) +
+  geom_point(size = 2) +
+  geom_smooth(method = "lm", se = FALSE, linewidth = 0.5) +
+  labs(x = "Fkbp5 (VST)", y = "GR-target score (z)") +
+  theme_bw()
+```
+
+### H4 — bulk mesenteric fat vs adipocyte TRAP-seq
+
+```{r h4-concordance}
+trap <- read.table(trap_file, header = TRUE, row.names = 1, sep = "\t") |>
+  rownames_to_column("gene") |>
+  as_tibble() |>
+  select(gene, trap_lfc = log2FoldChange, trap_padj = padj)
+
+diet_eff <- res_all |>
+  filter(contrast == "HFD effect (IgG1)") |>
+  select(gene, bulk_lfc = log2FoldChange, bulk_padj = padj)
+
+joined <- inner_join(diet_eff, trap, by = "gene") |>
+  filter(!is.na(bulk_lfc), !is.na(trap_lfc))
+
+# concordance at increasing stringency
+tiers <- list(
+  "all shared"        = joined,
+  "TRAP padj<0.05"    = filter(joined, trap_padj < 0.05),
+  "both padj<0.05"    = filter(joined, trap_padj < 0.05, bulk_padj < 0.05)
+)
+
+imap_dfr(tiers, function(d, nm) {
+  ct <- suppressWarnings(cor.test(d$bulk_lfc, d$trap_lfc, method = "spearman"))
+  tibble(set = nm, n = nrow(d), rho = unname(ct$estimate), p = ct$p.value)
+})
+```
+
+```{r h4-plot, fig.width = 5, fig.height = 4.5}
+joined |>
+  mutate(highlight = gene %in% c(hpa_genes, gr_up_set)) |>
+  ggplot(aes(trap_lfc, bulk_lfc)) +
+  geom_point(alpha = 0.15, size = 0.5, colour = "grey50") +
+  geom_point(data = ~ filter(.x, highlight), colour = "firebrick", size = 2) +
+  ggrepel::geom_text_repel(data = ~ filter(.x, highlight), aes(label = gene),
+                           size = 3, colour = "firebrick", max.overlaps = 20) +
+  geom_hline(yintercept = 0, linewidth = 0.3) +
+  geom_vline(xintercept = 0, linewidth = 0.3) +
+  geom_abline(slope = 1, intercept = 0, linetype = 2, linewidth = 0.3) +
+  labs(x = "adipocyte TRAP-seq HFD/CHD (log2FC)",
+       y = "bulk mesenteric fat HFD/LFD (log2FC)") +
+  theme_bw()
+```
+
+## Sex-stratified sensitivity check
+
+```{r sex-strat}
+run_sex <- function(which_sex) {
+  cd <- coldata[coldata$sex == which_sex, , drop = FALSE]
+  d <- DESeqDataSetFromMatrix(cts_sym[, rownames(cd), drop = FALSE], cd, ~ lp + group)
+  d <- d[rowSums(counts(d) >= 10) >= 3, ]
+  d <- DESeq(d, quiet = TRUE)
+  bind_rows(
+    get_res(d, "HFD.IgG1",    "LFD.IgG1", "HFD effect (IgG1)"),
+    get_res(d, "HFD.antiCRF", "HFD.IgG1", "anti-CRF in HFD")
+  ) |>
+    mutate(sex = which_sex)
+}
+
+res_sex <- map_dfr(c("M", "F"), run_sex)
+write_csv(res_sex, file.path(out_dir, "GSE317086_fat_deseq2_by_sex.csv"))
+
+res_sex |>
+  filter(gene %in% c("Fkbp5", "Nr3c1", gr_up_set)) |>
+  select(sex, gene, contrast, log2FoldChange, padj) |>
+  pivot_wider(names_from = contrast, values_from = c(log2FoldChange, padj)) |>
+  arrange(gene, sex)
+```
+
+## Session info
+
+```{r session}
+sessionInfo()
+```
