@@ -30,3 +30,16 @@ section 3 of `SUMMARY.md`.
 - `scripts/00-motif-threshold-calibration.R` — why FIMO replaced matchPWM
 - `scripts/01-gr-peaks-to-fasta.R`, `02-build-gene-sets.R`, `03-reversal-tests.R`
 - `results/fimo/` — cached FIMO scan, so it need not be rerun
+
+## Follow-up 2: the agonist-responsive test
+
+`CORT-AGONIST-TEST.md` tests the reversal against CORT-responsive gene sets from
+GSE153934 (Cushing syndrome mouse VAT, chronic corticosterone, 5W + 15W). The reversal
+is null (p = 0.19-0.81), so across three independent set definitions only the circular
+one was ever significant. The useful finding is the opposite direction: chronic GC
+excess desensitises (Nr3c1 down, Sgk1/Per1/Klf15 down, Fkbp5 not up) while HFD
+sensitises (Fkbp5 down, Nr3c1 flat, targets up) -- two distinct states, not a continuum.
+
+- `scripts/04-cort-responsive-sets.R`
+- `data/GSE153934/` — the authors' DESeq2 results, keyed by gene symbol
+- GSE153934 also has H3K27ac / H3K27me3 differential peaks, not yet analysed
