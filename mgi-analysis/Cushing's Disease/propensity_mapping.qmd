@@ -295,6 +295,18 @@ one.row.per.patient <- function(data) {
 normalise.emmean <- function(x) {
   x <- as.data.frame(x)
   names(x)[names(x) %in% c("response", "rate")] <- "emmean"
+
+  # emmeans names its confidence limits for the kind of inference it used:
+  # lower.CL/upper.CL when the test has finite degrees of freedom, and
+  # asymp.LCL/asymp.UCL when it is asymptotic.  A GLM, and especially a contrast
+  # of contrasts on one, gives the asymptotic form, so the names are normalised
+  # here rather than assumed -- referring to lower.CL directly failed with
+  # "object 'lower.CL' not found".
+  lo <- intersect(c("lower.CL", "asymp.LCL", "LCL", "lower"), names(x))[1]
+  hi <- intersect(c("upper.CL", "asymp.UCL", "UCL", "upper"), names(x))[1]
+  if (!is.na(lo)) names(x)[names(x) == lo] <- "lower.CL"
+  if (!is.na(hi)) names(x)[names(x) == hi] <- "upper.CL"
+
   x
 }
 
@@ -310,7 +322,7 @@ stratum.contrasts <- function(model, outcome) {
   contrast(emmeans(model, ~ Cushings | Obesity, regrid = "response"),
            method = "revpairwise") |>
     summary(infer = TRUE) |>
-    as.data.frame() |>
+    normalise.emmean() |>
     mutate(Outcome = outcome,
            Diff_CI = sprintf("%.2f (%.2f–%.2f)", estimate, lower.CL, upper.CL)) |>
     select(Outcome, Obesity, contrast, Diff_CI, p.value)
@@ -324,7 +336,7 @@ interaction.row <- function(model, outcome) {
 
   contrast(within.stratum, method = "revpairwise", by = NULL) |>
     summary(infer = TRUE) |>
-    as.data.frame() |>
+    normalise.emmean() |>
     mutate(Outcome        = outcome,
            term           = "Cushings:ObesityObese",
            std.error      = SE,
@@ -1059,27 +1071,36 @@ for (var in cat_vars) {
     ) %>%
     rename(Variable = !!sym(var))
 
+  # pivot_wider only creates a column for groups actually present in the data.
+  # With the matched samples now small, a whole group can be absent (no obese
+  # cases, say), which would make the across() below fail on a missing column.
+  group.cols <- c("Non_Obese_0", "Non_Obese_1", "Obese_0", "Obese_1")
+  for (gc in setdiff(group.cols, names(counts_df))) counts_df[[gc]] <- 0L
+
+  # Total for sorting, taken from the numeric counts BEFORE they are formatted.
+  # This previously formatted first and then parsed the numbers back out of the
+  # strings via sapply(); sapply() collapses to a plain vector when the table
+  # has a single row, and rowSums() then fails with "'x' must be an array of at
+  # least two dimensions".  One row occurs whenever GenderName or RaceEthnicity
+  # has only one level in the matched sample, which now happens.
+  counts_df <- counts_df %>%
+    mutate(total_count = rowSums(across(all_of(group.cols)), na.rm = TRUE))
+
   # Calculate group-wise (column-wise) percentages
   counts_df <- counts_df %>%
-    mutate(across(c(Non_Obese_0, Non_Obese_1, Obese_0, Obese_1),
+    mutate(across(all_of(group.cols),
                   ~ sprintf("%d (%.1f%%)", .x, .x / sum(.x, na.rm = TRUE) * 100),
-                  .names = "{.col}"))
-
-  # Calculate total count for sorting (sum of numeric part of formatted strings)
-  counts_df <- counts_df %>%
-    mutate(total_count = rowSums(
-      sapply(select(., Non_Obese_0, Non_Obese_1, Obese_0, Obese_1),
-             function(x) as.numeric(gsub(" .*", "", x)))
-    )) %>%
+                  .names = "{.col}")) %>%
     # Sort by total count in descending order
     arrange(desc(total_count)) %>%
     # Select desired columns
-    select(Variable, Non_Obese_0, Non_Obese_1, Obese_0, Obese_1)
+    select(Variable, all_of(group.cols))
 
-  # Compute chi-squared test p-value
+  # Compute chi-squared test p-value.  A degenerate contingency table (a single
+  # level in either dimension) is possible at these sample sizes, so a failure
+  # yields NA rather than stopping the render.
   cont_table <- table(master.data[[var]], master.data$group)
-  chi_test <- chisq.test(cont_table)
-  p_val <- chi_test$p.value
+  p_val <- tryCatch(chisq.test(cont_table)$p.value, error = function(e) NA_real_)
 
   # Add p-value to the first row
   counts_df <- counts_df %>%
