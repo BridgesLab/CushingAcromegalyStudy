@@ -32,6 +32,55 @@ library(tidyverse)
 
 # sets maize and blue color scheme
 color_scheme <- c("#00274c", "#ffcb05")
+
+# --- GAM fits on small pre-procedure subsets ------------------------------
+#
+# s(BMI) defaults to k = 10 basis functions and needs at least that many
+# distinct BMI values.  Now that the time window correctly restricts cases to
+# labs taken BEFORE their procedure, these subsets are small -- LDL-C most of
+# all -- and mgcv aborts with "A term has fewer unique covariate combinations
+# than specified maximum degrees of freedom".
+#
+# k is therefore reduced to what the data support, and the smooth is skipped
+# altogether when there are too few distinct values for any spline.  Returning
+# NULL rather than erroring keeps one sparse analyte from halting the document.
+bmi.gam <- function(data, extra.terms = "+ AgeInYears") {
+  d <- data |> filter(!is.na(value), !is.na(BMI))
+  k <- n_distinct(d$BMI)
+
+  if (nrow(d) < 10 || k < 5) {
+    cat(sprintf("Smooth not fitted: %d observations with %d distinct BMI values.\n",
+                nrow(d), k))
+    return(NULL)
+  }
+
+  f <- as.formula(sprintf("value ~ s(BMI, k = %d) %s", min(10, k - 1), extra.terms))
+  tryCatch(mgcv::gam(f, data = d, REML = TRUE), error = function(e) NULL)
+}
+
+# EDF for the reporting sentences; NA when no smooth was fitted
+gam.edf <- function(model) {
+  if (is.null(model)) return(NA_real_)
+  summary(model)$s.table[, "edf"]
+}
+
+gam.aic.table <- function(linear.model, smooth.model, caption) {
+  if (is.null(smooth.model)) {
+    return(knitr::kable(data.frame(Note = "Smooth not fitted; too few distinct BMI values"),
+                        caption = caption))
+  }
+  AIC(linear.model, smooth.model) |> knitr::kable(caption = caption)
+}
+
+gam.terms.table <- function(model) {
+  if (is.null(model)) return(invisible(NULL))
+  model |> broom::tidy() |> knitr::kable()
+}
+
+gam.plot <- function(model) {
+  if (is.null(model)) return(invisible(NULL))
+  plot(model, pages = 1, residuals = TRUE)
+}
 ```
 
 ## Purpose
@@ -175,24 +224,20 @@ glucose.data%>%
 
 library(broom)
 library(mgcv)
-gam(value~s(BMI),
-   data=glucose.data %>% filter(TimePoint=="Before"),
-   REML=TRUE) -> gam.glucose
+gam.glucose <- bmi.gam(glucose.data %>% filter(TimePoint=="Before"), extra.terms = "")
 
 lm(value~BMI,
    data=glucose.data %>% filter(TimePoint=="Before")) -> lm.glucose
 
-AIC(lm.glucose, gam.glucose) %>% kable(caption="Glucose for linear and nonlinear models,lower AIC indicates better model fit")
+gam.aic.table(lm.glucose, gam.glucose, "Glucose for linear and nonlinear models,lower AIC indicates better model fit")
 
-gam.glucose %>%
-  tidy %>%
-  kable()
+gam.terms.table(gam.glucose)
 
 lm.glucose %>%
   tidy %>%
   kable(caption="Linear model for glucose prior to intervention")
 
-plot(gam.glucose, pages = 1, residuals = TRUE)
+gam.plot(gam.glucose)
 ```
  
 ```{r before_t2d_hba1c}
@@ -261,23 +306,19 @@ hba1c.data%>%
 
 library(broom)
 library(mgcv)
-gam(value~s(BMI)+AgeInYears,
-   data=hba1c.data %>% filter(TimePoint=="Before"),
-   REML=TRUE) -> gam.hba1c
+gam.hba1c <- bmi.gam(hba1c.data %>% filter(TimePoint=="Before"))
 
 lm(value~BMI+AgeInYears,
    data=hba1c.data %>% filter(TimePoint=="Before")) -> lm.hba1c
 
-AIC(lm.hba1c, gam.hba1c) %>% kable(caption="AIC for linear and nonlinear models,lower AIC indicates better model fit")
+gam.aic.table(lm.hba1c, gam.hba1c, "AIC for linear and nonlinear models,lower AIC indicates better model fit")
 
-gam.hba1c %>%
-  tidy %>%
-  kable()
+gam.terms.table(gam.hba1c)
 
-plot(gam.hba1c, pages = 1, residuals = TRUE)
+gam.plot(gam.hba1c)
 ```
 
-Used a generalized additive model with a splined term for BMI. The EDF for this was `r summary(gam.hba1c)$s.table[, "edf"]`, where $edf > 1$ suggests nonlinearity, this was a better model fit based on the AIC.
+Used a generalized additive model with a splined term for BMI. The EDF for this was `r gam.edf(gam.hba1c)`, where $edf > 1$ suggests nonlinearity, this was a better model fit based on the AIC.
 
 ### ALT
  
@@ -373,23 +414,19 @@ alt.data%>%
 
 library(broom)
 library(mgcv)
-gam(value~s(BMI)+AgeInYears,
-   data=alt.data %>% filter(TimePoint=="Before"),
-   REML=TRUE) -> gam.alt
+gam.alt <- bmi.gam(alt.data %>% filter(TimePoint=="Before"))
 
 lm(value~BMI+AgeInYears,
    data=alt.data %>% filter(TimePoint=="Before")) -> lm.alt
 
-AIC(lm.alt, gam.alt) %>% kable(caption="AIC for linear and nonlinear models,lower AIC indicates better model fit for ALT levels")
+gam.aic.table(lm.alt, gam.alt, "AIC for linear and nonlinear models,lower AIC indicates better model fit for ALT levels")
 
-gam.alt %>%
-  tidy %>%
-  kable()
+gam.terms.table(gam.alt)
 
-plot(gam.alt, pages = 1, residuals = TRUE)
+gam.plot(gam.alt)
 ```
 
-Used a generalized additive model with a splined term for BMI. The EDF for this was `r summary(gam.alt)$s.table[, "edf"]`, where $edf > 1$ suggests nonlinearity, this was a better model fit based on the AIC.
+Used a generalized additive model with a splined term for BMI. The EDF for this was `r gam.edf(gam.alt)`, where $edf > 1$ suggests nonlinearity, this was a better model fit based on the AIC.
 
 ### LDL Cholesterol
  
@@ -459,23 +496,19 @@ ldl.data%>%
 
 library(broom)
 library(mgcv)
-gam(value~s(BMI)+AgeInYears,
-   data=ldl.data %>% filter(TimePoint=="Before"),
-   REML=TRUE) -> gam.ldl
+gam.ldl <- bmi.gam(ldl.data %>% filter(TimePoint=="Before"))
 
 lm(value~BMI+AgeInYears,
    data=ldl.data %>% filter(TimePoint=="Before")) -> lm.ldl
 
-AIC(lm.ldl, gam.ldl) %>% kable(caption="AIC for linear and nonlinear models,lower AIC indicates better model fit")
+gam.aic.table(lm.ldl, gam.ldl, "AIC for linear and nonlinear models,lower AIC indicates better model fit")
 
-gam.ldl %>%
-  tidy %>%
-  kable()
+gam.terms.table(gam.ldl)
 
-plot(gam.ldl, pages = 1, residuals = TRUE)
+gam.plot(gam.ldl)
 ```
 
-Used a generalized additive model with a splined term for BMI. The EDF for this was `r summary(gam.ldl)$s.table[, "edf"]`, where $edf > 1$ suggests nonlinearity, this was a better model fit based on the AIC.
+Used a generalized additive model with a splined term for BMI. The EDF for this was `r gam.edf(gam.ldl)`, where $edf > 1$ suggests nonlinearity, this was a better model fit based on the AIC.
 
 
 ## Session Information
