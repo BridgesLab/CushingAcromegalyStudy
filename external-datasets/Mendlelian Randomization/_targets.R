@@ -51,6 +51,9 @@ LDSC_BLOCKS <- cfg$methods$ldsc$n_blocks
 CFG_CAUSE   <- cfg$methods$cause
 CFG_APSS    <- cfg$methods$mrapss
 CFG_STEIGER <- cfg$steiger
+# CAUSE refits (config.yml cause_retry): pairs dropped from m_cause and fit in m_cause_retry.
+CAUSE_RETRY_IDS    <- unlist(cfg$cause_retry$assoc_ids)
+CAUSE_RETRY_N_ITER <- as.integer(cfg$cause_retry$n_iter)
 
 # ---- controllers: local workers always; Slurm on Great Lakes ---------------------------------
 local_ctl <- crew_controller_local(name = "local", workers = 2, seconds_idle = 60)
@@ -159,12 +162,28 @@ m_assoc <- tar_map(values = v_assoc, names = "assoc_id", unlist = FALSE,
                                           CFG_METH$presso_nboot, CFG_METH$grapple_loss, SEED),
              resources = heavy),
   tar_target(apss, run_apss(pair, assoc_id, exposure, outcome, CFG_APSS, LD_BFILE,
-                            resolve_plink2(PLINK2)), resources = heavy),
+                            resolve_plink2(PLINK2)), resources = heavy)
+)
+
+# CAUSE in its own map so pairs that need a refit (config.yml cause_retry) can be left out of it.
+# The command is unchanged, so the existing fits keep their hashes.
+m_cause <- tar_map(values = v_assoc |> dplyr::filter(!assoc_id %in% CAUSE_RETRY_IDS),
+                   names = "assoc_id", unlist = FALSE,
   tar_target(cause, run_cause(g_exp, g_out, assoc_id, exposure, outcome, hm3, n_exp, n_out, LD_BFILE,
                               resolve_plink2(PLINK2), CFG_CAUSE, CFG_METH$latent_flags, SEED),
              resources = heavy,
              # Mac: CAUSE cannot run (loo >= 2.10, TBB load error); record and continue.
              # Great Lakes: "continue", so one failed fit never cancels the other CAUSE jobs.
+             error = if (profile == "greatlakes") "continue" else "null")
+)
+
+# Pairs whose CAUSE parameter estimation did not converge: refit with more rounds (R/cause_retry.R).
+m_cause_retry <- tar_map(values = v_assoc |> dplyr::filter(assoc_id %in% CAUSE_RETRY_IDS),
+                         names = "assoc_id", unlist = FALSE,
+  tar_target(cause_retry, run_cause_retry(g_exp, g_out, assoc_id, exposure, outcome, hm3, n_exp, n_out,
+                                          LD_BFILE, resolve_plink2(PLINK2), CFG_CAUSE,
+                                          CFG_METH$latent_flags, SEED, CAUSE_RETRY_N_ITER),
+             resources = heavy,
              error = if (profile == "greatlakes") "continue" else "null")
 )
 
@@ -204,7 +223,7 @@ csvgz <- function(name, expr) tar_target_raw(paste0("csv_", name),
 t_tables <- list(
   tar_combine(classical_all, m_assoc[["classical"]], command = list(!!!.x)),
   tar_combine(apss_all, m_assoc[["apss"]], command = list(!!!.x)),
-  tar_combine(cause_all, m_assoc[["cause"]], command = list(!!!.x)),
+  tar_combine(cause_all, m_cause[["cause"]], m_cause_retry[["cause_retry"]], command = list(!!!.x)),
   tar_combine(med_all, m_mv[["med"]], command = list(!!!.x)),
   tar_combine(ldsc_all, t_ldsc[[1]][["ldsc"]], command = list(!!!.x)),
   tar_combine(scale_all, t_datasets[["scale"]], t_datasets_ext[["scale"]], command = dplyr::bind_rows(!!!.x)),
@@ -288,4 +307,5 @@ t_steiger <- list(
   csv("t2d_bmi_steiger_mrapss", quote(steiger_apss_t2d_bmi))
 )
 
-list(t_reference, t_datasets, t_datasets_ext, t_ldsc, m_assoc, m_mv, m_mv_ext, t_tables, t_steiger)
+list(t_reference, t_datasets, t_datasets_ext, t_ldsc, m_assoc, m_cause, m_cause_retry, m_mv, m_mv_ext,
+     t_tables, t_steiger)

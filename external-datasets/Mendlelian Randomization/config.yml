@@ -241,3 +241,11 @@ greatlakes:
     - "module load R gcc"
     # plink2 from ~/bin: the cluster's plink2 modules (2.00a4, Jan 2023) cannot --clump.
     - "export PLINK2_BIN=$HOME/bin/plink2"
+
+# ---- CAUSE refits (added 2026-11-28, R/cause_retry.R) ---------------------------------------
+# Pairs whose est_cause_params() did not converge in the default 20 rho/mixture rounds on Great
+# Lakes (neuroticism <-> MDD, rg ~ 0.7). They are refit with more rounds as cause_retry_* targets;
+# nothing else about the fit changes. Top level, not under methods:, so no other target rebuilds.
+cause_retry:
+  assoc_ids: [neuro__mdd, mdd__neuro]
+  n_iter: 100
