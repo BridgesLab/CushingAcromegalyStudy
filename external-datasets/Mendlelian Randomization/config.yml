@@ -65,7 +65,80 @@ datasets:
     covariates: "MRC-IEU pipeline (BOLT-LMM): sex + genotyping array; confirm"
     case_definition: null
 
+  # ---- Stage 7 outcome extension (added 2026-11-27, chosen with Dave) ---------------------------
+  # Grant outcomes beyond T2D. Overlap with UKB is accepted (Dave, 2026-11-27): the core methods
+  # model it through the LDSC intercepts, so the largest well-powered GWAS was preferred over a
+  # smaller UKB-free one. No MACE GWAS exists; CAD and stroke are its two components.
+  cad:
+    id: ebi-a-GCST005195
+    label: "Coronary artery disease (van der Harst 2017; CARDIoGRAMplusC4D + UKB)"
+    sample_size: 547261
+    type: binary
+    unit: "log-OR"
+    cohorts: [CARDIoGRAMplusC4D, UKB]
+    # The VCF has no AF field: MAF filters and the scale check cannot run, and palindromic SNPs
+    # are dropped at harmonisation (instruments.R align_to) rather than resolved by frequency.
+    case_definition: "122,733 cases / 424,528 controls (MACE component)"
+  stroke:
+    id: ebi-a-GCST005838
+    label: "Any stroke (Malik 2018; MEGASTROKE, European)"
+    sample_size: 446696
+    type: binary
+    unit: "log-OR"
+    cohorts: [MEGASTROKE]
+    case_definition: "40,585 cases / 406,111 controls (MACE component)"
+  htn:
+    id: ieu-b-5144
+    label: "Hypertension (Tang 2024; UKB)"
+    sample_size: 462826
+    type: binary
+    # OpenGWAS unit "beta_bolt": BOLT-LMM linear-model betas on the 0/1 scale. Converted to log-OR
+    # on read with beta / (mu (1 - mu)), mu = case fraction (Lloyd-Jones 2018 approximation; good
+    # for the small per-SNP effects used here). Z-based methods (MR-APSS, CAUSE) are unaffected.
+    unit: "log-OR (converted from BOLT linear scale)"
+    linear_to_logor_mu: 0.28883             # 133,680 / 462,826
+    cohorts: [UKB]
+    case_definition: "133,680 cases / 329,146 controls"
+  masld:
+    id: ebi-a-GCST90091033
+    label: "NAFLD/MASLD (Ghodsian 2021; UKB + FinnGen + eMERGE + EstBB)"
+    sample_size: 778614
+    type: binary
+    unit: "log-OR"
+    cohorts: [UKB, FinnGen, eMERGE, EstBB]
+    case_definition: "8,434 cases / 770,180 controls"
+  mdd:
+    id: ieu-b-102
+    label: "Major depression (Howard 2019; PGC + UKB, excluding 23andMe)"
+    sample_size: 500199                     # 170,756 cases + 329,443 controls (OpenGWAS N missing)
+    type: binary
+    unit: "log-OR"
+    cohorts: [PGC, UKB]
+    case_definition: "170,756 cases / 329,443 controls; positive control for the stress traits"
+  ebmd:
+    id: ebi-a-GCST006979
+    label: "Heel eBMD (Morris 2019; UKB ultrasound)"
+    sample_size: 426824
+    type: continuous
+    unit: "~SD (pre-run check 2026-11-27: implied sd 0.85)"
+    cohorts: [UKB]
+    case_definition: null
+  fracture:
+    id: ebi-a-GCST90038703
+    label: "Fractures (Donertas 2021; UKB)"
+    sample_size: 484598
+    type: binary
+    # Linear (0/1) scale like htn: pre-run check 2026-11-27 gave implied sd 0.133, against 0.134
+    # expected for linear and 7.5 for log-OR at mu = 0.0182. Converted on read.
+    unit: "log-OR (converted from linear scale)"
+    linear_to_logor_mu: 0.018250            # 8,844 / 484,598
+    cohorts: [UKB]
+    case_definition: "8,844 cases / 475,754 controls"
+
 stress_traits: [tense, neuro]                 # primary first
+# Outcomes of the Stage 7 extension: each gets BMI -> Y, stress -> Y (both traits) and the
+# BMI + stress MVMR, generated in _targets.R from this list (association_table / mvmr_table).
+extension_outcomes: [cad, stroke, htn, masld, mdd, ebmd, fracture]
 
 # ---- associations (univariable) ---------------------------------------------------------------
 # stage: which plan stage the row reports into. Every row gets the full method set.
@@ -82,6 +155,10 @@ associations:
   # not used by the Stage 5 decision.
   - {stage: 6, exposure: tense, outcome: bmi, note: "exploratory: stress -> obesity"}
   - {stage: 6, exposure: neuro, outcome: bmi, note: "exploratory: stress -> obesity"}
+  # Stage 7 rows (BMI -> Y, tense -> Y, neuro -> Y for every extension_outcomes entry) are added by
+  # association_table(). Stage 8: EXPLORATORY reverse direction for the positive control.
+  - {stage: 8, exposure: mdd,   outcome: tense, note: "exploratory: depression liability -> stress"}
+  - {stage: 8, exposure: mdd,   outcome: neuro, note: "exploratory: depression liability -> stress"}
 
 # ---- multivariable (Stage 3) ------------------------------------------------------------------
 mvmr:
@@ -112,6 +189,18 @@ equivalence:
   stress_direct_per_sd: 0.04879                # log(1.05)
   sensitivity_multipliers: [0.5, 1, 2]
   alpha: 0.05                                 # TOST: 90% interval inside (-bound, +bound)
+  # Stage 7 (outcome extension). Set 2026-11-27 BEFORE any extension outcome was analysed, by
+  # carrying the T2D anchors over:
+  #   indirect: 5% of that outcome's own total BMI -> Y effect (MRBEE point estimate), as for T2D,
+  #     with a floor so a near-null total does not produce a near-zero bound: log(1.01) for binary
+  #     outcomes, 0.01 SD for continuous.
+  #   stress direct | BMI: OR 1.05 per SD stress for binary outcomes (as for T2D); 0.05 SD of the
+  #     outcome per SD stress for continuous outcomes (R2 < 0.25%, the Stage 2 anchor).
+  ext_indirect_fraction: 0.05
+  ext_indirect_floor_binary: 0.00995          # log(1.01)
+  ext_indirect_floor_continuous: 0.01
+  ext_stress_direct_per_sd_binary: 0.04879    # log(1.05)
+  ext_stress_direct_per_sd_continuous: 0.05
 
 # ---- instruments and methods ------------------------------------------------------------------
 instruments:

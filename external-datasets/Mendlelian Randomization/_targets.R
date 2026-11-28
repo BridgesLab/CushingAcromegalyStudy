@@ -22,13 +22,24 @@ assoc   <- association_table(cfg)
 mvt     <- mvmr_table(cfg)
 profile <- Sys.getenv("PIPELINE_PROFILE", "local")
 
+# Stage 0-6 traits vs the Stage 7 outcome extension. The two get separate dataset maps so the
+# original targets keep their exact commands (adding outcomes rebuilds nothing already run).
+EXT_KEYS <- unlist(cfg$extension_outcomes)
+ds_orig  <- ds |> dplyr::filter(!key %in% EXT_KEYS)
+ds_ext   <- ds |> dplyr::filter(key %in% EXT_KEYS)
+
 CFG_QC   <- cfg$qc
 CFG_INST <- cfg$instruments$classical
 CFG_METH <- cfg$methods
-EQUIV    <- cfg$equivalence
+# EQUIV holds only the Stage 1-4 bounds (unchanged since 2026-10-07); EQUIV_EXT adds the Stage 7
+# ext_* entries, so adding them does not invalidate the Stage 3 mediation targets.
+EQUIV_EXT <- cfg$equivalence
+EQUIV    <- EQUIV_EXT[!startsWith(names(EQUIV_EXT), "ext_")]
 LD_BFILE <- cfg$paths$ld_bfile
 GWAS_DIR <- cfg$paths$gwas_dir
-RES_DIR  <- cfg$paths$results_dir
+# MR_RESULTS_DIR redirects the CSVs, e.g. a local preview (results_local/, gitignored) that must
+# not overwrite results/ from the Great Lakes run, whose CAUSE rows the Mac cannot reproduce.
+RES_DIR  <- Sys.getenv("MR_RESULTS_DIR", cfg$paths$results_dir)
 HM3_PATH <- cfg$paths$hapmap3
 LDSC_DIR <- cfg$paths$ldscores
 PLINK2   <- cfg$paths$plink2
@@ -69,6 +80,10 @@ sym <- function(x) rlang::syms(x)
 traits <- ds$key
 pair_name <- function(a, b) { o <- traits[sort(match(c(a, b), traits))]; paste(o, collapse = "_") }
 pairs <- t(utils::combn(traits, 2))
+# Every pair among the Stage 0-6 traits (as before), plus only the extension pairs some
+# association or MVMR leg reads (needed_pairs, utils.R).
+pairs <- pairs[(!pairs[, 1] %in% EXT_KEYS & !pairs[, 2] %in% EXT_KEYS) |
+                 apply(pairs, 1, paste, collapse = "_") %in% needed_pairs(assoc, mvt, traits), , drop = FALSE]
 v_pairs <- tibble::tibble(pair = apply(pairs, 1, paste, collapse = "_"), k1 = pairs[, 1], k2 = pairs[, 2],
                           g1 = sym(paste0("gwas_", pairs[, 1])), g2 = sym(paste0("gwas_", pairs[, 2])),
                           n1 = ds$n[match(pairs[, 1], traits)], n2 = ds$n[match(pairs[, 2], traits)])
@@ -80,8 +95,8 @@ v_assoc <- assoc |>
                 pair = sym(paste0("ldsc_", purrr::map2_chr(exposure, outcome, pair_name)))) |>
   dplyr::select(assoc_id, exposure, outcome, n_exp, n_out, g_exp, g_out, inst, pair)
 
-v_mv <- mvt |>
-  dplyr::mutate(g_x = sym(paste0("gwas_", exposure)), g_m = sym(paste0("gwas_", mediator)),
+v_mv_all <- mvt |>
+  dplyr::mutate(type_y = ds$type[match(outcome, traits)],g_x = sym(paste0("gwas_", exposure)), g_m = sym(paste0("gwas_", mediator)),
                 g_y = sym(paste0("gwas_", outcome)),
                 i_x = sym(paste0("inst_", exposure)), i_m = sym(paste0("inst_", mediator)),
                 p_xm = sym(paste0("ldsc_", purrr::map2_chr(exposure, mediator, pair_name))),
@@ -91,6 +106,8 @@ v_mv <- mvt |>
                 cl_xm = sym(paste0("classical_", exposure, "__", mediator)),
                 sc_m = sym(paste0("scale_", mediator))) |>
   dplyr::rename(x = exposure, m = mediator, y = outcome)
+v_mv     <- v_mv_all |> dplyr::filter(stage == 3) |> dplyr::select(-stage, -type_y)
+v_mv_ext <- v_mv_all |> dplyr::filter(stage == 7) |> dplyr::select(-stage)
 
 # ---- Stage 0: reference data, datasets, scale checks, instruments, LDSC ---------------------
 t_reference <- list(
@@ -104,10 +121,21 @@ t_reference <- list(
 )
 
 t_datasets <- tar_map(
-  values = ds |> dplyr::select(key, id, n, type), names = "key", unlist = FALSE,
+  values = ds_orig |> dplyr::select(key, id, n, type), names = "key", unlist = FALSE,
   # Downloads need an OpenGWAS token: run these on the Mac and transfer (README).
   tar_target(gwas_file, fetch_opengwas_vcf(id, GWAS_DIR), format = "file", deployment = "main"),
   tar_target(gwas, load_gwas(gwas_file, key, n, ld_bim$SNP, CFG_QC)),
+  tar_target(gwas_qc, attr(gwas, "qc_log")),
+  tar_target(scale, scale_check(gwas, key, type)),
+  tar_target(inst, select_classical(gwas, key, CFG_INST, LD_BFILE, resolve_plink2(PLINK2))),
+  tar_target(inst_sum, instrument_summary(inst, key))
+)
+
+# Stage 7 outcomes: same steps; load_gwas_ext() also converts linear-scale binary betas to log-OR.
+t_datasets_ext <- tar_map(
+  values = ds_ext |> dplyr::select(key, id, n, type, mu = linear_to_logor_mu), names = "key", unlist = FALSE,
+  tar_target(gwas_file, fetch_opengwas_vcf(id, GWAS_DIR), format = "file", deployment = "main"),
+  tar_target(gwas, load_gwas_ext(gwas_file, key, n, ld_bim$SNP, CFG_QC, mu)),
   tar_target(gwas_qc, attr(gwas, "qc_log")),
   tar_target(scale, scale_check(gwas, key, type)),
   tar_target(inst, select_classical(gwas, key, CFG_INST, LD_BFILE, resolve_plink2(PLINK2))),
@@ -151,6 +179,19 @@ m_mv <- tar_map(values = v_mv, names = "id", unlist = FALSE,
              resources = heavy)
 )
 
+# ---- Stage 7: BMI + stress MVMR for each extension outcome ------------------------------------
+# Same analyse_mediation(); eqv carries that outcome's own bounds (ext_equiv, R/extension.R).
+m_mv_ext <- tar_map(values = v_mv_ext, names = "id", unlist = FALSE,
+  tar_target(R3, error_cor_matrix(list(p_xm, p_xy, p_my), c(x, m, y))),
+  tar_target(mvsel, mv_union(i_x, i_m, g_x, g_m, g_y, id, CFG_INST, LD_BFILE, resolve_plink2(PLINK2))),
+  tar_target(eqv, ext_equiv(cl_total, EQUIV_EXT, type_y)),
+  tar_target(med, analyse_mediation(mvsel, cl_total, cl_xm, R3,
+                                    list(id = id, exposure = x, mediator = m, outcome = y),
+                                    CFG_METH$mediation, eqv, CFG_METH$grapple_loss, SEED,
+                                    sd_m = sc_m$sd_y_hat),
+             resources = heavy)
+)
+
 # ---- tables and CSV outputs -------------------------------------------------------------------
 pluck_all <- function(x, field) dplyr::bind_rows(purrr::map(purrr::compact(x), field))
 csv <- function(name, expr) tar_target_raw(paste0("csv_", name),
@@ -166,15 +207,17 @@ t_tables <- list(
   tar_combine(cause_all, m_assoc[["cause"]], command = list(!!!.x)),
   tar_combine(med_all, m_mv[["med"]], command = list(!!!.x)),
   tar_combine(ldsc_all, t_ldsc[[1]][["ldsc"]], command = list(!!!.x)),
-  tar_combine(scale_all, t_datasets[["scale"]], command = dplyr::bind_rows(!!!.x)),
-  tar_combine(inst_sum_all, t_datasets[["inst_sum"]], command = dplyr::bind_rows(!!!.x)),
-  tar_combine(dataset_qc, t_datasets[["gwas_qc"]], command = dplyr::bind_rows(!!!.x)),
+  tar_combine(scale_all, t_datasets[["scale"]], t_datasets_ext[["scale"]], command = dplyr::bind_rows(!!!.x)),
+  tar_combine(inst_sum_all, t_datasets[["inst_sum"]], t_datasets_ext[["inst_sum"]], command = dplyr::bind_rows(!!!.x)),
+  tar_combine(dataset_qc, t_datasets[["gwas_qc"]], t_datasets_ext[["gwas_qc"]], command = dplyr::bind_rows(!!!.x)),
+  tar_combine(med_ext_all, m_mv_ext[["med"]], command = list(!!!.x)),
 
   tar_target(results_uv, assemble_uv(assoc, pluck_all(classical_all, "rows"), pluck_all(apss_all, "rows"),
                                      pluck_all(cause_all, "rows"))),
   tar_target(results_med, pluck_all(med_all, "rows")),
   tar_target(arms, arm_verdicts(results_uv, EQUIV)),
-  tar_target(fdr, fdr_table(results_uv, results_med)),
+  # Stage 1-6 FDR families exactly as before; Stages 7-8 are corrected separately (fdr_ext).
+  tar_target(fdr, fdr_table(results_uv |> dplyr::filter(stage <= 6), results_med)),
   tar_target(decision, decision_matrix(arms, results_med, STRESS, CFG_METH$mediation$cond_f_min)),
   tar_target(link, latent_link(results_uv, results_med)),
   tar_target(bound_sens, bound_sensitivity(results_uv, results_med, pluck_all(med_all, "draws"), EQUIV)),
@@ -183,7 +226,14 @@ t_tables <- list(
     dataset_qc |> dplyr::transmute(association = dataset, instrument_set = "dataset QC", step,
                                    n_after = as.integer(n_variants)),
     pluck_all(classical_all, "attrition"), pluck_all(apss_all, "attrition"),
-    pluck_all(cause_all, "attrition"), pluck_all(med_all, "attrition")) |> dplyr::distinct()),
+    pluck_all(cause_all, "attrition"), pluck_all(med_all, "attrition"),
+    pluck_all(med_ext_all, "attrition")) |> dplyr::distinct()),
+
+  # Stage 7 outcome extension
+  tar_target(results_med_ext, pluck_all(med_ext_all, "rows")),
+  tar_target(outcome_sum, outcome_summary(results_uv, results_med_ext, ds)),
+  tar_target(bound_sens_ext, bound_sensitivity_ext(results_med_ext, pluck_all(med_ext_all, "draws"), EQUIV_EXT)),
+  tar_target(fdr_ext, fdr_extension(results_uv, results_med_ext)),
   tar_target(versions, package_versions(), cue = tar_cue(mode = "always")),   # log the machine that ran it
   tar_target(datasets_log, ds |> dplyr::left_join(inst_sum_all, by = c("key" = "dataset")) |>
                              dplyr::left_join(scale_all |> dplyr::select(dataset, sd_y_hat, verdict),
@@ -215,7 +265,13 @@ t_tables <- list(
   csv("cause_elpd", quote(pluck_all(cause_all, "elpd"))),
   csvgz("cause_draws", quote(pluck_all(cause_all, "draws"))),
   csvgz("mediation_draws", quote(pluck_all(med_all, "draws"))),
-  csvgz("instrument_attrition", quote(attrition))
+  csvgz("instrument_attrition", quote(attrition)),
+  csv("results_mediation_extension", quote(results_med_ext)),
+  csv("outcome_summary", quote(outcome_sum)),
+  csv("bound_sensitivity_extension", quote(bound_sens_ext)),
+  csv("fdr_extension", quote(fdr_ext)),
+  csv("error_cor_mvmr_extension", quote(pluck_all(med_ext_all, "error_cor"))),
+  csvgz("mediation_draws_extension", quote(pluck_all(med_ext_all, "draws")))
 )
 
 # ---- Reverse direction with Steiger filtering (R/steiger.R) -----------------------------------
@@ -232,4 +288,4 @@ t_steiger <- list(
   csv("t2d_bmi_steiger_mrapss", quote(steiger_apss_t2d_bmi))
 )
 
-list(t_reference, t_datasets, t_ldsc, m_assoc, m_mv, t_tables, t_steiger)
+list(t_reference, t_datasets, t_datasets_ext, t_ldsc, m_assoc, m_mv, m_mv_ext, t_tables, t_steiger)

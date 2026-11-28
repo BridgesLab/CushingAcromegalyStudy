@@ -1,0 +1,149 @@
+---
+title: "Stage 7: BMI and stress → CAD, stroke, hypertension, MASLD, depression, bone"
+author: "Dave Bridges"
+date: today
+format:
+  html:
+    toc: true
+    code-fold: true
+    embed-resources: true
+execute:
+  echo: true
+  warning: false
+  message: false
+---
+
+This report covers the Stage 7 outcome extension, added 2026-11-27. Each grant outcome *Y* gets the T2D design:
+
+- BMI → *Y*;
+- tenseness and neuroticism → *Y*;
+- the BMI + stress MVMR, which splits BMI → *Y* into a direct part and a part through stress.
+
+Depression is the **positive control** for the stress traits. Neuroticism and MDD share most of their genetic liability, so a large neuroticism → MDD estimate is expected. CAUSE is the method that can separate a causal effect from shared liability.
+
+It reads `results/` by default. Set `MR_RESULTS_DIR=results_local` before rendering to read the local, no-CAUSE preview instead. CAUSE rows exist only after the Great Lakes run.
+
+**Scales.** MR-APSS and CAUSE are SD/SD, which is comparable across outcomes. MRBEE and the classical methods are log-OR per SD BMI for binary outcomes and SD per SD for eBMD. Stress betas are per raw unit: one tenseness category ≈ 0.61 SD, one neuroticism point ≈ 1/3.2 SD. Hypertension and fracture betas were converted from the BOLT linear scale to log-OR.
+
+**Bounds** were set 2026-11-27, before any of these outcomes was analysed:
+
+- indirect: 5% of that outcome's total BMI effect, with a floor of log(1.01), or 0.01 SD for eBMD;
+- stress direct | BMI: OR 1.05 per SD of stress, or 0.05 SD per SD for eBMD.
+
+```{r setup}
+library(dplyr)
+library(tidyr)
+library(readr)
+library(ggplot2)
+library(knitr)
+
+res_dir <- Sys.getenv("MR_RESULTS_DIR", "results")
+res <- function(f) read_csv(file.path(res_dir, f), show_col_types = FALSE)
+has <- function(f) file.exists(file.path(res_dir, f))
+
+ext <- c("cad", "stroke", "htn", "masld", "mdd", "ebmd", "fracture")
+lab <- c(bmi = "BMI", t2d = "T2D", tense = "Tenseness", neuro = "Neuroticism",
+         cad = "CAD", stroke = "Stroke", htn = "Hypertension", masld = "MASLD",
+         mdd = "Depression", ebmd = "Heel eBMD", fracture = "Fracture")
+
+uv  <- res("results_univariable.csv")
+med <- res("results_mediation_extension.csv")
+fmt_tab <- function(d) d |> mutate(across(where(is.numeric), \(x) signif(x, 3)))
+cat("Reading:", res_dir, "\n")
+```
+
+# Datasets
+
+```{r datasets}
+res("datasets.csv") |> filter(key %in% ext) |>
+  select(key, id, label, n, type, unit, any_of(c("n_instruments", "mean_F", "sd_y_hat", "verdict"))) |>
+  fmt_tab() |> kable(caption = "Extension outcomes, instrument counts and effect-scale check")
+```
+
+# BMI → each outcome
+
+These are on a common SD/SD scale (MR-APSS, CAUSE). T2D is shown for reference.
+
+```{r bmi-forest, fig.height=6, fig.width=8}
+uv |>
+  filter(exposure == "bmi", outcome %in% c("t2d", ext), method %in% c("MR-APSS", "CAUSE")) |>
+  mutate(outcome = factor(lab[outcome], rev(lab[c("t2d", ext)]))) |>
+  ggplot(aes(x = b, y = outcome, colour = method)) +
+  geom_vline(xintercept = 0, linetype = "dashed", colour = "grey50") +
+  geom_errorbarh(aes(xmin = ci_lo, xmax = ci_hi), height = 0.25,
+                 position = position_dodge(width = 0.5)) +
+  geom_point(size = 2.4, position = position_dodge(width = 0.5)) +
+  scale_colour_manual(values = c("MR-APSS" = "#1b6ca8", CAUSE = "#c0392b")) +
+  labs(x = "Effect of BMI (SD outcome per SD BMI)", y = NULL, colour = NULL) +
+  theme_classic(base_size = 12) + theme(legend.position = "bottom")
+```
+
+```{r bmi-table}
+uv |>
+  filter(exposure == "bmi", outcome %in% ext, method_class != "reference (assumes no overlap)" | method == "IVW-MRE") |>
+  transmute(outcome = lab[outcome], method, scale, est = sprintf("%.3f (%.3f, %.3f)", b, ci_lo, ci_hi),
+            p, n_snp, latent, fraction_latent) |>
+  fmt_tab() |> kable(caption = "BMI → outcome. CAUSE latent = shared-factor term q·η")
+```
+
+# Stress → each outcome
+
+```{r stress-forest, fig.height=7, fig.width=8}
+uv |>
+  filter(exposure %in% c("tense", "neuro"), outcome %in% c("t2d", ext), method %in% c("MR-APSS", "CAUSE")) |>
+  mutate(outcome = factor(lab[outcome], rev(lab[c("t2d", ext)])), exposure = lab[exposure]) |>
+  ggplot(aes(x = b, y = outcome, colour = method)) +
+  geom_vline(xintercept = 0, linetype = "dashed", colour = "grey50") +
+  geom_errorbarh(aes(xmin = ci_lo, xmax = ci_hi), height = 0.25,
+                 position = position_dodge(width = 0.5)) +
+  geom_point(size = 2.4, position = position_dodge(width = 0.5)) +
+  facet_wrap(~ exposure, scales = "free_x") +
+  scale_colour_manual(values = c("MR-APSS" = "#1b6ca8", CAUSE = "#c0392b")) +
+  labs(x = "Effect of stress trait (SD outcome per SD stress)", y = NULL, colour = NULL) +
+  theme_classic(base_size = 12) + theme(legend.position = "bottom")
+```
+
+# BMI + stress MVMR (MRBEE)
+
+There is one row per outcome × stress trait. A conditional F for stress ≤ 10 means the stress terms are limited by weak instruments, the same rule used at the Stage 5 T2D checkpoint.
+
+```{r mvmr}
+res("outcome_summary.csv") |>
+  mutate(outcome = lab[outcome], stress_trait = lab[stress_trait]) |>
+  select(outcome, stress_trait, bmi_y_MRBEE, mvmr_direct, mvmr_indirect, indirect_bound, indirect_verdict,
+         stress_direct_raw, stress_direct_bound_raw, stress_direct_verdict, cond_F_m, underpowered_stress) |>
+  fmt_tab() |> kable(caption = "MVMR per outcome: total, direct, indirect via stress, stress direct | BMI (raw stress units)")
+```
+
+```{r bounds}
+if (has("bound_sensitivity_extension.csv"))
+  res("bound_sensitivity_extension.csv") |>
+    select(term, test, multiplier, verdict) |>
+    pivot_wider(names_from = multiplier, values_from = verdict, names_prefix = "×") |>
+    kable(caption = "Verdicts at 0.5×, 1× and 2× each bound")
+```
+
+# Positive control: depression
+
+```{r mdd}
+uv |>
+  filter((exposure %in% c("tense", "neuro") & outcome == "mdd") | (exposure == "mdd"),
+         method %in% c("MR-APSS", "CAUSE", "MRBEE", "IVW-MRE")) |>
+  transmute(direction = paste(lab[exposure], "→", lab[outcome]), method, scale,
+            est = sprintf("%.3f (%.3f, %.3f)", b, ci_lo, ci_hi), p, n_snp, fraction_latent) |>
+  fmt_tab() |> kable(caption = "Stress ↔ depression, both directions (stage 8 rows are exploratory)")
+```
+
+# Multiplicity
+
+```{r fdr}
+res("fdr_extension.csv") |> filter(p_fdr < 0.05) |> fmt_tab() |>
+  kable(caption = "Tests with FDR < 0.05 (stage 7 family; stage 8 corrected separately)")
+```
+
+# LDSC
+
+```{r ldsc}
+res("ldsc_pairs.csv") |> fmt_tab() |>
+  kable(caption = "Cross-trait LDSC: rg and error correlations used by MRBEE/GRAPPLE/MVMR")
+```

@@ -5,6 +5,7 @@ This is a reproducible `targets` pipeline for:
 2. **Negative-control mediation**, BMI → stress → T2D. The working hypothesis is that stress is a modifier, not a mediator or common cause.
 3. **Stress → T2D**, including the direct effect conditional on BMI.
 4. A **STOP** at the Stage 5 review checkpoint, before any individual-level work.
+5. **Stage 7 outcome extension** (added 2026-11-27): the same design for the grant outcomes CAD, stroke, hypertension, MASLD, depression, heel eBMD and fractures. Report: `outcomes.qmd`.
 
 **Standalone.** All code is in this folder. Functions adapted from the lab's AD and calcium MR pipelines (`PrecisionNutrition`) are copied in, each with a provenance note, and are never sourced from there. Reference data and GWAS live in `data/cache/` (gitignored).
 
@@ -18,6 +19,22 @@ This is a reproducible `targets` pipeline for:
 | `neuro` | Neuroticism score (sensitivity) | ukb-b-4630 | 374,323 |
 
 BMI and T2D IDs were confirmed by Dave on 2026-10-07.
+
+**Stage 7 outcomes** were chosen with Dave on 2026-11-27. UKB overlap was accepted in favour of the largest well-powered GWAS, because the core methods model overlap. No MACE GWAS exists, so CAD and stroke stand in as its components.
+
+| Key | Trait | OpenGWAS ID | Cases / N | Note |
+|---|---|---|---|---|
+| `cad` | Coronary artery disease (van der Harst 2017) | ebi-a-GCST005195 | 122,733 / 547,261 | no AF field: palindromic SNPs dropped, no scale check |
+| `stroke` | Any stroke (Malik 2018, MEGASTROKE) | ebi-a-GCST005838 | 40,585 / 446,696 | no UKB |
+| `htn` | Hypertension (Tang 2024, UKB) | ieu-b-5144 | 133,680 / 462,826 | BOLT linear betas → log-OR |
+| `masld` | NAFLD/MASLD (Ghodsian 2021) | ebi-a-GCST90091033 | 8,434 / 778,614 | larger than Fairfield 2021 (UKB-only), which it contains |
+| `mdd` | Major depression (Howard 2019, excl. 23andMe) | ieu-b-102 | 170,756 / 500,199 | positive control for the stress traits |
+| `ebmd` | Heel eBMD (Morris 2019, UKB) | ebi-a-GCST006979 | 426,824 | ≈ per SD (implied SD 0.85) |
+| `fracture` | Fractures (Dönertaş 2021, UKB) | ebi-a-GCST90038703 | 8,844 / 484,598 | linear betas → log-OR |
+
+Linear-scale binary betas are converted with b / (μ(1 − μ)), where μ is the case fraction (Lloyd-Jones et al. 2018). The conversion is done in `load_gwas_ext()` (`R/extension.R`). It leaves z and p unchanged, so MR-APSS and CAUSE are unaffected.
+
+Stage 7 code lives in `R/extension.R` with its own target maps (`t_datasets_ext`, `m_mv_ext`). As a result, adding outcomes rebuilds nothing from Stages 0–6, including the Great Lakes CAUSE fits. To add another outcome, add a dataset entry and its key to `extension_outcomes` in `config.yml`.
 
 **Units.** OpenGWAS labels both stress traits "SD", but the empirical scale check (`results/scale_checks.csv`) gives an implied SD of 0.61 for tenseness and 3.20 for neuroticism. Their betas are therefore in raw category or score units. Classical, MRBEE and GRAPPLE estimates involving stress are per raw unit. MR-APSS and CAUSE work on z/√N, so they're unaffected. Sample overlap is expected: every dataset includes UKB. Overlap is handled with LDSC intercepts, not by cohort lists.
 
@@ -79,6 +96,16 @@ targets::tar_make(names = !starts_with("cause_"))       # everything except CAUS
 
 On the Mac, CAUSE targets fail with `error = "null"`. The rest of the pipeline completes, and the CAUSE rows stay empty.
 
+A local run would overwrite the tracked `results/`, whose CAUSE rows only Great Lakes can produce. So redirect a local preview:
+
+```bash
+MR_RESULTS_DIR=results_local Rscript -e 'targets::tar_make(names = !starts_with("cause_"))'
+```
+
+```bash
+MR_RESULTS_DIR=results_local quarto render outcomes.qmd
+```
+
 ### Great Lakes
 
 One-time setup:
@@ -129,6 +156,9 @@ quarto render decision_summary.qmd
 | `datasets.csv`, `scale_checks.csv`, `instrument_attrition.csv.gz` | dataset log, effect-scale check, every SNP dropped and why |
 | `cause_draws.csv.gz`, `mediation_draws.csv.gz`, `cause_elpd.csv` | posterior / Monte Carlo draws, kept for later Bayesian summaries |
 | `package_versions.csv`, `config_log.csv` | versions and the bounds used in the run |
+| `outcome_summary.csv` | Stage 7: one row per outcome × stress trait (BMI → Y, stress → Y, MVMR direct / indirect / stress direct, verdicts, conditional F) |
+| `results_mediation_extension.csv`, `mediation_draws_extension.csv.gz`, `error_cor_mvmr_extension.csv` | Stage 7 MVMR, same columns as the Stage 3 files |
+| `bound_sensitivity_extension.csv`, `fdr_extension.csv` | Stage 7 verdicts at 0.5× and 2× each outcome's bounds; BH-FDR for stage 7, and separately for stage 8 (depression → stress) |
 
 `renv.lock` pins the Mac's package versions. It was written with `renv::lockfile_create()`, so renv is not activated.
 

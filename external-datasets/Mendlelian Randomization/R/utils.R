@@ -8,19 +8,43 @@ dataset_table <- function(cfg) {
   imap(cfg$datasets, \(d, key) tibble(
     key = key, id = d$id, label = d$label, n = d$sample_size, type = d$type, unit = d$unit,
     cohorts = paste(d$cohorts, collapse = "+"), covariates = d$covariates %||% NA_character_,
-    case_definition = d$case_definition %||% NA_character_)) |>
+    case_definition = d$case_definition %||% NA_character_,
+    linear_to_logor_mu = d$linear_to_logor_mu %||% NA_real_)) |>
     bind_rows()
 }
 
+# Stage 7 (outcome extension): BMI and each stress trait -> every extension outcome.
+extension_assoc <- function(cfg) {
+  ys <- unlist(cfg$extension_outcomes); if (!length(ys)) return(tibble())
+  tidyr::expand_grid(outcome = ys, exposure = c("bmi", unlist(cfg$stress_traits))) |>
+    transmute(stage = 7L, exposure, outcome, note = "outcome extension")
+}
+
 association_table <- function(cfg) {
-  map(cfg$associations, \(a) tibble(stage = a$stage, exposure = a$exposure, outcome = a$outcome,
+  map(cfg$associations, \(a) tibble(stage = as.integer(a$stage), exposure = a$exposure, outcome = a$outcome,
                                     note = a$note %||% NA_character_)) |>
     bind_rows() |>
+    bind_rows(extension_assoc(cfg)) |>
     mutate(assoc_id = paste(exposure, outcome, sep = "__"))
 }
 
-mvmr_table <- function(cfg)
-  map(cfg$mvmr, as_tibble) |> bind_rows()
+# Stage 3 rows from config (stage 3) plus one BMI + stress MVMR per extension outcome (stage 7).
+mvmr_table <- function(cfg) {
+  base <- map(cfg$mvmr, as_tibble) |> bind_rows() |> mutate(stage = 3L)
+  ys <- unlist(cfg$extension_outcomes)
+  ext <- tidyr::expand_grid(outcome = ys, mediator = unlist(cfg$stress_traits)) |>
+    transmute(id = paste0("bmi_", mediator, "__", outcome), exposure = "bmi", mediator, outcome, stage = 7L)
+  bind_rows(base, ext)
+}
+
+# LDSC pairs the analyses actually read: every association, every MVMR leg, and bmi/t2d for the
+# ldsc_check target. Avoids running all choose(k, 2) pairs as traits are added.
+needed_pairs <- function(assoc, mvt, traits) {
+  pn <- function(a, b) { o <- traits[sort(match(c(a, b), traits))]; paste(o, collapse = "_") }
+  unique(c(purrr::map2_chr(assoc$exposure, assoc$outcome, pn),
+           purrr::map2_chr(mvt$exposure, mvt$mediator, pn), purrr::map2_chr(mvt$exposure, mvt$outcome, pn),
+           purrr::map2_chr(mvt$mediator, mvt$outcome, pn), pn("bmi", "t2d")))
+}
 
 # One attrition record. `snps` are the variants REMOVED at this step.
 attr_row <- function(assoc, set, step, n_after, snps = character())
