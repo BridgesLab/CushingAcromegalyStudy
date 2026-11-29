@@ -112,6 +112,22 @@ v_mv_all <- mvt |>
 v_mv     <- v_mv_all |> dplyr::filter(stage == 3) |> dplyr::select(-stage, -type_y)
 v_mv_ext <- v_mv_all |> dplyr::filter(stage == 7) |> dplyr::select(-stage)
 
+# Stage 9: stress -> BMI -> outcome (R/stress_bmi.R). Same MVMR legs with X = stress, M = BMI.
+CFG_SB <- cfg$stress_via_bmi
+v_sb <- sb_table(cfg) |>
+  dplyr::mutate(type_y = ds$type[match(outcome, traits)],
+                g_x = sym(paste0("gwas_", exposure)), g_m = sym(paste0("gwas_", mediator)),
+                g_y = sym(paste0("gwas_", outcome)),
+                i_x = sym(paste0("inst_", exposure)), i_m = sym(paste0("inst_", mediator)),
+                p_xm = sym(paste0("ldsc_", purrr::map2_chr(exposure, mediator, pair_name))),
+                p_xy = sym(paste0("ldsc_", purrr::map2_chr(exposure, outcome, pair_name))),
+                p_my = sym(paste0("ldsc_", purrr::map2_chr(mediator, outcome, pair_name))),
+                cl_total = sym(paste0("classical_", exposure, "__", outcome)),
+                cl_xm = sym(paste0("classical_", exposure, "__", mediator)),
+                cl_bmi_y = sym(paste0("classical_bmi__", outcome)),
+                sc_m = sym(paste0("scale_", mediator)), sc_x = sym(paste0("scale_", exposure))) |>
+  dplyr::rename(x = exposure, m = mediator, y = outcome)
+
 # ---- Stage 0: reference data, datasets, scale checks, instruments, LDSC ---------------------
 t_reference <- list(
   tar_target(config_file, "config.yml", format = "file"),
@@ -211,6 +227,19 @@ m_mv_ext <- tar_map(values = v_mv_ext, names = "id", unlist = FALSE,
              resources = heavy)
 )
 
+# ---- Stage 9: stress -> BMI -> outcome ---------------------------------------------------------
+m_mv_sb <- tar_map(values = v_sb, names = "id", unlist = FALSE,
+  tar_target(R3, error_cor_matrix(list(p_xm, p_xy, p_my), c(x, m, y))),
+  tar_target(mvsel, mv_union(i_x, i_m, g_x, g_m, g_y, id, CFG_INST, LD_BFILE, resolve_plink2(PLINK2))),
+  tar_target(eqv, sb_equiv(cl_bmi_y, CFG_SB, EQUIV_EXT, type_y, sc_x$sd_y_hat)),
+  tar_target(med, analyse_mediation(mvsel, cl_total, cl_xm, R3,
+                                    list(id = id, exposure = x, mediator = m, outcome = y),
+                                    CFG_METH$mediation, eqv, CFG_METH$grapple_loss, SEED,
+                                    sd_m = sc_m$sd_y_hat),
+             resources = heavy),
+  tar_target(sbrow, sb_row(med, eqv, sc_x$sd_y_hat, CFG_METH$mediation$cond_f_min))
+)
+
 # ---- tables and CSV outputs -------------------------------------------------------------------
 pluck_all <- function(x, field) dplyr::bind_rows(purrr::map(purrr::compact(x), field))
 csv <- function(name, expr) tar_target_raw(paste0("csv_", name),
@@ -307,5 +336,17 @@ t_steiger <- list(
   csv("t2d_bmi_steiger_mrapss", quote(steiger_apss_t2d_bmi))
 )
 
+# Stage 9 tables: separate CSVs, nothing here depends on CAUSE, so they can be built on the Mac.
+t_sb <- list(
+  tar_combine(sb_all, m_mv_sb[["med"]], command = list(!!!.x)),
+  tar_combine(sb_summary, m_mv_sb[["sbrow"]], command = dplyr::bind_rows(!!!.x)),
+  tar_target(sb_fdr, fdr_stress_bmi(sb_summary)),
+  csv("stress_bmi_summary", quote(sb_summary)),
+  csv("results_mediation_stress_bmi", quote(pluck_all(sb_all, "rows"))),
+  csv("fdr_stress_bmi", quote(sb_fdr)),
+  csv("error_cor_mvmr_stress_bmi", quote(pluck_all(sb_all, "error_cor"))),
+  csvgz("mediation_draws_stress_bmi", quote(pluck_all(sb_all, "draws") |> dplyr::filter(family == "MRBEE")))
+)
+
 list(t_reference, t_datasets, t_datasets_ext, t_ldsc, m_assoc, m_cause, m_cause_retry, m_mv, m_mv_ext,
-     t_tables, t_steiger)
+     m_mv_sb, t_tables, t_steiger, t_sb)

@@ -6,6 +6,7 @@ This is a reproducible `targets` pipeline for:
 3. **Stress → T2D**, including the direct effect conditional on BMI.
 4. A **STOP** at the Stage 5 review checkpoint, before any individual-level work.
 5. **Stage 7 outcome extension** (added 2026-11-27): the same design for the grant outcomes CAD, stroke, hypertension, MASLD, depression, heel eBMD and fractures. Report: `outcomes.qmd`.
+6. **Stage 9, stress → BMI → outcome** (added 2026-11-29): the reverse MVMR decomposition, with stress as the exposure and BMI as the mediator, for T2D and the Stage 7 outcomes (`R/stress_bmi.R`, config `stress_via_bmi`).
 
 **Standalone.** All code is in this folder. Functions adapted from the lab's AD and calcium MR pipelines (`PrecisionNutrition`) are copied in, each with a provenance note, and are never sourced from there. Reference data and GWAS live in `data/cache/` (gitignored).
 
@@ -159,6 +160,7 @@ quarto render decision_summary.qmd
 | `outcome_summary.csv` | Stage 7: one row per outcome × stress trait (BMI → Y, stress → Y, MVMR direct / indirect / stress direct, verdicts, conditional F) |
 | `results_mediation_extension.csv`, `mediation_draws_extension.csv.gz`, `error_cor_mvmr_extension.csv` | Stage 7 MVMR, same columns as the Stage 3 files |
 | `bound_sensitivity_extension.csv`, `fdr_extension.csv` | Stage 7 verdicts at 0.5× and 2× each outcome's bounds; BH-FDR for stage 7, and separately for stage 8 (depression → stress) |
+| `stress_bmi_summary.csv`, `results_mediation_stress_bmi.csv`, `fdr_stress_bmi.csv`, `mediation_draws_stress_bmi.csv.gz`, `error_cor_mvmr_stress_bmi.csv` | Stage 9: stress → BMI → Y per SD of stress (total, direct \| BMI, stress → BMI, BMI \| stress, indirect), verdicts at 0.5×/1×/2× the bound, its own BH-FDR family |
 
 `renv.lock` pins the Mac's package versions. It was written with `renv::lockfile_create()`, so renv is not activated.
 

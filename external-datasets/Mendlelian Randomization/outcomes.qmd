@@ -23,7 +23,7 @@ Depression is the **positive control** for the stress traits. Neuroticism and MD
 
 It reads `results/` by default. Set `MR_RESULTS_DIR=results_local` before rendering to read the local, no-CAUSE preview instead. CAUSE rows exist only after the Great Lakes run.
 
-**Scales.** MR-APSS and CAUSE are SD/SD, which is comparable across outcomes. MRBEE and the classical methods are log-OR per SD BMI for binary outcomes and SD per SD for eBMD. Stress betas are per raw unit: one tenseness category ≈ 0.61 SD, one neuroticism point ≈ 1/3.2 SD. Hypertension and fracture betas were converted from the BOLT linear scale to log-OR.
+**Scales.** MR-APSS and CAUSE are SD/SD, which is comparable across outcomes. MRBEE and the classical methods are log-OR per SD BMI for binary outcomes and SD per SD for eBMD. Stress betas are per raw unit. The implied SD is 0.61 categories for tenseness and 3.2 points for neuroticism, so one tenseness category ≈ 1.6 SD and one neuroticism point ≈ 0.31 SD; multiply a per-unit estimate by 0.61 or 3.2 to get it per SD. Hypertension and fracture betas were converted from the BOLT linear scale to log-OR.
 
 **Bounds** were set 2026-11-27, before any of these outcomes was analysed:
 

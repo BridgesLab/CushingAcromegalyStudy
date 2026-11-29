@@ -195,6 +195,40 @@ The positive control worked: neuroticism is strongly linked to MDD in every meth
 
 Obesity causes hypertension, CAD, stroke, MASLD, depression and higher BMD, and none of that runs through stress. Neuroticism has a separate effect on hypertension that survives CAUSE and FDR, and a consistent but weaker one on CAD, independent of BMI. Those two outcomes are where both independent paths exist, so they are the natural targets for individual-level tests of whether obesity *modifies* the stress effect (factorial or stratified MR). Neither summary-statistic method can test that interaction.
 
+## Stage 9: stress → BMI → outcome (added 2026-11-29)
+
+This is the reverse decomposition of the Stage 3/7 MVMR: stress is the exposure and BMI the mediator. It asks whether stress acts on disease by raising BMI. Code: `R/stress_bmi.R`. Results: `results/stress_bmi_summary.csv`, `fdr_stress_bmi.csv`. This stage was built on the Mac, because it needs no CAUSE. Estimates are per SD of stress, MRBEE.
+
+The **bound** is 0.05 × that outcome's BMI → Y effect: the effect a stress → BMI change at the Stage 2 "negligible" threshold (0.05 SD/SD) would carry. The Stage 7 floors apply. It is **not blind**, because a hand calculation of these products had been seen on 2026-11-28.
+
+| Outcome | Neuroticism → BMI → Y | Verdict at 1× / 2× bound | Neuroticism direct \| BMI |
+|---|---|---|---|
+| CAD | −0.003 (−0.039, 0.032) | inconclusive / equivalent | 0.43 (0.26, 0.61), detected |
+| Hypertension | −0.004 (−0.052, 0.044) | inconclusive / equivalent | 0.20 (0.04, 0.36), detected |
+| MASLD | −0.003 (−0.045, 0.036) | inconclusive / equivalent | 0.55 (0.27, 0.83), detected |
+| T2D | −0.008 (−0.096, 0.081) | inconclusive / equivalent | 0.23 (0.04, 0.42), detected |
+| Stroke | −0.002 (−0.020, 0.017) | inconclusive / equivalent | 0.12 (−0.04, 0.29) |
+| Depression | −0.001 (−0.009, 0.008) | equivalent / equivalent | 0.84 (0.70, 0.98), detected |
+| eBMD | −0.001 (−0.011, 0.009) | equivalent / equivalent | −0.04 (−0.12, 0.04) |
+| Fracture | −0.000 (−0.006, 0.004) | equivalent / equivalent | −0.08 (−0.33, 0.19) |
+
+- **Neuroticism does not act through BMI.** Every point estimate is about 0, because neuroticism → BMI is null (−0.007 SD/SD, 95% CI −0.087 to 0.071). The path is equivalent to null at 2× the bound for every outcome. At 1× it is equivalent only for depression, eBMD and fracture. For the cardiometabolic outcomes the neuroticism → BMI interval (±0.08) is wider than the 0.05 SD/SD arm threshold, so a small BMI-mediated path can't be excluded at the strict bound.
+- **Tenseness → BMI → Y is inconclusive everywhere** (p ≈ 0.10). The tenseness → BMI leg is 0.17 SD/SD (−0.03, 0.38), and conditional F for tenseness is 2.5–2.8. MRBEE's estimating equations did not converge for tenseness → MASLD and tenseness → T2D (warnings in the store).
+- **Neuroticism's direct effect given BMI** passes FDR (stage 9 family) for CAD, MASLD, depression and hypertension (FDR 0.049). Its conditional F is 6.7–7.7. These Monte Carlo p-values are floored at 1/10,000 draws.
+
+### All three frameworks together (neuroticism)
+
+| Outcome | Stress → Y (CAUSE) | BMI → stress → Y | Stress → BMI → Y |
+|---|---|---|---|
+| Hypertension | **causal** (γ 0.063, FDR 0.013) | equivalent to null | ≈ 0; equivalent at 2× |
+| CAD | borderline (γ 0.041, FDR 0.083) | equivalent to null | ≈ 0; equivalent at 2× |
+| MASLD | not supported by CAUSE | equivalent to null | ≈ 0; equivalent at 2× |
+| T2D | not established | equivalent to null | ≈ 0; equivalent at 2× |
+| Depression | causal / shared liability | inconclusive | equivalent to null |
+| Stroke, eBMD, fracture | null | equivalent to null | ≈ 0 |
+
+Neuroticism and obesity act through separate paths: neither mediates the other. That makes hypertension, and probably CAD, the place to test whether obesity *modifies* the effect of stress. Related literature is in `PAPERS.md`.
+
 ## Where things are
 
 | | |

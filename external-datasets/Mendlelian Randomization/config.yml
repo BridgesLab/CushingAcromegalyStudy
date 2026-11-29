@@ -249,3 +249,16 @@ greatlakes:
 cause_retry:
   assoc_ids: [neuro__mdd, mdd__neuro]
   n_iter: 100
+
+# ---- Stage 9: stress -> BMI -> outcome (added 2026-11-29, R/stress_bmi.R) -------------------
+# The reverse decomposition of the Stage 3/7 MVMR: stress is the exposure, BMI the mediator.
+# Bound on stress -> BMI -> Y, per SD of stress: max(indirect_arm_sd x |BMI -> Y| (MRBEE), floor),
+# i.e. the effect a stress -> BMI change of 0.05 SD/SD would carry (the Stage 2 arm threshold),
+# with the Stage 7 floors. NOT blind: set after a hand calculation of these products had been seen
+# on 2026-11-28 (anchored to the pre-existing Stage 2 threshold, not to the data). Own block, so
+# adding it rebuilds nothing from Stages 0-8.
+stress_via_bmi:
+  outcomes: [t2d, cad, stroke, htn, masld, mdd, ebmd, fracture]
+  indirect_arm_sd: 0.05
+  indirect_floor_binary: 0.00995          # log(1.01)
+  indirect_floor_continuous: 0.01
