@@ -1,22 +1,116 @@
 stage,test,method,term,p,fdr_family,p_fdr
-8,mdd -> neuro,IVW-FE,univariable,7.48114193214018e-165,exploratory reverse (stage 8),1.3466055477852323e-163
-8,mdd -> tense,IVW-FE,univariable,3.1318547055277984e-80,exploratory reverse (stage 8),2.8186692349750186e-79
-8,mdd -> neuro,IVW-MRE,univariable,1.5661899210972804e-43,exploratory reverse (stage 8),9.397139526583682e-43
-8,mdd -> neuro,MRBEE,univariable,7.251828089145649e-39,exploratory reverse (stage 8),3.263322640115542e-38
-8,mdd -> tense,IVW-MRE,univariable,3.6022653173766314e-36,exploratory reverse (stage 8),1.2968155142555874e-35
-8,mdd -> tense,MRBEE,univariable,1.5136750123062635e-34,exploratory reverse (stage 8),4.5410250369187905e-34
-8,mdd -> neuro,Weighted median,univariable,3.542181113272187e-29,exploratory reverse (stage 8),9.108465719842768e-29
-8,mdd -> tense,MR-APSS,univariable,2.9094e-26,exploratory reverse (stage 8),6.54615e-26
-8,mdd -> neuro,MR-APSS,univariable,8.7967e-26,exploratory reverse (stage 8),1.75934e-25
-8,mdd -> tense,Weighted median,univariable,1.549541251452373e-23,exploratory reverse (stage 8),2.789174252614272e-23
-8,mdd -> neuro,MR-PRESSO,univariable,7.76401795575947e-20,exploratory reverse (stage 8),1.2704756654879132e-19
-8,mdd -> tense,MR-PRESSO,univariable,3.81152570968669e-16,exploratory reverse (stage 8),5.717288564530035e-16
-8,mdd -> neuro,Weighted mode,univariable,2.1120161449770374e-7,exploratory reverse (stage 8),2.9243300468912824e-7
-8,mdd -> tense,Weighted mode,univariable,1.935246678968234e-5,exploratory reverse (stage 8),2.488174301530587e-5
-8,mdd -> tense,CAUSE,univariable,0.0011953780443081255,exploratory reverse (stage 8),0.0014344536531697505
-8,mdd -> neuro,CAUSE,univariable,0.0020989695795927427,exploratory reverse (stage 8),0.0023613407770418354
-8,mdd -> tense,MR-Egger,univariable,0.018730129181252837,exploratory reverse (stage 8),0.019831901486032415
-8,mdd -> neuro,MR-Egger,univariable,0.044217958710708265,exploratory reverse (stage 8),0.044217958710708265
+8,mdd -> neuro,IVW-FE,univariable,7.48114193214018e-165,exploratory reverse (stage 8),8.378878963997002e-163
+8,mdd -> tense,IVW-FE,univariable,3.1318547055277984e-80,exploratory reverse (stage 8),1.753838635095567e-78
+8,mdd -> neuro,IVW-MRE,univariable,1.5661899210972804e-43,exploratory reverse (stage 8),5.84710903876318e-42
+8,mdd -> neuro,MRBEE,univariable,7.251828089145649e-39,exploratory reverse (stage 8),2.0305118649607814e-37
+8,mdd -> tense,IVW-MRE,univariable,3.6022653173766314e-36,exploratory reverse (stage 8),8.069074310923654e-35
+8,mdd -> tense,MRBEE,univariable,1.5136750123062635e-34,exploratory reverse (stage 8),2.825526689638359e-33
+8,mdd -> neuro,Weighted median,univariable,3.542181113272187e-29,exploratory reverse (stage 8),5.6674897812355e-28
+8,mdd -> tense,MR-APSS,univariable,2.9094e-26,exploratory reverse (stage 8),4.07316e-25
+8,mdd -> neuro,MR-APSS,univariable,8.7967e-26,exploratory reverse (stage 8),1.0947004444444445e-24
+8,mdd -> tense,Weighted median,univariable,1.549541251452373e-23,exploratory reverse (stage 8),1.7354862016266578e-22
+8,mdd -> neuro,MR-PRESSO,univariable,7.76401795575947e-20,exploratory reverse (stage 8),7.90518191859146e-19
+8,mdd -> tense,MR-PRESSO,univariable,3.81152570968669e-16,exploratory reverse (stage 8),3.557423995707578e-15
+8,mdd -> neuro,Weighted mode,univariable,2.1120161449770374e-7,exploratory reverse (stage 8),1.819583140287909e-6
+8,htn -> neuro,IVW-FE,univariable,9.476897424415566e-6,exploratory reverse (stage 8),7.581517939532453e-5
+8,ebmd -> tense,IVW-FE,univariable,1.578838278982574e-5,exploratory reverse (stage 8),1.1788659149736554e-4
+8,mdd -> tense,Weighted mode,univariable,1.935246678968234e-5,exploratory reverse (stage 8),1.354672675277764e-4
+8,cad -> tense,IVW-FE,univariable,3.0266050254500307e-5,exploratory reverse (stage 8),1.9939986050023732e-4
+8,ebmd -> neuro,IVW-FE,univariable,1.350461462396076e-4,exploratory reverse (stage 8),8.402871321575584e-4
+8,ebmd -> tense,MR-PRESSO,univariable,3.82379960440498e-4,exploratory reverse (stage 8),0.0022540292404913563
+8,cad -> tense,MRBEE,univariable,5.80220779108985e-4,exploratory reverse (stage 8),0.003131842272191496
+8,ebmd -> tense,IVW-MRE,univariable,5.872204260359055e-4,exploratory reverse (stage 8),0.003131842272191496
+8,htn -> neuro,MR-PRESSO,univariable,7.89144678857822e-4,exploratory reverse (stage 8),0.004017463819639821
+8,ebmd -> tense,MRBEE,univariable,8.887808376262972e-4,exploratory reverse (stage 8),0.004327976252788926
+8,cad -> tense,IVW-MRE,univariable,0.0011270712916425802,exploratory reverse (stage 8),0.005259666027665375
+8,mdd -> tense,CAUSE,univariable,0.0011953780443081255,exploratory reverse (stage 8),0.005355293638500402
+8,ebmd -> tense,MR-APSS,univariable,0.0016472,exploratory reverse (stage 8),0.007095630769230769
+8,cad -> tense,MR-PRESSO,univariable,0.00185627848313802,exploratory reverse (stage 8),0.007700118152276231
+8,mdd -> neuro,CAUSE,univariable,0.0020989695795927427,exploratory reverse (stage 8),0.008395878318370971
+8,htn -> tense,IVW-FE,univariable,0.0021894268603426734,exploratory reverse (stage 8),0.008455717529599291
+8,htn -> neuro,Weighted median,univariable,0.002462856754796156,exploratory reverse (stage 8),0.008936551889041739
+8,htn -> tense,CAUSE,univariable,0.002480057330610288,exploratory reverse (stage 8),0.008936551889041739
+8,htn -> neuro,MRBEE,univariable,0.002553300539726211,exploratory reverse (stage 8),0.008936551889041739
+8,htn -> neuro,CAUSE,univariable,0.002761984878937611,exploratory reverse (stage 8),0.009374009286091285
+8,htn -> neuro,MR-APSS,univariable,0.0030506,exploratory reverse (stage 8),0.010049035294117646
+8,ebmd -> neuro,MR-APSS,univariable,0.0062764,exploratory reverse (stage 8),0.020084480000000002
+8,ebmd -> neuro,MR-PRESSO,univariable,0.00703098195157792,exploratory reverse (stage 8),0.021874166071575753
+8,ebmd -> neuro,IVW-MRE,univariable,0.00966511140041023,exploratory reverse (stage 8),0.028498523311284985
+8,htn -> neuro,IVW-MRE,univariable,0.009723834539152678,exploratory reverse (stage 8),0.028498523311284985
+8,ebmd -> tense,Weighted median,univariable,0.009923592938751022,exploratory reverse (stage 8),0.028498523311284985
+8,cad -> tense,Weighted median,univariable,0.010660231910440264,exploratory reverse (stage 8),0.029848649349232738
+8,htn -> tense,MR-APSS,univariable,0.011494,exploratory reverse (stage 8),0.031398243902439026
+8,ebmd -> neuro,MRBEE,univariable,0.012458711748400329,exploratory reverse (stage 8),0.03322323132906754
+8,cad -> tense,Weighted mode,univariable,0.01364299978942635,exploratory reverse (stage 8),0.03553525526548259
+8,masld -> neuro,MRBEE,univariable,0.015570845534061604,exploratory reverse (stage 8),0.03963487954124772
+8,mdd -> tense,MR-Egger,univariable,0.018730129181252837,exploratory reverse (stage 8),0.04661721040667373
+8,htn -> tense,IVW-MRE,univariable,0.02113189698528288,exploratory reverse (stage 8),0.05145157526851484
+8,cad -> neuro,IVW-FE,univariable,0.026657692408046267,exploratory reverse (stage 8),0.0635247138234294
+8,htn -> tense,MRBEE,univariable,0.03163985286746032,exploratory reverse (stage 8),0.07382632335740742
+8,cad -> neuro,MR-PRESSO,univariable,0.0331185155863759,exploratory reverse (stage 8),0.07569946419743062
+8,fracture -> tense,MR-APSS,univariable,0.038686,exploratory reverse (stage 8),0.08665664000000001
+8,cad -> tense,CAUSE,univariable,0.043502274794943833,exploratory reverse (stage 8),0.0934417240679118
+8,htn -> tense,MR-PRESSO,univariable,0.0441124590715507,exploratory reverse (stage 8),0.0934417240679118
+8,mdd -> neuro,MR-Egger,univariable,0.044217958710708265,exploratory reverse (stage 8),0.0934417240679118
+8,ebmd -> tense,Weighted mode,univariable,0.0479232123438093,exploratory reverse (stage 8),0.09939629226864151
+8,htn -> neuro,Weighted mode,univariable,0.05664099095960135,exploratory reverse (stage 8),0.11534165431773365
+8,masld -> tense,MRBEE,univariable,0.06467963465334844,exploratory reverse (stage 8),0.1293592693066969
+8,cad -> neuro,CAUSE,univariable,0.06610772434853548,exploratory reverse (stage 8),0.12989587942168376
+8,masld -> tense,IVW-FE,univariable,0.08934103376127091,exploratory reverse (stage 8),0.16959653866546343
+8,masld -> tense,IVW-MRE,univariable,0.08934103376127091,exploratory reverse (stage 8),0.16959653866546343
+8,stroke -> neuro,MR-PRESSO,univariable,0.0939225067879633,exploratory reverse (stage 8),0.1753220126708648
+8,masld -> tense,MR-PRESSO,univariable,0.108531719877683,exploratory reverse (stage 8),0.19927135452951633
+8,cad -> neuro,MRBEE,univariable,0.11586388912801789,exploratory reverse (stage 8),0.20930250939254844
+8,ebmd -> neuro,CAUSE,univariable,0.11847614835913883,exploratory reverse (stage 8),0.21062426374958013
+8,stroke -> neuro,Weighted median,univariable,0.12141217555340257,exploratory reverse (stage 8),0.2124713072184545
+8,masld -> tense,Weighted median,univariable,0.15008082168559886,exploratory reverse (stage 8),0.25860080044287803
+8,cad -> neuro,IVW-MRE,univariable,0.15767151539187985,exploratory reverse (stage 8),0.26756378369531125
+8,stroke -> neuro,IVW-FE,univariable,0.16220378011384823,exploratory reverse (stage 8),0.2711466175037463
+8,masld -> tense,MR-APSS,univariable,0.16647,exploratory reverse (stage 8),0.27418588235294117
+8,ebmd -> tense,CAUSE,univariable,0.1723673143819782,exploratory reverse (stage 8),0.279784626243211
+8,cad -> tense,MR-APSS,univariable,0.20588,exploratory reverse (stage 8),0.32940800000000003
+8,cad -> tense,MR-Egger,univariable,0.22559855766822562,exploratory reverse (stage 8),0.3558737811104404
+8,stroke -> neuro,MR-APSS,univariable,0.25909,exploratory reverse (stage 8),0.4030288888888889
+8,stroke -> neuro,Weighted mode,univariable,0.27159550921542774,exploratory reverse (stage 8),0.41669447989216307
+8,htn -> tense,Weighted median,univariable,0.28668256784420754,exploratory reverse (stage 8),0.4331964368338924
+8,stroke -> tense,MRBEE,univariable,0.29008689966555296,exploratory reverse (stage 8),0.4331964368338924
+8,masld -> tense,Weighted mode,univariable,0.34347694396674994,exploratory reverse (stage 8),0.5061765490036314
+8,stroke -> neuro,MR-Egger,univariable,0.3604223553686854,exploratory reverse (stage 8),0.5242506987180878
+8,stroke -> neuro,IVW-MRE,univariable,0.3788526912163254,exploratory reverse (stage 8),0.5439936079003647
+8,stroke -> tense,Weighted median,univariable,0.3900972005529327,exploratory reverse (stage 8),0.5530491957206134
+8,htn -> neuro,MR-Egger,univariable,0.4137657939504492,exploratory reverse (stage 8),0.5770492301493928
+8,stroke -> tense,MR-Egger,univariable,0.4173302468044716,exploratory reverse (stage 8),0.5770492301493928
+8,stroke -> neuro,MRBEE,univariable,0.4232204566101281,exploratory reverse (stage 8),0.5780572090284677
+8,ebmd -> neuro,Weighted mode,univariable,0.43611025061382436,exploratory reverse (stage 8),0.5867551146604486
+8,masld -> tense,CAUSE,univariable,0.44006633599533646,exploratory reverse (stage 8),0.5867551146604486
+8,masld -> tense,MR-Egger,univariable,0.4534508873202827,exploratory reverse (stage 8),0.5926701317970678
+8,ebmd -> neuro,Weighted median,univariable,0.4550859940584628,exploratory reverse (stage 8),0.5926701317970678
+8,stroke -> tense,Weighted mode,univariable,0.47465067641367653,exploratory reverse (stage 8),0.6043302172909956
+8,ebmd -> tense,MR-Egger,univariable,0.47483088501435367,exploratory reverse (stage 8),0.6043302172909956
+8,masld -> neuro,MR-Egger,univariable,0.5124390842326072,exploratory reverse (stage 8),0.6448671621803596
+8,cad -> neuro,MR-APSS,univariable,0.52103,exploratory reverse (stage 8),0.6483928888888889
+8,fracture -> neuro,MR-APSS,univariable,0.577,exploratory reverse (stage 8),0.7101538461538461
+8,cad -> neuro,Weighted mode,univariable,0.6010736530632866,exploratory reverse (stage 8),0.7317418385118273
+8,htn -> tense,Weighted mode,univariable,0.6438976428056208,exploratory reverse (stage 8),0.775446623593866
+8,masld -> neuro,Weighted median,univariable,0.7058664156561383,exploratory reverse (stage 8),0.8200960231717926
+8,masld -> neuro,MR-APSS,univariable,0.70655,exploratory reverse (stage 8),0.8200960231717926
+8,stroke -> tense,IVW-FE,univariable,0.7087466986966584,exploratory reverse (stage 8),0.8200960231717926
+8,ebmd -> neuro,MR-Egger,univariable,0.7102617343541419,exploratory reverse (stage 8),0.8200960231717926
+8,cad -> neuro,Weighted median,univariable,0.7355144459309426,exploratory reverse (stage 8),0.8405879382067916
+8,masld -> neuro,Weighted mode,univariable,0.758493274988981,exploratory reverse (stage 8),0.8492399891129581
+8,stroke -> tense,IVW-MRE,univariable,0.7619291737585197,exploratory reverse (stage 8),0.8492399891129581
+8,stroke -> tense,MR-PRESSO,univariable,0.765832490182221,exploratory reverse (stage 8),0.8492399891129581
+8,htn -> tense,MR-Egger,univariable,0.8414224551807236,exploratory reverse (stage 8),0.9239148527474612
+8,masld -> neuro,MR-PRESSO,univariable,0.879911757913147,exploratory reverse (stage 8),0.9567972513230336
+8,masld -> neuro,IVW-FE,univariable,0.9112223549837672,exploratory reverse (stage 8),0.9672843121414904
+8,masld -> neuro,IVW-MRE,univariable,0.9112223549837672,exploratory reverse (stage 8),0.9672843121414904
+8,masld -> neuro,CAUSE,univariable,0.9154655097053391,exploratory reverse (stage 8),0.9672843121414904
+8,stroke -> neuro,CAUSE,univariable,0.9667648156631221,exploratory reverse (stage 8),1
+8,cad -> neuro,MR-Egger,univariable,0.9693586038836521,exploratory reverse (stage 8),1
+8,stroke -> tense,MR-APSS,univariable,0.99008,exploratory reverse (stage 8),1
+8,fracture -> tense,CAUSE,univariable,0.9983320763573815,exploratory reverse (stage 8),1
+8,fracture -> neuro,CAUSE,univariable,0.9999302643637478,exploratory reverse (stage 8),1
+8,stroke -> tense,CAUSE,univariable,1,exploratory reverse (stage 8),1
 7,bmi -> htn,IVW-FE,univariable,0,outcome extension (stage 7),0
 7,neuro -> mdd,IVW-FE,univariable,2.246901622045417e-173,outcome extension (stage 7),3.0670207140919942e-171
 7,bmi -> htn,IVW-MRE,univariable,3.7813666149574678e-134,outcome extension (stage 7),3.4410436196112955e-132

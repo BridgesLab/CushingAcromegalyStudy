@@ -5,29 +5,29 @@ neuro_bmi__masld,neuro,masld,stress direct | BMI,1e-4,stress via BMI (stage 9),8
 neuro_bmi__mdd,neuro,mdd,stress direct | BMI,1e-4,stress via BMI (stage 9),8e-4
 tense_bmi__cad,tense,cad,stress direct | BMI,6e-4,stress via BMI (stage 9),0.0031999999999999997
 tense_bmi__htn,tense,htn,stress direct | BMI,6e-4,stress via BMI (stage 9),0.0031999999999999997
-neuro_bmi__htn,neuro,htn,stress direct | BMI,0.0108,stress via BMI (stage 9),0.04937142857142857
+neuro_bmi__htn,neuro,htn,stress direct | BMI,0.0104,stress via BMI (stage 9),0.04754285714285714
 neuro_bmi__t2d,neuro,t2d,stress direct | BMI,0.0158,stress via BMI (stage 9),0.0632
 tense_bmi__stroke,tense,stroke,stress direct | BMI,0.0312,stress via BMI (stage 9),0.11093333333333333
 tense_bmi__masld,tense,masld,stress -> BMI -> Y,0.0952,stress via BMI (stage 9),0.22869333333333333
-tense_bmi__t2d,tense,t2d,stress -> BMI -> Y,0.096,stress via BMI (stage 9),0.22869333333333333
 tense_bmi__cad,tense,cad,stress -> BMI -> Y,0.0968,stress via BMI (stage 9),0.22869333333333333
 tense_bmi__htn,tense,htn,stress -> BMI -> Y,0.0972,stress via BMI (stage 9),0.22869333333333333
+tense_bmi__t2d,tense,t2d,stress -> BMI -> Y,0.0994,stress via BMI (stage 9),0.22869333333333333
 tense_bmi__ebmd,tense,ebmd,stress -> BMI -> Y,0.1026,stress via BMI (stage 9),0.22869333333333333
 tense_bmi__stroke,tense,stroke,stress -> BMI -> Y,0.1072,stress via BMI (stage 9),0.22869333333333333
 tense_bmi__mdd,tense,mdd,stress -> BMI -> Y,0.128,stress via BMI (stage 9),0.24284444444444442
 neuro_bmi__stroke,neuro,stroke,stress direct | BMI,0.1362,stress via BMI (stage 9),0.24284444444444442
 tense_bmi__masld,tense,masld,stress direct | BMI,0.1366,stress via BMI (stage 9),0.24284444444444442
 neuro_bmi__ebmd,neuro,ebmd,stress direct | BMI,0.282,stress via BMI (stage 9),0.47494736842105256
-tense_bmi__t2d,tense,t2d,stress direct | BMI,0.3684,stress via BMI (stage 9),0.5894400000000001
+tense_bmi__t2d,tense,t2d,stress direct | BMI,0.368,stress via BMI (stage 9),0.5888
 neuro_bmi__fracture,neuro,fracture,stress direct | BMI,0.5604,stress via BMI (stage 9),0.8539428571428571
 tense_bmi__fracture,tense,fracture,stress -> BMI -> Y,0.6826,stress via BMI (stage 9),0.9337806451612902
 neuro_bmi__ebmd,neuro,ebmd,stress -> BMI -> Y,0.8416,stress via BMI (stage 9),0.9337806451612902
 neuro_bmi__mdd,neuro,mdd,stress -> BMI -> Y,0.8484,stress via BMI (stage 9),0.9337806451612902
 neuro_bmi__t2d,neuro,t2d,stress -> BMI -> Y,0.8556,stress via BMI (stage 9),0.9337806451612902
-neuro_bmi__cad,neuro,cad,stress -> BMI -> Y,0.8584,stress via BMI (stage 9),0.9337806451612902
 neuro_bmi__stroke,neuro,stroke,stress -> BMI -> Y,0.8612,stress via BMI (stage 9),0.9337806451612902
-neuro_bmi__htn,neuro,htn,stress -> BMI -> Y,0.8662,stress via BMI (stage 9),0.9337806451612902
-neuro_bmi__masld,neuro,masld,stress -> BMI -> Y,0.8668,stress via BMI (stage 9),0.9337806451612902
+neuro_bmi__cad,neuro,cad,stress -> BMI -> Y,0.8664,stress via BMI (stage 9),0.9337806451612902
+neuro_bmi__htn,neuro,htn,stress -> BMI -> Y,0.8664,stress via BMI (stage 9),0.9337806451612902
+neuro_bmi__masld,neuro,masld,stress -> BMI -> Y,0.8692,stress via BMI (stage 9),0.9337806451612902
 tense_bmi__ebmd,tense,ebmd,stress direct | BMI,0.8966,stress via BMI (stage 9),0.9337806451612902
 neuro_bmi__fracture,neuro,fracture,stress -> BMI -> Y,0.9046,stress via BMI (stage 9),0.9337806451612902
 tense_bmi__fracture,tense,fracture,stress direct | BMI,0.936,stress via BMI (stage 9),0.936
