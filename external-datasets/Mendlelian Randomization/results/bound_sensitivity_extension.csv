@@ -1,0 +1,85 @@
+term,test,multiplier,bound,verdict
+indirect via stress,bmi_tense__cad,0.5,0.011801577058779702,detected
+stress direct | BMI (raw units),bmi_tense__cad,0.5,0.03970236007191855,detected
+indirect via stress,bmi_tense__cad,1,0.023603154117559404,detected
+stress direct | BMI (raw units),bmi_tense__cad,1,0.0794047201438371,detected
+indirect via stress,bmi_tense__cad,2,0.04720630823511881,detected
+stress direct | BMI (raw units),bmi_tense__cad,2,0.1588094402876742,detected
+indirect via stress,bmi_neuro__cad,0.5,0.011801577058779702,inconclusive
+stress direct | BMI (raw units),bmi_neuro__cad,0.5,0.007618064631167676,detected
+indirect via stress,bmi_neuro__cad,1,0.023603154117559404,equivalent to null
+stress direct | BMI (raw units),bmi_neuro__cad,1,0.015236129262335352,detected
+indirect via stress,bmi_neuro__cad,2,0.04720630823511881,equivalent to null
+stress direct | BMI (raw units),bmi_neuro__cad,2,0.030472258524670705,detected
+indirect via stress,bmi_tense__stroke,0.5,0.005726765222778785,detected
+stress direct | BMI (raw units),bmi_tense__stroke,0.5,0.03970236007191855,detected
+indirect via stress,bmi_tense__stroke,1,0.01145353044555757,detected
+stress direct | BMI (raw units),bmi_tense__stroke,1,0.0794047201438371,detected
+indirect via stress,bmi_tense__stroke,2,0.02290706089111514,detected
+stress direct | BMI (raw units),bmi_tense__stroke,2,0.1588094402876742,detected
+indirect via stress,bmi_neuro__stroke,0.5,0.005726765222778785,inconclusive
+stress direct | BMI (raw units),bmi_neuro__stroke,0.5,0.007618064631167676,inconclusive
+indirect via stress,bmi_neuro__stroke,1,0.01145353044555757,equivalent to null
+stress direct | BMI (raw units),bmi_neuro__stroke,1,0.015236129262335352,inconclusive
+indirect via stress,bmi_neuro__stroke,2,0.02290706089111514,equivalent to null
+stress direct | BMI (raw units),bmi_neuro__stroke,2,0.030472258524670705,inconclusive
+indirect via stress,bmi_tense__htn,0.5,0.014989561098922992,detected
+stress direct | BMI (raw units),bmi_tense__htn,0.5,0.03970236007191855,detected
+indirect via stress,bmi_tense__htn,1,0.029979122197845983,detected
+stress direct | BMI (raw units),bmi_tense__htn,1,0.0794047201438371,detected
+indirect via stress,bmi_tense__htn,2,0.059958244395691966,detected but negligible (within bound)
+stress direct | BMI (raw units),bmi_tense__htn,2,0.1588094402876742,detected
+indirect via stress,bmi_neuro__htn,0.5,0.014989561098922992,equivalent to null
+stress direct | BMI (raw units),bmi_neuro__htn,0.5,0.007618064631167676,detected
+indirect via stress,bmi_neuro__htn,1,0.029979122197845983,equivalent to null
+stress direct | BMI (raw units),bmi_neuro__htn,1,0.015236129262335352,detected
+indirect via stress,bmi_neuro__htn,2,0.059958244395691966,equivalent to null
+stress direct | BMI (raw units),bmi_neuro__htn,2,0.030472258524670705,detected
+indirect via stress,bmi_tense__masld,0.5,0.0128236544350694,inconclusive
+stress direct | BMI (raw units),bmi_tense__masld,0.5,0.03970236007191855,inconclusive
+indirect via stress,bmi_tense__masld,1,0.0256473088701388,inconclusive
+stress direct | BMI (raw units),bmi_tense__masld,1,0.0794047201438371,inconclusive
+indirect via stress,bmi_tense__masld,2,0.0512946177402776,inconclusive
+stress direct | BMI (raw units),bmi_tense__masld,2,0.1588094402876742,inconclusive
+indirect via stress,bmi_neuro__masld,0.5,0.0128236544350694,inconclusive
+stress direct | BMI (raw units),bmi_neuro__masld,0.5,0.007618064631167676,detected
+indirect via stress,bmi_neuro__masld,1,0.0256473088701388,equivalent to null
+stress direct | BMI (raw units),bmi_neuro__masld,1,0.015236129262335352,detected
+indirect via stress,bmi_neuro__masld,2,0.0512946177402776,equivalent to null
+stress direct | BMI (raw units),bmi_neuro__masld,2,0.030472258524670705,detected
+indirect via stress,bmi_tense__mdd,0.5,0.004975,detected
+stress direct | BMI (raw units),bmi_tense__mdd,0.5,0.03970236007191855,detected
+indirect via stress,bmi_tense__mdd,1,0.00995,detected
+stress direct | BMI (raw units),bmi_tense__mdd,1,0.0794047201438371,detected
+indirect via stress,bmi_tense__mdd,2,0.0199,detected
+stress direct | BMI (raw units),bmi_tense__mdd,2,0.1588094402876742,detected
+indirect via stress,bmi_neuro__mdd,0.5,0.004975,inconclusive
+stress direct | BMI (raw units),bmi_neuro__mdd,0.5,0.007618064631167676,detected
+indirect via stress,bmi_neuro__mdd,1,0.00995,inconclusive
+stress direct | BMI (raw units),bmi_neuro__mdd,1,0.015236129262335352,detected
+indirect via stress,bmi_neuro__mdd,2,0.0199,inconclusive
+stress direct | BMI (raw units),bmi_neuro__mdd,2,0.030472258524670705,detected
+indirect via stress,bmi_tense__ebmd,0.5,0.005,inconclusive
+stress direct | BMI (raw units),bmi_tense__ebmd,0.5,0.04068698511161975,inconclusive
+indirect via stress,bmi_tense__ebmd,1,0.01,equivalent to null
+stress direct | BMI (raw units),bmi_tense__ebmd,1,0.0813739702232395,inconclusive
+indirect via stress,bmi_tense__ebmd,2,0.02,equivalent to null
+stress direct | BMI (raw units),bmi_tense__ebmd,2,0.162747940446479,inconclusive
+indirect via stress,bmi_neuro__ebmd,0.5,0.005,equivalent to null
+stress direct | BMI (raw units),bmi_neuro__ebmd,0.5,0.007806993883139657,inconclusive
+indirect via stress,bmi_neuro__ebmd,1,0.01,equivalent to null
+stress direct | BMI (raw units),bmi_neuro__ebmd,1,0.015613987766279314,inconclusive
+indirect via stress,bmi_neuro__ebmd,2,0.02,equivalent to null
+stress direct | BMI (raw units),bmi_neuro__ebmd,2,0.031227975532558627,inconclusive
+indirect via stress,bmi_tense__fracture,0.5,0.004975,inconclusive
+stress direct | BMI (raw units),bmi_tense__fracture,0.5,0.03970236007191855,inconclusive
+indirect via stress,bmi_tense__fracture,1,0.00995,inconclusive
+stress direct | BMI (raw units),bmi_tense__fracture,1,0.0794047201438371,inconclusive
+indirect via stress,bmi_tense__fracture,2,0.0199,inconclusive
+stress direct | BMI (raw units),bmi_tense__fracture,2,0.1588094402876742,inconclusive
+indirect via stress,bmi_neuro__fracture,0.5,0.004975,inconclusive
+stress direct | BMI (raw units),bmi_neuro__fracture,0.5,0.007618064631167676,inconclusive
+indirect via stress,bmi_neuro__fracture,1,0.00995,equivalent to null
+stress direct | BMI (raw units),bmi_neuro__fracture,1,0.015236129262335352,inconclusive
+indirect via stress,bmi_neuro__fracture,2,0.0199,equivalent to null
+stress direct | BMI (raw units),bmi_neuro__fracture,2,0.030472258524670705,inconclusive

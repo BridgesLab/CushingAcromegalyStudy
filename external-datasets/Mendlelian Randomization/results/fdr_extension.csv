@@ -1,0 +1,292 @@
+stage,test,method,term,p,fdr_family,p_fdr
+8,mdd -> neuro,IVW-FE,univariable,7.48114193214018e-165,exploratory reverse (stage 8),1.3466055477852323e-163
+8,mdd -> tense,IVW-FE,univariable,3.1318547055277984e-80,exploratory reverse (stage 8),2.8186692349750186e-79
+8,mdd -> neuro,IVW-MRE,univariable,1.5661899210972804e-43,exploratory reverse (stage 8),9.397139526583682e-43
+8,mdd -> neuro,MRBEE,univariable,7.251828089145649e-39,exploratory reverse (stage 8),3.263322640115542e-38
+8,mdd -> tense,IVW-MRE,univariable,3.6022653173766314e-36,exploratory reverse (stage 8),1.2968155142555874e-35
+8,mdd -> tense,MRBEE,univariable,1.5136750123062635e-34,exploratory reverse (stage 8),4.5410250369187905e-34
+8,mdd -> neuro,Weighted median,univariable,3.542181113272187e-29,exploratory reverse (stage 8),9.108465719842768e-29
+8,mdd -> tense,MR-APSS,univariable,2.9094e-26,exploratory reverse (stage 8),6.54615e-26
+8,mdd -> neuro,MR-APSS,univariable,8.7967e-26,exploratory reverse (stage 8),1.75934e-25
+8,mdd -> tense,Weighted median,univariable,1.549541251452373e-23,exploratory reverse (stage 8),2.789174252614272e-23
+8,mdd -> neuro,MR-PRESSO,univariable,7.76401795575947e-20,exploratory reverse (stage 8),1.2704756654879132e-19
+8,mdd -> tense,MR-PRESSO,univariable,3.81152570968669e-16,exploratory reverse (stage 8),5.717288564530035e-16
+8,mdd -> neuro,Weighted mode,univariable,2.1120161449770374e-7,exploratory reverse (stage 8),2.9243300468912824e-7
+8,mdd -> tense,Weighted mode,univariable,1.935246678968234e-5,exploratory reverse (stage 8),2.488174301530587e-5
+8,mdd -> tense,CAUSE,univariable,0.0011953780443081255,exploratory reverse (stage 8),0.0014344536531697505
+8,mdd -> neuro,CAUSE,univariable,0.0020989695795927427,exploratory reverse (stage 8),0.0023613407770418354
+8,mdd -> tense,MR-Egger,univariable,0.018730129181252837,exploratory reverse (stage 8),0.019831901486032415
+8,mdd -> neuro,MR-Egger,univariable,0.044217958710708265,exploratory reverse (stage 8),0.044217958710708265
+7,bmi -> htn,IVW-FE,univariable,0,outcome extension (stage 7),0
+7,neuro -> mdd,IVW-FE,univariable,2.246901622045417e-173,outcome extension (stage 7),3.0670207140919942e-171
+7,bmi -> htn,IVW-MRE,univariable,3.7813666149574678e-134,outcome extension (stage 7),3.4410436196112955e-132
+7,bmi -> htn,MRBEE,univariable,1.357584150817869e-118,outcome extension (stage 7),9.265511829331956e-117
+7,bmi -> htn,MR-PRESSO,univariable,1.85862003172107e-103,outcome extension (stage 7),1.0148065373197043e-101
+7,bmi -> cad,IVW-FE,univariable,6.175525665367779e-92,outcome extension (stage 7),2.809864177742339e-90
+7,bmi -> htn,Weighted median,univariable,7.989227440374865e-79,outcome extension (stage 7),3.1157987017461972e-77
+7,bmi -> ebmd,IVW-FE,univariable,1.509428454442274e-76,outcome extension (stage 7),5.15092460078426e-75
+7,neuro -> mdd,IVW-MRE,univariable,6.3137351422844825e-71,outcome extension (stage 7),1.9151663264929597e-69
+7,neuro -> mdd,MRBEE,univariable,1.1260662668486996e-61,outcome extension (stage 7),3.07416090849695e-60
+7,neuro -> mdd,Weighted median,univariable,3.6502708370269115e-49,outcome extension (stage 7),9.059308531894061e-48
+7,bmi -> cad,MR-PRESSO,univariable,6.09432189699865e-46,outcome extension (stage 7),1.386458231567193e-44
+7,bmi -> htn,MR-APSS,univariable,7.6847e-44,outcome extension (stage 7),1.613787e-42
+7,bmi -> cad,IVW-MRE,univariable,1.863583966381802e-43,outcome extension (stage 7),3.6339887344445136e-42
+7,bmi -> cad,MRBEE,univariable,4.450526250144011e-43,outcome extension (stage 7),8.0999577752621e-42
+7,tense -> mdd,IVW-FE,univariable,9.248860919125613e-40,outcome extension (stage 7),1.5780868943258075e-38
+7,neuro -> mdd,MR-PRESSO,univariable,5.75551010115683e-35,outcome extension (stage 7),9.242672103622439e-34
+7,neuro -> mdd,MR-APSS,univariable,6.1372e-33,outcome extension (stage 7),9.308086666666666e-32
+7,bmi -> cad,Weighted median,univariable,4.262153597653996e-27,outcome extension (stage 7),6.124041748208109e-26
+7,bmi -> ebmd,Weighted median,univariable,4.559232926366905e-27,outcome extension (stage 7),6.223352944490825e-26
+7,bmi -> ebmd,MR-PRESSO,univariable,1.1626810128861e-25,outcome extension (stage 7),1.51148531675193e-24
+7,bmi -> ebmd,Weighted mode,univariable,4.403885236730747e-25,outcome extension (stage 7),5.4648212255795175e-24
+7,bmi -> masld,IVW-FE,univariable,4.551091383648667e-24,outcome extension (stage 7),5.401947598852548e-23
+7,bmi -> htn,Weighted mode,univariable,1.6411856350963273e-19,outcome extension (stage 7),1.866848659922072e-18
+7,bmi -> stroke,IVW-FE,univariable,3.6491848638037035e-19,outcome extension (stage 7),3.964957795745232e-18
+7,bmi -> masld,IVW-MRE,univariable,3.776150281662126e-19,outcome extension (stage 7),3.964957795745232e-18
+7,bmi -> masld,MR-PRESSO,univariable,5.74814335402542e-18,outcome extension (stage 7),5.812011613514591e-17
+7,bmi -> mdd,IVW-FE,univariable,1.5869319420006606e-17,outcome extension (stage 7),1.547258643450644e-16
+7,neuro -> htn,IVW-FE,univariable,3.757811556697257e-17,outcome extension (stage 7),3.5375260516494865e-16
+7,bmi -> cad,MR-APSS,univariable,3.9243e-17,outcome extension (stage 7),3.5711129999999996e-16
+7,neuro -> ebmd,IVW-FE,univariable,9.368476748915949e-17,outcome extension (stage 7),8.250303717593723e-16
+7,bmi -> masld,MRBEE,univariable,1.3108765944061097e-16,outcome extension (stage 7),1.1183415946027123e-15
+7,bmi -> stroke,MR-PRESSO,univariable,1.03079155296314e-15,outcome extension (stage 7),8.527457392695069e-15
+7,tense -> mdd,IVW-MRE,univariable,1.1295546321664766e-15,outcome extension (stage 7),9.069659252395533e-15
+7,bmi -> htn,CAUSE,univariable,1.6641052339324885e-14,outcome extension (stage 7),1.298002082467341e-13
+7,bmi -> stroke,IVW-MRE,univariable,2.136742004599721e-14,outcome extension (stage 7),1.620362686821455e-13
+7,bmi -> stroke,MRBEE,univariable,3.5939101304376446e-14,outcome extension (stage 7),2.651722880025613e-13
+7,tense -> mdd,Weighted median,univariable,1.0697007009741078e-13,outcome extension (stage 7),7.684955035945564e-13
+7,bmi -> ebmd,MRBEE,univariable,8.690884896092318e-13,outcome extension (stage 7),6.083619427264623e-12
+7,tense -> mdd,MRBEE,univariable,1.970571932532183e-12,outcome extension (stage 7),1.344915343953215e-11
+7,tense -> mdd,MR-APSS,univariable,5.0738e-12,outcome extension (stage 7),3.378408292682927e-11
+7,bmi -> masld,Weighted median,univariable,6.413280091417535e-12,outcome extension (stage 7),4.168632059421398e-11
+7,neuro -> cad,IVW-FE,univariable,8.792583162615053e-12,outcome extension (stage 7),5.5822679148695567e-11
+7,bmi -> ebmd,IVW-MRE,univariable,9.408943643660634e-12,outcome extension (stage 7),5.837821851634893e-11
+7,bmi -> mdd,MR-PRESSO,univariable,1.10879543605038e-10,outcome extension (stage 7),6.726692312038972e-10
+7,neuro -> htn,MR-PRESSO,univariable,8.89051097308382e-10,outcome extension (stage 7),5.276324990547571e-9
+7,bmi -> stroke,MR-APSS,univariable,1.6071e-8,outcome extension (stage 7),9.33485744680851e-8
+7,bmi -> htn,MR-Egger,univariable,3.680892525636021e-8,outcome extension (stage 7),2.0935076239554868e-7
+7,bmi -> masld,MR-APSS,univariable,6.7511e-8,outcome extension (stage 7),3.761327142857143e-7
+7,bmi -> cad,Weighted mode,univariable,1.593429118685847e-7,outcome extension (stage 7),8.700122988024724e-7
+7,neuro -> htn,Weighted median,univariable,2.4476625561740105e-7,outcome extension (stage 7),1.3102193683049115e-6
+7,tense -> mdd,MR-PRESSO,univariable,3.84264459855651e-7,outcome extension (stage 7),1.999047825035215e-6
+7,bmi -> mdd,IVW-MRE,univariable,3.880935337980454e-7,outcome extension (stage 7),1.999047825035215e-6
+7,bmi -> stroke,Weighted median,univariable,1.3262236534174147e-6,outcome extension (stage 7),6.704797358943596e-6
+7,bmi -> ebmd,MR-Egger,univariable,2.6996497933796817e-6,outcome extension (stage 7),1.3400079883502784e-5
+7,bmi -> cad,CAUSE,univariable,3.4695845154257302e-6,outcome extension (stage 7),1.6914224512700434e-5
+7,neuro -> mdd,Weighted mode,univariable,4.494894169717155e-6,outcome extension (stage 7),2.152817733917164e-5
+7,bmi -> mdd,MRBEE,univariable,7.504582639974125e-6,outcome extension (stage 7),3.532329415022303e-5
+7,neuro -> cad,IVW-MRE,univariable,1.593913273122979e-5,outcome extension (stage 7),7.375225823094462e-5
+7,neuro -> cad,MRBEE,univariable,1.8111872286788458e-5,outcome extension (stage 7),8.240901890488748e-5
+7,neuro -> htn,MRBEE,univariable,3.018350760980114e-5,outcome extension (stage 7),1.3508356684386412e-4
+7,bmi -> ebmd,MR-APSS,univariable,4.2121e-5,outcome extension (stage 7),1.854682741935484e-4
+7,neuro -> cad,MR-PRESSO,univariable,7.45369096914872e-5,outcome extension (stage 7),2.84375e-4
+7,bmi -> mdd,Weighted median,univariable,8.711544225628609e-5,outcome extension (stage 7),2.84375e-4
+7,bmi_tense__cad,MRBEE,BMI direct | stress,1e-4,outcome extension (stage 7),2.84375e-4
+7,bmi_tense__cad,MV-IVW,BMI direct | stress,1e-4,outcome extension (stage 7),2.84375e-4
+7,bmi_tense__cad,MV-IVW,stress direct | BMI,1e-4,outcome extension (stage 7),2.84375e-4
+7,bmi_neuro__cad,MRBEE,BMI direct | stress,1e-4,outcome extension (stage 7),2.84375e-4
+7,bmi_neuro__cad,MRBEE,stress direct | BMI,1e-4,outcome extension (stage 7),2.84375e-4
+7,bmi_neuro__cad,MV-IVW,BMI direct | stress,1e-4,outcome extension (stage 7),2.84375e-4
+7,bmi_neuro__cad,MV-IVW,stress direct | BMI,1e-4,outcome extension (stage 7),2.84375e-4
+7,bmi_tense__stroke,MRBEE,BMI direct | stress,1e-4,outcome extension (stage 7),2.84375e-4
+7,bmi_tense__stroke,MV-IVW,BMI direct | stress,1e-4,outcome extension (stage 7),2.84375e-4
+7,bmi_neuro__stroke,MRBEE,BMI direct | stress,1e-4,outcome extension (stage 7),2.84375e-4
+7,bmi_neuro__stroke,MV-IVW,BMI direct | stress,1e-4,outcome extension (stage 7),2.84375e-4
+7,bmi_tense__htn,MRBEE,BMI direct | stress,1e-4,outcome extension (stage 7),2.84375e-4
+7,bmi_tense__htn,MV-IVW,BMI direct | stress,1e-4,outcome extension (stage 7),2.84375e-4
+7,bmi_tense__htn,MV-IVW,stress direct | BMI,1e-4,outcome extension (stage 7),2.84375e-4
+7,bmi_neuro__htn,MRBEE,BMI direct | stress,1e-4,outcome extension (stage 7),2.84375e-4
+7,bmi_neuro__htn,MV-IVW,BMI direct | stress,1e-4,outcome extension (stage 7),2.84375e-4
+7,bmi_tense__masld,MRBEE,BMI direct | stress,1e-4,outcome extension (stage 7),2.84375e-4
+7,bmi_tense__masld,MV-IVW,BMI direct | stress,1e-4,outcome extension (stage 7),2.84375e-4
+7,bmi_neuro__masld,MRBEE,BMI direct | stress,1e-4,outcome extension (stage 7),2.84375e-4
+7,bmi_neuro__masld,MRBEE,stress direct | BMI,1e-4,outcome extension (stage 7),2.84375e-4
+7,bmi_neuro__masld,MV-IVW,BMI direct | stress,1e-4,outcome extension (stage 7),2.84375e-4
+7,bmi_tense__mdd,MRBEE,stress direct | BMI,1e-4,outcome extension (stage 7),2.84375e-4
+7,bmi_tense__mdd,MRBEE,indirect via stress,1e-4,outcome extension (stage 7),2.84375e-4
+7,bmi_tense__mdd,MV-IVW,stress direct | BMI,1e-4,outcome extension (stage 7),2.84375e-4
+7,bmi_neuro__mdd,MRBEE,BMI direct | stress,1e-4,outcome extension (stage 7),2.84375e-4
+7,bmi_neuro__mdd,MRBEE,stress direct | BMI,1e-4,outcome extension (stage 7),2.84375e-4
+7,bmi_neuro__mdd,MV-IVW,BMI direct | stress,1e-4,outcome extension (stage 7),2.84375e-4
+7,bmi_neuro__mdd,MV-IVW,stress direct | BMI,1e-4,outcome extension (stage 7),2.84375e-4
+7,bmi_tense__ebmd,MRBEE,BMI direct | stress,1e-4,outcome extension (stage 7),2.84375e-4
+7,bmi_tense__ebmd,MV-IVW,BMI direct | stress,1e-4,outcome extension (stage 7),2.84375e-4
+7,bmi_neuro__ebmd,MRBEE,BMI direct | stress,1e-4,outcome extension (stage 7),2.84375e-4
+7,bmi_neuro__ebmd,MV-IVW,BMI direct | stress,1e-4,outcome extension (stage 7),2.84375e-4
+7,tense -> htn,IVW-FE,univariable,1.63034429647261e-4,outcome extension (stage 7),4.560920949140516e-4
+7,neuro -> htn,IVW-MRE,univariable,1.6372536740504417e-4,outcome extension (stage 7),4.560920949140516e-4
+7,bmi_tense__cad,MRBEE,stress direct | BMI,2e-4,outcome extension (stage 7),5.300970873786409e-4
+7,bmi_tense__cad,MV-IVW,indirect via stress,2e-4,outcome extension (stage 7),5.300970873786409e-4
+7,bmi_tense__htn,MRBEE,stress direct | BMI,2e-4,outcome extension (stage 7),5.300970873786409e-4
+7,bmi_tense__htn,MV-IVW,indirect via stress,2e-4,outcome extension (stage 7),5.300970873786409e-4
+7,bmi_tense__mdd,MV-IVW,indirect via stress,2e-4,outcome extension (stage 7),5.300970873786409e-4
+7,bmi -> mdd,MR-APSS,univariable,2.9044e-4,outcome extension (stage 7),7.62405e-4
+7,neuro -> cad,MR-APSS,univariable,2.9673e-4,outcome extension (stage 7),7.71498e-4
+7,bmi_tense__cad,MRBEE,indirect via stress,4e-4,outcome extension (stage 7),0.001011111111111111
+7,bmi_tense__htn,MRBEE,indirect via stress,4e-4,outcome extension (stage 7),0.001011111111111111
+7,bmi_neuro__masld,MV-IVW,stress direct | BMI,4e-4,outcome extension (stage 7),0.001011111111111111
+7,neuro -> htn,MR-APSS,univariable,5.3363e-4,outcome extension (stage 7),0.0013365228440366972
+7,bmi -> masld,MR-Egger,univariable,5.525229550669292e-4,outcome extension (stage 7),0.0013712615157570154
+7,bmi_neuro__htn,MV-IVW,stress direct | BMI,6e-4,outcome extension (stage 7),0.0014624999999999998
+7,bmi_tense__mdd,MV-IVW,BMI direct | stress,6e-4,outcome extension (stage 7),0.0014624999999999998
+7,bmi -> ebmd,CAUSE,univariable,8.878584886342455e-4,outcome extension (stage 7),0.002145003251302204
+7,neuro -> mdd,MR-Egger,univariable,0.0016629803062862764,outcome extension (stage 7),0.003982400207159241
+7,bmi_neuro__ebmd,MV-IVW,stress direct | BMI,0.0018,outcome extension (stage 7),0.00427304347826087
+7,bmi -> stroke,MR-Egger,univariable,0.00249675839407104,outcome extension (stage 7),0.005875991737770638
+7,tense -> mdd,Weighted mode,univariable,0.002638271009586746,outcome extension (stage 7),0.006155965689035741
+7,neuro -> ebmd,MR-Egger,univariable,0.002906681438799729,outcome extension (stage 7),0.006724779938918017
+7,tense -> htn,MRBEE,univariable,0.0031929404946061586,outcome extension (stage 7),0.007324981134684716
+7,neuro -> mdd,CAUSE,univariable,0.0034216338984340527,outcome extension (stage 7),0.00778421711893747
+7,bmi -> cad,MR-Egger,univariable,0.0035627818131335324,outcome extension (stage 7),0.008038342437896317
+7,bmi -> masld,Weighted mode,univariable,0.0036227986175589658,outcome extension (stage 7),0.00810675428355408
+7,tense -> htn,MR-PRESSO,univariable,0.0038254443306775,outcome extension (stage 7),0.008490620343698843
+7,neuro -> cad,Weighted median,univariable,0.003981663524446433,outcome extension (stage 7),0.00876608179172481
+7,bmi -> mdd,CAUSE,univariable,0.005134508937203711,outcome extension (stage 7),0.011213767518852905
+7,neuro -> ebmd,IVW-MRE,univariable,0.005697311283571841,outcome extension (stage 7),0.01234417444773899
+7,neuro -> htn,CAUSE,univariable,0.005847750496874652,outcome extension (stage 7),0.012570361304305356
+7,bmi -> stroke,CAUSE,univariable,0.0076937804360028604,outcome extension (stage 7),0.01640939108616235
+7,neuro -> htn,Weighted mode,univariable,0.008451476099363827,outcome extension (stage 7),0.01788568197772345
+7,neuro -> ebmd,MR-PRESSO,univariable,0.0106126588073303,outcome extension (stage 7),0.02228658349539363
+7,bmi -> stroke,Weighted mode,univariable,0.011788450852492171,outcome extension (stage 7),0.024566771623895898
+7,bmi -> mdd,Weighted mode,univariable,0.01345535446733187,outcome extension (stage 7),0.02782811946652728
+7,bmi_neuro__htn,MRBEE,stress direct | BMI,0.0138,outcome extension (stage 7),0.028326315789473686
+7,tense -> htn,IVW-MRE,univariable,0.014800853880545207,outcome extension (stage 7),0.03015397842827494
+7,bmi_tense__stroke,MV-IVW,stress direct | BMI,0.0154,outcome extension (stage 7),0.03114222222222222
+7,bmi_tense__stroke,MV-IVW,indirect via stress,0.0156,outcome extension (stage 7),0.03131470588235294
+7,bmi_tense__mdd,MRBEE,BMI direct | stress,0.0222,outcome extension (stage 7),0.044237956204379564
+7,neuro -> masld,IVW-FE,univariable,0.024766574960237847,outcome extension (stage 7),0.04899474611699226
+7,neuro -> masld,IVW-MRE,univariable,0.02506886069722344,outcome extension (stage 7),0.049235963815410067
+7,neuro -> masld,MR-PRESSO,univariable,0.0271549871122578,outcome extension (stage 7),0.052952224868902706
+7,neuro -> masld,MRBEE,univariable,0.03035087889645904,outcome extension (stage 7),0.05876446765059091
+7,bmi_tense__stroke,MRBEE,stress direct | BMI,0.031,outcome extension (stage 7),0.05956363636363636
+7,bmi_tense__stroke,MRBEE,indirect via stress,0.0312,outcome extension (stage 7),0.05956363636363636
+7,tense -> cad,IVW-FE,univariable,0.03232745836498025,outcome extension (stage 7),0.06128747315027506
+7,neuro -> masld,MR-APSS,univariable,0.040213,outcome extension (stage 7),0.0757113724137931
+7,neuro -> cad,CAUSE,univariable,0.04463775594827062,outcome extension (stage 7),0.08346648886217725
+7,tense -> ebmd,IVW-FE,univariable,0.05043604139255346,outcome extension (stage 7),0.09366693401474215
+7,tense -> ebmd,MR-PRESSO,univariable,0.0550828353365304,outcome extension (stage 7),0.10160550031670809
+7,tense -> htn,MR-APSS,univariable,0.058934,outcome extension (stage 7),0.10797974496644294
+7,neuro -> masld,Weighted median,univariable,0.06612419675112925,outcome extension (stage 7),0.12034603808705524
+7,tense -> ebmd,MR-APSS,univariable,0.071622,outcome extension (stage 7),0.12948878145695364
+7,neuro -> ebmd,Weighted median,univariable,0.07330163357013784,outcome extension (stage 7),0.13165359187268177
+7,neuro -> cad,MR-Egger,univariable,0.0749946062024538,outcome extension (stage 7),0.13381390518477052
+7,tense -> masld,MR-APSS,univariable,0.076716,outcome extension (stage 7),0.13599654545454545
+7,neuro -> ebmd,MRBEE,univariable,0.08935626153430111,outcome extension (stage 7),0.1573823187023497
+7,tense -> cad,CAUSE,univariable,0.09199350558889294,outcome extension (stage 7),0.16098863478056263
+7,bmi -> fracture,MR-Egger,univariable,0.09413048468800128,outcome extension (stage 7),0.16367912305620605
+7,tense -> htn,CAUSE,univariable,0.119105680995623,outcome extension (stage 7),0.20579652475826002
+7,tense -> masld,CAUSE,univariable,0.12256985831909722,outcome extension (stage 7),0.21014783752064942
+7,tense -> masld,MR-Egger,univariable,0.12316356777766999,outcome extension (stage 7),0.21014783752064942
+7,bmi_tense__masld,MV-IVW,stress direct | BMI,0.1302,outcome extension (stage 7),0.2194111111111111
+7,bmi_tense__masld,MV-IVW,indirect via stress,0.1302,outcome extension (stage 7),0.2194111111111111
+7,bmi_tense__masld,MRBEE,stress direct | BMI,0.1354,outcome extension (stage 7),0.22572439024390242
+7,bmi_tense__masld,MRBEE,indirect via stress,0.1356,outcome extension (stage 7),0.22572439024390242
+7,bmi_neuro__stroke,MRBEE,stress direct | BMI,0.1374,outcome extension (stage 7),0.22733454545454546
+7,bmi_neuro__stroke,MV-IVW,stress direct | BMI,0.1448,outcome extension (stage 7),0.23813493975903616
+7,tense -> cad,IVW-MRE,univariable,0.1742726809691909,outcome extension (stage 7),0.28488887368017435
+7,neuro -> ebmd,MR-APSS,univariable,0.18133,outcome extension (stage 7),0.29466125
+7,neuro -> stroke,MR-Egger,univariable,0.1856492562340117,outcome extension (stage 7),0.29989495237801894
+7,tense -> cad,MR-APSS,univariable,0.18699,outcome extension (stage 7),0.30028394117647056
+7,neuro -> cad,Weighted mode,univariable,0.18844483512293816,outcome extension (stage 7),0.3008505262489013
+7,tense -> masld,Weighted median,univariable,0.19473934931792475,outcome extension (stage 7),0.309092106766241
+7,neuro -> masld,CAUSE,univariable,0.20370051332099712,outcome extension (stage 7),0.3203513793103448
+7,neuro -> stroke,MR-APSS,univariable,0.20418,outcome extension (stage 7),0.3203513793103448
+7,bmi_tense__ebmd,MV-IVW,stress direct | BMI,0.207,outcome extension (stage 7),0.32108522727272726
+7,bmi_tense__ebmd,MV-IVW,indirect via stress,0.207,outcome extension (stage 7),0.32108522727272726
+7,tense -> cad,MRBEE,univariable,0.2117666600777476,outcome extension (stage 7),0.3266231536792379
+7,tense -> htn,Weighted median,univariable,0.21541108174685555,outcome extension (stage 7),0.33037767031961557
+7,bmi_neuro__cad,MV-IVW,indirect via stress,0.219,outcome extension (stage 7),0.33400558659217877
+7,tense -> mdd,MR-Egger,univariable,0.22595150917452708,outcome extension (stage 7),0.33983278688524593
+7,bmi_neuro__htn,MV-IVW,indirect via stress,0.2266,outcome extension (stage 7),0.33983278688524593
+7,bmi_neuro__ebmd,MV-IVW,indirect via stress,0.2266,outcome extension (stage 7),0.33983278688524593
+7,bmi_neuro__mdd,MV-IVW,indirect via stress,0.2278,outcome extension (stage 7),0.33983278688524593
+7,bmi_neuro__masld,MV-IVW,indirect via stress,0.2376,outcome extension (stage 7),0.35252608695652177
+7,neuro -> stroke,IVW-FE,univariable,0.24152857369900974,outcome extension (stage 7),0.3564178411882684
+7,tense -> stroke,CAUSE,univariable,0.2526656025811475,outcome extension (stage 7),0.370847900562652
+7,tense -> ebmd,Weighted mode,univariable,0.2614490524196473,outcome extension (stage 7),0.38168765406718563
+7,bmi_neuro__cad,MRBEE,indirect via stress,0.28,outcome extension (stage 7),0.4065340341960414
+7,bmi_neuro__ebmd,MRBEE,stress direct | BMI,0.282,outcome extension (stage 7),0.4065340341960414
+7,bmi_neuro__masld,MRBEE,indirect via stress,0.2836,outcome extension (stage 7),0.4065340341960414
+7,tense -> masld,IVW-FE,univariable,0.2844249103715894,outcome extension (stage 7),0.4065340341960414
+7,bmi_neuro__mdd,MRBEE,indirect via stress,0.2892,outcome extension (stage 7),0.41120625
+7,bmi_neuro__htn,MRBEE,indirect via stress,0.294,outcome extension (stage 7),0.4158652849740932
+7,tense -> ebmd,CAUSE,univariable,0.3057856735074644,outcome extension (stage 7),0.43030664364710197
+7,tense -> masld,IVW-MRE,univariable,0.31047638024372104,outcome extension (stage 7),0.43279238823659794
+7,bmi -> fracture,Weighted median,univariable,0.3107227402724293,outcome extension (stage 7),0.43279238823659794
+7,bmi -> masld,CAUSE,univariable,0.3266678285999187,outcome extension (stage 7),0.4514354814514482
+7,tense -> masld,MR-PRESSO,univariable,0.327684747036186,outcome extension (stage 7),0.4514354814514482
+7,tense -> cad,Weighted median,univariable,0.3300956626567202,outcome extension (stage 7),0.4514354814514482
+7,tense -> htn,MR-Egger,univariable,0.3307219644332954,outcome extension (stage 7),0.4514354814514482
+7,neuro -> masld,Weighted mode,univariable,0.33621457371754715,outcome extension (stage 7),0.4566496448999521
+7,neuro -> stroke,Weighted mode,univariable,0.3430746736480986,outcome extension (stage 7),0.4625999428854274
+7,tense -> stroke,MR-Egger,univariable,0.34422320271406526,outcome extension (stage 7),0.4625999428854274
+7,bmi_neuro__stroke,MV-IVW,indirect via stress,0.3502,outcome extension (stage 7),0.4625999428854274
+7,neuro -> stroke,IVW-MRE,univariable,0.35039303755783385,outcome extension (stage 7),0.4625999428854274
+7,tense -> masld,MRBEE,univariable,0.3505201068739386,outcome extension (stage 7),0.4625999428854274
+7,tense -> masld,Weighted mode,univariable,0.35140934588640693,outcome extension (stage 7),0.4625999428854274
+7,neuro -> stroke,MR-PRESSO,univariable,0.352457099341278,outcome extension (stage 7),0.4625999428854274
+7,bmi -> fracture,Weighted mode,univariable,0.3585318194158831,outcome extension (stage 7),0.46832146746667985
+7,neuro -> stroke,MRBEE,univariable,0.36692434048067585,outcome extension (stage 7),0.4770016426248786
+7,neuro -> fracture,MR-Egger,univariable,0.37881133201805783,outcome extension (stage 7),0.48828367924528304
+7,tense -> stroke,MR-APSS,univariable,0.37918,outcome extension (stage 7),0.48828367924528304
+7,bmi_neuro__stroke,MRBEE,indirect via stress,0.3844,outcome extension (stage 7),0.4926816901408451
+7,tense -> cad,MR-PRESSO,univariable,0.400272366836416,outcome extension (stage 7),0.51062783245954
+7,neuro -> masld,MR-Egger,univariable,0.41371679822532126,outcome extension (stage 7),0.5253241205372684
+7,neuro -> stroke,Weighted median,univariable,0.4350134319345853,outcome extension (stage 7),0.54980864313954525
+7,tense -> htn,Weighted mode,univariable,0.4538095135359955,outcome extension (stage 7),0.5709216460614137
+7,tense -> ebmd,Weighted median,univariable,0.45947963184397916,outcome extension (stage 7),0.5754033921715885
+7,bmi -> fracture,IVW-FE,univariable,0.4661360554405924,outcome extension (stage 7),0.5799870537339801
+7,bmi -> fracture,IVW-MRE,univariable,0.4691178443815133,outcome extension (stage 7),0.5799870537339801
+7,bmi -> fracture,MR-PRESSO,univariable,0.469513329213222,outcome extension (stage 7),0.5799870537339801
+7,tense -> ebmd,MRBEE,univariable,0.4874629063136717,outcome extension (stage 7),0.5994476280343801
+7,bmi -> fracture,MR-APSS,univariable,0.49441,outcome extension (stage 7),0.6019562628502305
+7,bmi_neuro__ebmd,MRBEE,indirect via stress,0.4958,outcome extension (stage 7),0.6019562628502305
+7,bmi -> mdd,MR-Egger,univariable,0.49611779905238773,outcome extension (stage 7),0.6019562628502305
+7,bmi -> fracture,MRBEE,univariable,0.49982054561100653,outcome extension (stage 7),0.6037655263354194
+7,bmi_neuro__fracture,MV-IVW,BMI direct | stress,0.516,outcome extension (stage 7),0.6205638766519824
+7,neuro -> htn,MR-Egger,univariable,0.5372556684788734,outcome extension (stage 7),0.6407191304347826
+7,bmi_tense__fracture,MV-IVW,BMI direct | stress,0.5376,outcome extension (stage 7),0.6407191304347826
+7,bmi_neuro__fracture,MRBEE,BMI direct | stress,0.5398,outcome extension (stage 7),0.6407191304347826
+7,tense -> ebmd,IVW-MRE,univariable,0.5453940610836021,outcome extension (stage 7),0.6445566176442571
+7,neuro -> fracture,CAUSE,univariable,0.5532289484919101,outcome extension (stage 7),0.6509978574926355
+7,bmi_tense__fracture,MRBEE,BMI direct | stress,0.5602,outcome extension (stage 7),0.6563716738197425
+7,neuro -> stroke,CAUSE,univariable,0.5704166391749128,outcome extension (stage 7),0.6630995744680851
+7,bmi_neuro__fracture,MRBEE,stress direct | BMI,0.5708,outcome extension (stage 7),0.6630995744680851
+7,neuro -> fracture,Weighted median,univariable,0.5828437189096956,outcome extension (stage 7),0.6742217595862157
+7,bmi_neuro__fracture,MV-IVW,stress direct | BMI,0.589,outcome extension (stage 7),0.6784683544303797
+7,tense -> fracture,CAUSE,univariable,0.6043211522139992,outcome extension (stage 7),0.6931919098925284
+7,tense -> mdd,CAUSE,univariable,0.6134614030791026,outcome extension (stage 7),0.7007320629313599
+7,tense -> cad,Weighted mode,univariable,0.6602945304775238,outcome extension (stage 7),0.7481287054352348
+7,neuro -> ebmd,Weighted mode,univariable,0.6604359634061963,outcome extension (stage 7),0.7481287054352348
+7,bmi_neuro__fracture,MV-IVW,indirect via stress,0.6714,outcome extension (stage 7),0.7574057851239668
+7,bmi_neuro__fracture,MRBEE,indirect via stress,0.6764,outcome extension (stage 7),0.7599061728395062
+7,tense -> stroke,MRBEE,univariable,0.6806031295715018,outcome extension (stage 7),0.7614944851353279
+7,tense -> stroke,Weighted median,univariable,0.7236410750190985,outcome extension (stage 7),0.8063429121641383
+7,tense -> cad,MR-Egger,univariable,0.7271686699126518,outcome extension (stage 7),0.8069798653908697
+7,neuro -> ebmd,CAUSE,univariable,0.7312999354813136,outcome extension (stage 7),0.808278876058294
+7,tense -> fracture,MR-Egger,univariable,0.7396076048909052,outcome extension (stage 7),0.8141648231258755
+7,neuro -> fracture,MR-APSS,univariable,0.74498,outcome extension (stage 7),0.8167853012048193
+7,tense -> fracture,Weighted median,univariable,0.7704863721298727,outcome extension (stage 7),0.841371118365821
+7,tense -> fracture,Weighted mode,univariable,0.7746250322946397,outcome extension (stage 7),0.8425204534519388
+7,tense -> stroke,Weighted mode,univariable,0.783218168685397,outcome extension (stage 7),0.84848634940918
+7,tense -> fracture,MR-APSS,univariable,0.79606,outcome extension (stage 7),0.8583259765221661
+7,tense -> ebmd,MR-Egger,univariable,0.7985890037971801,outcome extension (stage 7),0.8583259765221661
+7,tense -> fracture,IVW-FE,univariable,0.8253724452802471,outcome extension (stage 7),0.8836340296529704
+7,neuro -> fracture,Weighted mode,univariable,0.8290246573937095,outcome extension (stage 7),0.8840770760487605
+7,tense -> fracture,IVW-MRE,univariable,0.8398154260816829,outcome extension (stage 7),0.8878962630323064
+7,tense -> fracture,MRBEE,univariable,0.8411060531283134,outcome extension (stage 7),0.8878962630323064
+7,tense -> fracture,MR-PRESSO,univariable,0.842363121338342,outcome extension (stage 7),0.8878962630323064
+7,bmi_tense__fracture,MV-IVW,stress direct | BMI,0.8844,outcome extension (stage 7),0.9250620689655171
+7,bmi_tense__fracture,MV-IVW,indirect via stress,0.8844,outcome extension (stage 7),0.9250620689655171
+7,bmi_tense__ebmd,MRBEE,stress direct | BMI,0.8998,outcome extension (stage 7),0.9340129277566541
+7,bmi_tense__ebmd,MRBEE,indirect via stress,0.8998,outcome extension (stage 7),0.9340129277566541
+7,neuro -> fracture,MR-PRESSO,univariable,0.918950539226499,outcome extension (stage 7),0.9387768584014736
+7,neuro -> fracture,MRBEE,univariable,0.9223157647619085,outcome extension (stage 7),0.9387768584014736
+7,bmi_tense__fracture,MRBEE,stress direct | BMI,0.925,outcome extension (stage 7),0.9387768584014736
+7,bmi_tense__fracture,MRBEE,indirect via stress,0.925,outcome extension (stage 7),0.9387768584014736
+7,neuro -> fracture,IVW-FE,univariable,0.9299849308041268,outcome extension (stage 7),0.9387768584014736
+7,neuro -> fracture,IVW-MRE,univariable,0.9299849308041268,outcome extension (stage 7),0.9387768584014736
+7,tense -> stroke,IVW-FE,univariable,0.9320212729321016,outcome extension (stage 7),0.9387768584014736
+7,tense -> stroke,IVW-MRE,univariable,0.9340780613574424,outcome extension (stage 7),0.9387768584014736
+7,tense -> stroke,MR-PRESSO,univariable,0.935338115330406,outcome extension (stage 7),0.9387768584014736
+7,bmi -> fracture,CAUSE,univariable,0.994584930117226,outcome extension (stage 7),0.994584930117226

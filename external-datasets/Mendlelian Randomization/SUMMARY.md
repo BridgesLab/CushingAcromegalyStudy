@@ -140,7 +140,60 @@ The pre-specified rule treats any stress term with conditional F ≤ 10 as under
   - **Avoid naive phenotypic stratification on tenseness.** The detected T2D-liability → tenseness arm means stratifying on it risks collider bias.
   - **Prefer designs robust to that bias:** factorial MR (Rees et al., IJE 2020, PMID 31369124), or residual / doubly-ranked stratification in UKB.
   - **Same instrument limit.** Factorial MR inherits the weak stress instruments.
-- **Decision for Dave before Stage 6.** Should we look for stronger stress instruments first? For neuroticism, one option is a larger meta-analysed GWAS such as Nagel et al. 2018 (about 449k); its OpenGWAS availability is not yet checked. Or proceed with neuroticism (115 SNPs) as the better-instrumented stress measure.
+- **Stronger stress instruments (decided 2026-11-27).** The public Nagel et al. 2018 neuroticism release on OpenGWAS (ebi-a-GCST006940) has N = 380,506, not the ~449k quoted earlier; the larger figure includes 23andMe, which is not public. It is only ~2% larger than ukb-b-4630 and is mostly the same UKB sample, so Dave decided not to switch. Neuroticism (ukb-b-4630) stays the better-instrumented stress measure.
+
+## Stage 7: outcome extension (added 2026-11-27, CAUSE from Great Lakes 2026-11-28)
+
+The same design was run on the grant outcomes: CAD and stroke (MACE has no GWAS, so its components stand in), hypertension, MASLD, depression (positive control for the stress traits), heel eBMD and fractures. Datasets and scales are in README.md; the report is `outcomes.qmd`. Bounds were pre-specified on 2026-11-27, **before** any of these outcomes was analysed (unlike the T2D bounds):
+
+- indirect: 5% of each outcome's total BMI effect, floor log(1.01) (0.01 SD for eBMD);
+- stress direct | BMI: OR 1.05 per SD of stress (0.05 SD/SD for eBMD).
+
+BH-FDR is applied across 273 Stage 7 tests, and separately across the 18 exploratory Stage 8 (MDD → stress) tests.
+
+### BMI → each outcome
+
+| Outcome | CAUSE γ (SD/SD) | MR-APSS (SD/SD) | MRBEE | Reading |
+|---|---|---|---|---|
+| Hypertension | 0.127 (0.110, 0.143) | 0.238 | log-OR 0.60 | causal; all methods agree |
+| CAD | 0.065 (0.053, 0.079) | 0.104 | log-OR 0.47 | causal |
+| Heel eBMD | 0.061 (0.036, 0.088) | 0.098 | +0.12 SD/SD | causal, higher BMI → higher BMD |
+| Depression | 0.036 (0.020, 0.050) | 0.043 | log-OR 0.11 | causal, small |
+| Stroke | 0.030 (0.017, 0.043) | 0.053 | log-OR 0.23 | causal |
+| MASLD | 0.022 (0.009, 0.035) | 0.039 | log-OR 0.51 | MR-APSS/MRBEE causal; CAUSE does not prefer the causal model (ELPD p = 0.33), likely power (8,434 cases) |
+| Fracture | 0.002 (−0.012, 0.015) | 0.005 | log-OR 0.03 | null |
+
+CAUSE q is ≈ 0.03–0.11 for every pair (upper 95% ≤ 0.30), so a shared heritable factor explains almost none of these effects.
+
+### Stress → each outcome
+
+- **Neuroticism → hypertension: holds up under CAUSE.** γ = 0.063 SD/SD (0.031, 0.094), causal model preferred (one-sided ELPD p = 0.006, FDR 0.013), q ≈ 0.02. MR-APSS 0.125 and MRBEE OR ≈ 1.28 per SD agree.
+- **Neuroticism → CAD: consistent but weaker under CAUSE.** γ = 0.041 (0.020, 0.063), ELPD p = 0.045 (FDR 0.083). MR-APSS 0.083 and MRBEE OR ≈ 1.38 per SD are both FDR < 0.001.
+- **Neuroticism → MASLD:** nominal in MR-APSS and MRBEE (p ≈ 0.03–0.04), not under CAUSE (p = 0.20) and not FDR-significant.
+- **Neuroticism → stroke, eBMD, fracture:** null in every core method.
+- **Tenseness:** nothing survives CAUSE or FDR except MRBEE → hypertension (FDR 0.007), which CAUSE does not support (p = 0.12). With 13–17 genome-wide instruments, tenseness is too weak to read.
+
+### Depression positive control
+
+| Direction | CAUSE γ | ELPD p | q | Reading |
+|---|---|---|---|---|
+| Neuroticism → MDD | 0.156 (0.120, 0.189) | 0.003 | 0.04 | causal |
+| MDD → neuroticism | 0.260 (0.189, 0.329) | 0.002 | 0.04 | causal |
+| MDD → tenseness | 0.206 (0.156, 0.255) | 0.001 | 0.04 | causal |
+| Tenseness → MDD | 0.117 (−0.003, 0.212) | 0.61 | 0.07, η = 0.48 | **shared factor**, not causal |
+
+The positive control worked: neuroticism is strongly linked to MDD in every method. The two neuroticism ↔ MDD fits needed more CAUSE estimation rounds to converge (`R/cause_retry.R`, n_iter = 100). CAUSE favours causal effects in both directions there, which is more plausibly near-identical liability than true bidirectional causation; CAUSE cannot separate the two when rg ≈ 0.7. Tenseness → MDD is the one pair where CAUSE puts the signal on the shared factor.
+
+### BMI + stress MVMR (MRBEE)
+
+- **Indirect effect of BMI through neuroticism is equivalent to null** for CAD, stroke, hypertension, MASLD, eBMD and fracture, matching T2D. Depression is inconclusive.
+- **BMI's direct effect is essentially the total effect** after conditioning on stress (CAD 0.47 → 0.45, hypertension 0.60 → 0.60, MASLD 0.51 → 0.51 log-OR).
+- **Neuroticism direct | BMI** is detected for CAD, hypertension, MASLD and depression, but conditional F is 6.7–7.7 (< 10), so it is supportive, not decisive.
+- **Tenseness "detected" indirect effects** (CAD, stroke, hypertension, depression) have conditional F ≈ 2.5–2.8 and implausibly large direct estimates; they are weak-instrument artefacts and are read as underpowered under the Stage 5 rule.
+
+### What Stage 7 adds
+
+Obesity causes hypertension, CAD, stroke, MASLD, depression and higher BMD, and none of that runs through stress. Neuroticism has a separate effect on hypertension that survives CAUSE and FDR, and a consistent but weaker one on CAD, independent of BMI. Those two outcomes are where both independent paths exist, so they are the natural targets for individual-level tests of whether obesity *modifies* the stress effect (factorial or stratified MR). Neither summary-statistic method can test that interaction.
 
 ## Where things are
 
@@ -148,7 +201,7 @@ The pre-specified rule treats any stress term with conditional F ≤ 10 as under
 |---|---|
 | Pipeline | `_targets.R`, `R/`, `config.yml` (datasets, bounds, methods); README.md has the how-to |
 | Results | `results/*.csv`: `results_univariable.csv`, `results_mediation.csv`, `arm_verdicts.csv`, `decision_matrix.csv`, `bound_sensitivity.csv`, `fdr.csv`, `ldsc_pairs.csv` |
-| Reports | `stages.qmd` → stages.html (all stages, forest plots); `decision_summary.qmd` → decision_summary.html |
+| Reports | `stages.qmd` → stages.html (all stages, forest plots); `decision_summary.qmd` → decision_summary.html; `outcomes.qmd` → outcomes.html (Stage 7) |
 | Posterior / MC draws | `results/cause_draws.csv.gz`, `results/mediation_draws.csv.gz` (for later Bayesian summaries) |
 | Compute | CAUSE on Great Lakes (`greatlakes/`); everything else runs locally or on the cluster |
 
