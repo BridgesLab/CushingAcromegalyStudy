@@ -112,6 +112,13 @@ v_mv_all <- mvt |>
 v_mv     <- v_mv_all |> dplyr::filter(stage == 3) |> dplyr::select(-stage, -type_y)
 v_mv_ext <- v_mv_all |> dplyr::filter(stage == 7) |> dplyr::select(-stage)
 
+# Steiger sensitivity for every association (R/steiger_all.R, config steiger_all).
+CFG_SA <- cfg$steiger_all
+v_sa <- v_assoc |>
+  dplyr::mutate(cl = sym(paste0("classical_", assoc_id)), ap = sym(paste0("apss_", assoc_id)),
+                rxy = sym(paste0("Rxy_", assoc_id))) |>
+  dplyr::select(assoc_id, exposure, outcome, g_exp, g_out, pair, cl, ap, rxy)
+
 # Stage 9: stress -> BMI -> outcome (R/stress_bmi.R). Same MVMR legs with X = stress, M = BMI.
 CFG_SB <- cfg$stress_via_bmi
 v_sb <- sb_table(cfg) |>
@@ -224,6 +231,14 @@ m_mv_ext <- tar_map(values = v_mv_ext, names = "id", unlist = FALSE,
                                     list(id = id, exposure = x, mediator = m, outcome = y),
                                     CFG_METH$mediation, eqv, CFG_METH$grapple_loss, SEED,
                                     sd_m = sc_m$sd_y_hat),
+             resources = heavy)
+)
+
+# ---- Steiger sensitivity (every association) -------------------------------------------------
+m_sa <- tar_map(values = v_sa, names = "assoc_id", unlist = FALSE,
+  tar_target(sa_cl, steiger_classical(cl, assoc_id, exposure, outcome, rxy, CFG_SA, CFG_METH$presso_nboot,
+                                      CFG_METH$grapple_loss, SEED), resources = heavy),
+  tar_target(sa_apss, steiger_mrapss(ap, pair, g_exp, g_out, assoc_id, exposure, outcome, CFG_SA, CFG_APSS),
              resources = heavy)
 )
 
@@ -348,5 +363,14 @@ t_sb <- list(
   csvgz("mediation_draws_stress_bmi", quote(pluck_all(sb_all, "draws") |> dplyr::filter(family == "MRBEE")))
 )
 
+# Steiger sensitivity tables: separate CSVs; nothing depends on CAUSE.
+t_sa <- list(
+  tar_combine(sa_cl_all, m_sa[["sa_cl"]], command = list(!!!.x)),
+  tar_combine(sa_apss_all, m_sa[["sa_apss"]], command = dplyr::bind_rows(!!!.x)),
+  tar_target(sa_summary, steiger_all_summary(pluck_all(sa_cl_all, "rows"), sa_apss_all, assoc)),
+  csv("steiger_all_summary", quote(sa_summary)),
+  csvgz("steiger_all_flags", quote(pluck_all(sa_cl_all, "flags")))
+)
+
 list(t_reference, t_datasets, t_datasets_ext, t_ldsc, m_assoc, m_cause, m_cause_retry, m_mv, m_mv_ext,
-     m_mv_sb, t_tables, t_steiger, t_sb)
+     m_mv_sb, m_sa, t_tables, t_steiger, t_sb, t_sa)

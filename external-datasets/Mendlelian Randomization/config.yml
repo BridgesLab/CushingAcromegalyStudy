@@ -277,3 +277,24 @@ stress_via_bmi:
   indirect_arm_sd: 0.05
   indirect_floor_binary: 0.00995          # log(1.01)
   indirect_floor_continuous: 0.01
+
+# ---- Steiger sensitivity for every association (added 2026-11-29, R/steiger_all.R) ----------
+# For each univariable association (Stages 1-8): drop instruments that explain more variance in the
+# outcome than in the exposure (TwoSampleMR::steiger_filtering), refit, and compare with the
+# primary estimate. SENSITIVITY only; primary results are unchanged.
+# Binary traits are put on the LIABILITY scale, which needs case/control counts and a population
+# prevalence K for the trait AS DEFINED IN ITS GWAS. K values below are judgement calls (adult
+# European prevalence of the GWAS-defined phenotype); every filter is repeated at 0.5x and 2x K.
+#   cad 0.06 (CAD/MI in adults); stroke 0.03; htn 0.30 (UKB ~29%); masld 0.05 (DIAGNOSED NAFLD,
+#   not imaging prevalence ~0.25); mdd 0.15 (lifetime); fracture 0.05; t2d 0.10 (as Stage 6).
+# CAD has no EAF: the other trait's EAF for the same aligned allele is used.
+steiger_all:
+  prevalence_multipliers: [0.5, 1, 2]
+  binary:
+    t2d:      {ncase: 61714,  ncontrol: 593952, prevalence: 0.10}
+    cad:      {ncase: 122733, ncontrol: 424528, prevalence: 0.06}
+    stroke:   {ncase: 40585,  ncontrol: 406111, prevalence: 0.03}
+    htn:      {ncase: 133680, ncontrol: 329146, prevalence: 0.30}
+    masld:    {ncase: 8434,   ncontrol: 770180, prevalence: 0.05}
+    mdd:      {ncase: 170756, ncontrol: 329443, prevalence: 0.15}
+    fracture: {ncase: 8844,   ncontrol: 475754, prevalence: 0.05}

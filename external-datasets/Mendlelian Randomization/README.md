@@ -8,6 +8,7 @@ This is a reproducible `targets` pipeline for:
 5. **Stage 7 outcome extension** (added 2026-11-27): the same design for the grant outcomes CAD, stroke, hypertension, MASLD, depression, heel eBMD and fractures. Report: `outcomes.qmd`.
 6. **Stage 8, disease → stress** (extended 2026-11-29): genetic liability to every Stage 7 outcome → tenseness and neuroticism, testing reverse causation directly (MDD → stress was the original Stage 8 arm). Fracture has no genome-wide instruments, so only MR-APSS and CAUSE run for it.
 7. **Stage 9, stress → BMI → outcome** (added 2026-11-29): the reverse MVMR decomposition, with stress as the exposure and BMI as the mediator, for T2D and the Stage 7 outcomes (`R/stress_bmi.R`, config `stress_via_bmi`).
+8. **Steiger sensitivity for every association** (added 2026-11-29, `R/steiger_all.R`, config `steiger_all`): drop instruments that explain more variance in the outcome than the exposure, refit the classical suite and MR-APSS, and compare with the primary estimate. Binary traits use liability-scale R² (prevalence K from config, repeated at 0.5× and 2× K); continuous traits use scale-free z²/(z² + N − 2). Primary results are unfiltered. Outputs: `steiger_all_summary.csv`, `steiger_all_flags.csv.gz`.
 
 **Standalone.** All code is in this folder. Functions adapted from the lab's AD and calcium MR pipelines (`PrecisionNutrition`) are copied in, each with a provenance note, and are never sourced from there. Reference data and GWAS live in `data/cache/` (gitignored).
 
