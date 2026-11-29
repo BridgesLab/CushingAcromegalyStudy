@@ -22,6 +22,12 @@ This file collects prior work found on 2026-11-29 while judging whether this ana
 | Hung et al., *Sci Rep* 2016, BMI and psychiatric disorders ([srep32730](https://www.nature.com/articles/srep32730)) | MR | BMI ↔ psychiatric disorders. Notes that pleiotropic BMI loci threaten the exclusion restriction | Background for BMI → depression (we find a small causal effect, CAUSE γ 0.036). |
 | *J Affect Disord* 2023, obesity and psychiatric disorders ([S0165032723008790](https://www.sciencedirect.com/science/article/abs/pii/S0165032723008790)) | Bidirectional MR | Bidirectional obesity ↔ MDD, ADHD, SCZ, ALZ; obesity → PTSD | Background. PTSD is the stress-related outcome. |
 
+## Stress–obesity cycle models
+
+| Paper | Design | Claim | Relevance here |
+|---|---|---|---|
+| Tomiyama AJ, "Weight stigma is stressful. A review of evidence for the Cyclic Obesity/Weight-Based Stigma (COBWEBS) model", *Appetite* 2014;82:8–15 (citation from memory; verify; DOI likely 10.1016/j.appet.2014.06.108) | Review, mostly experimental and observational evidence | Weight stigma → stress (cortisol, eating) → weight gain → more stigma, a self-reinforcing cycle | Our BMI ↔ stress arms test both legs at the population-average genetic level: no loop for neuroticism; small BMI → tenseness and uncertain tenseness → BMI (see SUMMARY.md, "Bearing on the COBWEBS model"). |
+
 ## Observational effect modification (the eventual question)
 
 | Paper | Design | Finding | Relevance here |
@@ -44,4 +50,5 @@ This file collects prior work found on 2026-11-29 while judging whether this ana
 
 - A **CAD sensitivity run with no UKB** (CARDIoGRAMplusC4D) to address the discordance with Ma et al. 2022.
 - A **reverse arm, hypertension/BP → neuroticism** (the *General Psychiatry* 2022 direction).
+- **COBWEBS tests:** nonlinear MR of BMI → tenseness, and MR stratified by sex and age, in UKB individual-level data.
 - A proper search (PubMed: neuroticism OR "psychological stress" AND "Mendelian randomization" AND obesity OR BMI AND mediation/interaction) before writing the introduction.

@@ -159,6 +159,21 @@ associations:
   # association_table(). Stage 8: EXPLORATORY reverse direction for the positive control.
   - {stage: 8, exposure: mdd,   outcome: tense, note: "exploratory: depression liability -> stress"}
   - {stage: 8, exposure: mdd,   outcome: neuro, note: "exploratory: depression liability -> stress"}
+  # Reverse direction for every Stage 7 outcome (added 2026-11-29): does genetic liability to the
+  # disease raise stress? Tests reverse causation directly (e.g. DBP -> neuroticism, General
+  # Psychiatry 2022). T2D -> stress is Stage 2. Same stage-8 FDR family as MDD -> stress.
+  - {stage: 8, exposure: cad,      outcome: tense, note: "reverse: disease liability -> stress"}
+  - {stage: 8, exposure: cad,      outcome: neuro, note: "reverse: disease liability -> stress"}
+  - {stage: 8, exposure: stroke,   outcome: tense, note: "reverse: disease liability -> stress"}
+  - {stage: 8, exposure: stroke,   outcome: neuro, note: "reverse: disease liability -> stress"}
+  - {stage: 8, exposure: htn,      outcome: tense, note: "reverse: disease liability -> stress"}
+  - {stage: 8, exposure: htn,      outcome: neuro, note: "reverse: disease liability -> stress"}
+  - {stage: 8, exposure: masld,    outcome: tense, note: "reverse: disease liability -> stress"}
+  - {stage: 8, exposure: masld,    outcome: neuro, note: "reverse: disease liability -> stress"}
+  - {stage: 8, exposure: ebmd,     outcome: tense, note: "reverse: disease liability -> stress"}
+  - {stage: 8, exposure: ebmd,     outcome: neuro, note: "reverse: disease liability -> stress"}
+  - {stage: 8, exposure: fracture, outcome: tense, note: "reverse: disease liability -> stress"}
+  - {stage: 8, exposure: fracture, outcome: neuro, note: "reverse: disease liability -> stress"}
 
 # ---- multivariable (Stage 3) ------------------------------------------------------------------
 mvmr:

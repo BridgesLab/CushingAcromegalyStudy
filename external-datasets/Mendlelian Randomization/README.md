@@ -6,7 +6,8 @@ This is a reproducible `targets` pipeline for:
 3. **Stress → T2D**, including the direct effect conditional on BMI.
 4. A **STOP** at the Stage 5 review checkpoint, before any individual-level work.
 5. **Stage 7 outcome extension** (added 2026-11-27): the same design for the grant outcomes CAD, stroke, hypertension, MASLD, depression, heel eBMD and fractures. Report: `outcomes.qmd`.
-6. **Stage 9, stress → BMI → outcome** (added 2026-11-29): the reverse MVMR decomposition, with stress as the exposure and BMI as the mediator, for T2D and the Stage 7 outcomes (`R/stress_bmi.R`, config `stress_via_bmi`).
+6. **Stage 8, disease → stress** (extended 2026-11-29): genetic liability to every Stage 7 outcome → tenseness and neuroticism, testing reverse causation directly (MDD → stress was the original Stage 8 arm). Fracture has no genome-wide instruments, so only MR-APSS and CAUSE run for it.
+7. **Stage 9, stress → BMI → outcome** (added 2026-11-29): the reverse MVMR decomposition, with stress as the exposure and BMI as the mediator, for T2D and the Stage 7 outcomes (`R/stress_bmi.R`, config `stress_via_bmi`).
 
 **Standalone.** All code is in this folder. Functions adapted from the lab's AD and calcium MR pipelines (`PrecisionNutrition`) are copied in, each with a provenance note, and are never sourced from there. Reference data and GWAS live in `data/cache/` (gitignored).
 

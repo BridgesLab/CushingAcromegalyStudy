@@ -229,6 +229,25 @@ The **bound** is 0.05 × that outcome's BMI → Y effect: the effect a stress �
 
 Neuroticism and obesity act through separate paths: neither mediates the other. That makes hypertension, and probably CAD, the place to test whether obesity *modifies* the effect of stress. Related literature is in `PAPERS.md`.
 
+## Bearing on the COBWEBS model (added 2026-11-29)
+
+COBWEBS (Cyclic Obesity/Weight-Based Stigma; Tomiyama, *Appetite* 2014) is a cycle: weight stigma raises stress (cortisol, eating), stress drives weight gain, and weight gain brings more stigma. The BMI ↔ stress arms (Stages 2 and 6) test both legs at the population-average, genetic level.
+
+| COBWEBS leg | MR arm | Result |
+|---|---|---|
+| Obesity (→ stigma) → stress | BMI → neuroticism | equivalent to null: MR-APSS 0.014 SD/SD (90% CI −0.011, 0.040) |
+| | BMI → tenseness | detected but negligible: 0.028 (95% CI 0.006, 0.050; 90% CI up to 0.047, inside the 0.05 bound). Detected by CAUSE, MR-APSS and MRBEE |
+| Stress (→ eating) → weight gain | Neuroticism → BMI | null in every method: MRBEE −0.002, MR-APSS 0.069 (−0.040, 0.178), CAUSE 0.034 (p 0.33) |
+| | Tenseness → BMI | positive but fragile: MR-APSS 0.35 (0.07, 0.62), MRBEE 0.29 (p 0.10), CAUSE 0.089 with the causal model not preferred (p 0.18). Conditional F ≈ 2.7 |
+
+- **What it constrains.** A genetically predicted BMI → stress estimate is a total effect, so it includes any path through weight stigma. Higher BMI has at most a negligible effect on tenseness (< 0.05 SD per SD BMI) and none on neuroticism, and trait neuroticism does not raise BMI. That argues against a **strong, population-wide** stress–obesity cycle at the trait level.
+- **What it does not exclude:**
+  - **A weak state-level cycle.** Both tenseness arms are positive, and tenseness (2-week state) is closer to COBWEBS's construct than neuroticism.
+  - **A cycle confined to subgroups or high BMI.** Stigma is plausibly concentrated at high BMI, in younger people and in women. Linear per-SD MR in a cohort aged 40–69 would dilute that. Nonlinear MR, or MR stratified by sex and age, would test it.
+  - **Opposing responses.** Stress eating vs stress-related weight loss can average to about zero. COBWEBS predicts the effect mainly in stigmatised people, which is the effect-modification question.
+  - **The model's own variables.** Experienced weight stigma, cortisol and eating behaviour are not in these GWAS. Neuroticism is a proxy for stress reactivity, not for stigma-induced stress.
+- **Suggested framing:** "Genetic evidence constrains the population-average strength of a stress–obesity cycle, while leaving room for a cycle confined to subgroups or higher BMI ranges, as COBWEBS would predict."
+
 ## Where things are
 
 | | |
