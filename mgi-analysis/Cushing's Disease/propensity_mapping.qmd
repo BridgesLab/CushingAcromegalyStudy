@@ -2496,6 +2496,17 @@ Our final dataset for blood pressure therefore included **`r nrow(complete.data 
 #### Blood Pressure Propensity Mapping
 
 ```{r bp-propensity}
+# Keep only vital-signs rows that carry a usable blood pressure before choosing
+# each patient's row.  one.row.per.patient() picks the most recent row with a
+# BMI, and a vital-signs row need not record a blood pressure, so without this
+# a patient could be matched on a row with no BP outcome at all.  Such patients
+# fall out of every BP model, which shrinks the fitted sample and is the likely
+# reason a covariate was constant in it.  "Usable" means MAP can be obtained: measured
+# directly, or from SBP and DBP, matching the MAP_imputed rule below.
+bp.data <- bp.data |>
+  filter(!is.na(BPMeanNonInvasive) |
+           (!is.na(BPSysNonInvasive) & !is.na(BPDiaNonInvasive)))
+
 m.out.bp <- matchit(Cushings ~ AgeInYears + GenderCode + RaceEthnicity, 
                  data = bp.data |> one.row.per.patient(), 
                  method = "nearest", 
