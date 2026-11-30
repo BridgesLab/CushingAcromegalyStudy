@@ -20,7 +20,7 @@ The working hypothesis is that stress is an effect *modifier* of obesity → dia
 | Stress, primary | Tenseness/restlessness, last 2 weeks (UKB) | ukb-b-5664 | 445,194 | **17** (mean F 37) |
 | Stress, sensitivity | Neuroticism score (UKB) | ukb-b-4630 | 374,323 | 115 (mean F 41) |
 
-All four GWAS include UK Biobank, so sample overlap is substantial. It was handled with LDSC intercepts throughout. The core methods model overlap: CAUSE, MR-APSS and MRBEE, with GRAPPLE as a sensitivity analysis. The classical methods (IVW, Egger, weighted median/mode, MR-PRESSO) are reported as a reference suite that assumes no overlap.
+All four GWAS include UK Biobank, so sample overlap is substantial. It was handled with LDSC intercepts throughout. The methods that model overlap are MR-APSS and MRBEE (**co-primary**, decided 2026-11-30) and CAUSE (causal vs shared-factor test). GRAPPLE is not reported: it never ran on Great Lakes (README, Methods). The classical methods (IVW, Egger, weighted median/mode, MR-PRESSO) are reported as a reference suite that assumes no overlap.
 
 **Units caveat.** OpenGWAS labels both stress traits "SD", but an empirical scale check shows their betas are in raw units. One tenseness category is about 0.61 SD and one neuroticism point is about 1/3.2 SD. CAUSE and MR-APSS work on standardised z-scores, so they're unaffected. Classical and MRBEE estimates for stress are per raw unit.
 
@@ -220,14 +220,51 @@ The **bound** is 0.05 × that outcome's BMI → Y effect: the effect a stress �
 
 | Outcome | Stress → Y (CAUSE) | BMI → stress → Y | Stress → BMI → Y |
 |---|---|---|---|
-| Hypertension | **causal** (γ 0.063, FDR 0.013) | equivalent to null | ≈ 0; equivalent at 2× |
+| Hypertension | **causal** (γ 0.063, FDR 0.013); **also hypertension → neuroticism** (γ 0.068) | equivalent to null | ≈ 0; equivalent at 2× |
 | CAD | borderline (γ 0.041, FDR 0.083) | equivalent to null | ≈ 0; equivalent at 2× |
-| MASLD | not supported by CAUSE | equivalent to null | ≈ 0; equivalent at 2× |
+| MASLD | not supported by CAUSE; null after Steiger filtering | equivalent to null | ≈ 0; equivalent at 2× |
 | T2D | not established | equivalent to null | ≈ 0; equivalent at 2× |
 | Depression | causal / shared liability | inconclusive | equivalent to null |
 | Stroke, eBMD, fracture | null | equivalent to null | ≈ 0 |
 
 Neuroticism and obesity act through separate paths: neither mediates the other. That makes hypertension, and probably CAD, the place to test whether obesity *modifies* the effect of stress. Related literature is in `PAPERS.md`.
+
+## Reverse direction: disease liability → stress (Stage 8, Great Lakes 2026-11-29)
+
+Every Stage 7 outcome was also run as the exposure, with tenseness and neuroticism as outcomes (`outcomes.qmd`, "Reverse direction"). Estimates are SD/SD.
+
+| Exposure → stress | MR-APSS | MRBEE | CAUSE γ (ELPD p) | Reading |
+|---|---|---|---|---|
+| **Hypertension → neuroticism** | 0.061 (0.021, 0.10) | 0.087 | **0.068 (p 0.003, FDR 0.009)** | causal; all methods agree |
+| **Hypertension → tenseness** | 0.040 (0.009, 0.071) | 0.009 | **0.055 (p 0.003, FDR 0.009)** | causal |
+| **MDD → neuroticism** | 0.94 | 1.14 | 0.26 (p 0.002) | causal, but see Steiger |
+| **MDD → tenseness** | 0.60 | 0.14 | 0.21 (p 0.001) | causal |
+| eBMD → both stress traits | −0.016 to −0.018 | −0.01 to −0.05 | not preferred (p 0.12–0.17) | small, not supported by CAUSE |
+| CAD → tenseness | 0.028 (ns) | 0.012 | 0.059 (p 0.044) | weak, inconsistent |
+| Stroke, MASLD, fracture | null | — | null | null; MASLD has 4 instruments, fracture has none (MR-APSS and CAUSE only) |
+
+**Hypertension ↔ neuroticism is bidirectional** (neuroticism → hypertension γ 0.063, hypertension → neuroticism γ 0.068), like MDD ↔ neuroticism. This agrees with the reported DBP → neuroticism effect (*General Psychiatry* 2022, PAPERS.md). Candidate explanations are genuine feedback, labelling or treatment effects of a hypertension diagnosis (testable with SBP/DBP GWAS), pleiotropic instruments (tested below with Steiger) and a shared factor CAUSE misses. CAUSE's q is ≈ 0.03–0.07 for every pair, including neuroticism ↔ MDD (rg ≈ 0.7), which looks like the prior rather than an estimate. So "causal preferred" may partly reflect CAUSE not detecting shared factors. LCV (genetic causality proportion) would be an independent check.
+
+## Steiger sensitivity for every association (Great Lakes 2026-11-29)
+
+Instruments explaining more variance in the outcome than in the exposure were dropped and each estimate refit (`R/steiger_all.R`, `results/steiger_all_summary.csv`). Binary traits use liability-scale R². Continuous traits use the scale-free z²/(z² + N − 2); TwoSampleMR's per-SD formula inflated neuroticism R² about 10×. **The prevalence choice does not matter:** 0.5×, 1× and 2× K drop identical SNP sets for every association. Of 174 core and IVW comparisons, 167 are unchanged, 5 lose significance and 2 gain it.
+
+| Association | SNPs removed (MRBEE / MR-APSS) | MRBEE primary → filtered | MR-APSS primary → filtered |
+|---|---|---|---|
+| Neuroticism → hypertension | 1/114 / 3/638 | 0.078 → 0.078 | 0.125 → 0.126 |
+| Hypertension → neuroticism | 2/187 / 25/686 | 0.087 → 0.082 | 0.061 → 0.064 |
+| Neuroticism → CAD | 0/103 / 5/639 | unchanged | 0.083 → 0.080 |
+| Neuroticism → MDD | 0 / 1/623 | unchanged | 0.435 → 0.432 |
+| **MDD → neuroticism** | **19/45 / 113/371** | 1.14 → 0.87 | **0.94 → 0.31** (0.15, 0.47) |
+| MDD → tenseness | 5/45 / 32/371 | 0.14 → 0.12 | 0.60 → 0.45 |
+| **Neuroticism → MASLD** | 3/107 / 65/627 | 0.077 → 0.058 (**p 0.09**) | 0.027 → 0.014 (**p 0.23**) |
+| Tenseness → BMI | — / 22/221 | — | 0.35 → 0.25 (p 0.016) |
+| T2D → BMI | 8/115 / 54/441 | −0.006 → −0.013 | 0.10 → −0.157 (reproduces Stage 6: −0.158) |
+| BMI → every outcome | 1–23 / 2–208 | all hold (BMI → MASLD 0.51 → 0.46) | all hold |
+
+- **The hypertension bidirectionality is not carried by instruments acting on the other trait first.** Very few SNPs are flagged and the estimates do not move.
+- **MDD ↔ neuroticism is asymmetric.** Neuroticism → MDD is untouched, while MDD → neuroticism shrinks sharply but stays non-zero. Much of the MDD → neuroticism signal runs through SNPs that act more on neuroticism, consistent with shared liability. Neuroticism → MDD is the more robust direction.
+- **Neuroticism → MASLD is null.** It was nominal, CAUSE never supported it, and it does not survive filtering.
 
 ## Bearing on the COBWEBS model (added 2026-11-29)
 

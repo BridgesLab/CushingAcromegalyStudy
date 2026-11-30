@@ -61,11 +61,13 @@ Verdicts are:
 
 | Role | Method | Overlap handling |
 |---|---|---|
-| core | **CAUSE**: model comparison, γ/η/q, q·η from joint grid draws | ρ |
-| core | **MR-APSS**: β, background slope Ω_xy/Ω_xx, sample-structure slope C_xy/C_xx (block jackknife) | LDSC C |
-| core | **MRBEE** (IMRP, UV and MV) | LDSC error correlation |
-| sensitivity | **GRAPPLE** (`cor.mat` from LDSC) | LDSC error correlation |
+| **co-primary** | **MR-APSS**: β, background slope Ω_xy/Ω_xx, sample-structure slope C_xy/C_xx (block jackknife) | LDSC C |
+| **co-primary** | **MRBEE** (IMRP, UV and MV; the MVMR family for mediation) | LDSC error correlation |
+| core | **CAUSE**: causal vs shared-factor model comparison, γ/η/q, q·η from joint grid draws | ρ |
+| not reported | GRAPPLE (`cor.mat` from LDSC) | LDSC error correlation |
 | reference | IVW-MRE, IVW-FE, MR-Egger, weighted median, weighted mode, MR-PRESSO | assumes no overlap |
+
+**Primary methods (decided 2026-11-30).** MR-APSS and MRBEE are co-primary for every estimate. CAUSE is the test of causal effect vs shared heritable factor. GRAPPLE is dropped from reporting: it was never installed on Great Lakes (the archived haploR dependency), so every Stage 7–9 GRAPPLE row reads "failed: there is no package called 'GRAPPLE'"; only the Stage 1–6 rows, run on the Mac, have values. The code still calls GRAPPLE, because removing it would invalidate every classical and MVMR fit. Its rows are filtered out of the reports.
 
 - **Instruments.** The classical set uses the prior univariable criteria: p < 5×10⁻⁸, clumped at r² < 0.001 / 10 Mb with local plink2 on the 1000G EUR panel. There are no LD proxies, and harmonisation uses action = 2.
 - **Method-specific sets.**
@@ -117,7 +119,7 @@ One-time setup:
 bash greatlakes/setup_packages.sh
 ```
 
-That installs the R packages (loo 2.4.1, haploR from the CRAN archive, GRAPPLE, CAUSE, MR-APSS, MRBEE). You also need plink2 with `--clump` in `~/bin`.
+That installs the R packages (loo 2.4.1, haploR from the CRAN archive, GRAPPLE, CAUSE, MR-APSS, MRBEE). GRAPPLE's install has failed on the cluster; it is not reported (see Methods), so this is harmless. You also need plink2 with `--clump` in `~/bin`.
 
 Each run:
 

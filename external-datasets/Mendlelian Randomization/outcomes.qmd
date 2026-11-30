@@ -80,7 +80,7 @@ uv |>
 
 ```{r bmi-table}
 uv |>
-  filter(exposure == "bmi", outcome %in% ext, method_class != "reference (assumes no overlap)" | method == "IVW-MRE") |>
+  filter(exposure == "bmi", outcome %in% ext, (method_class != "reference (assumes no overlap)" | method == "IVW-MRE"), method != "GRAPPLE") |>
   transmute(outcome = lab[outcome], method, scale, est = sprintf("%.3f (%.3f, %.3f)", b, ci_lo, ci_hi),
             p, n_snp, latent, fraction_latent) |>
   fmt_tab() |> kable(caption = "BMI → outcome. CAUSE latent = shared-factor term q·η")
@@ -172,5 +172,5 @@ res("fdr_extension.csv") |> filter(p_fdr < 0.05) |> fmt_tab() |>
 
 ```{r ldsc}
 res("ldsc_pairs.csv") |> fmt_tab() |>
-  kable(caption = "Cross-trait LDSC: rg and error correlations used by MRBEE/GRAPPLE/MVMR")
+  kable(caption = "Cross-trait LDSC: rg and error correlations used by MRBEE and the MVMR")
 ```
