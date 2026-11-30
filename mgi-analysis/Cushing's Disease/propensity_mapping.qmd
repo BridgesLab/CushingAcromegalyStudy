@@ -356,9 +356,19 @@ interaction.row <- function(model, outcome) {
 #
 # Dropping it changes the adjustment set for that outcome, so it is reported in
 # the document rather than done quietly.
+#
+# Levels are counted on the complete cases, because those are the rows lm() and
+# glm() actually fit.  Counting on the whole data frame let a covariate through
+# that had two levels overall but only one among rows with a usable outcome.
+#
+# family = NULL fits an ordinary linear model.  The blood pressure outcomes use
+# that: they are approximately normal and were always modelled linearly, so only
+# the covariate handling is shared with the lab outcomes, not the Gamma family.
 fit.outcome.model <- function(data, response, covariates, label,
                               family = Gamma(link = "log")) {
-  informative <- function(v) length(unique(data[[v]][!is.na(data[[v]])])) > 1
+  data <- data[complete.cases(data[, c(response, covariates, "Cushings", "Obesity")]), ,
+               drop = FALSE]
+  informative <- function(v) length(unique(data[[v]])) > 1
 
   for (v in c("Cushings", "Obesity")) {
     if (!informative(v)) {
@@ -375,8 +385,9 @@ fit.outcome.model <- function(data, response, covariates, label,
                 label, paste(dropped, collapse = ", "), format(nrow(data), big.mark = ",")))
   }
 
-  glm(reformulate(c(usable, "Cushings * Obesity"), response = response),
-      family = family, data = data)
+  model.formula <- reformulate(c(usable, "Cushings * Obesity"), response = response)
+  if (is.null(family)) return(lm(model.formula, data = data))
+  glm(model.formula, family = family, data = data)
 }
 
 # Gamma requires strictly positive outcomes.  A recorded value of zero for these
@@ -2524,6 +2535,21 @@ map_agreement <- bp.data %>%
 n_imputed <- bp.data %>%
   filter(is.na(BPMeanNonInvasive) & !is.na(BPSysNonInvasive) & !is.na(BPDiaNonInvasive)) %>%
   nrow()
+
+# Diagnostic: how many matched patients actually have each BP outcome.
+# one.row.per.patient() picks each patient's row on BMI alone, not on whether
+# that vital-signs row carries a blood pressure, so a matched patient can enter
+# with no BP outcome.  If these counts are far below `matched`, that explains a
+# covariate being constant among the rows the BP models fit.
+bp.data |>
+  group_by(Cushings) |>
+  summarise(matched    = n(),
+            MAP        = sum(!is.na(MAP_imputed)),
+            SBP        = sum(!is.na(BPSysNonInvasive)),
+            DBP        = sum(!is.na(BPDiaNonInvasive)),
+            Race.MAP   = n_distinct(RaceEthnicity[!is.na(MAP_imputed)]),
+            Gender.MAP = n_distinct(GenderName[!is.na(MAP_imputed)])) |>
+  knitr::kable(caption = "Matched blood pressure sample: patients with a usable outcome, and covariate levels among them")
 ```
 
 Mean arterial pressure was directly measured in the majority of cases. When MAP was missing but systolic and diastolic BP were available (n=`r n_imputed`), MAP was calculated as (SBP + 2×DBP)/3. The calculated values showed high agreement with measured MAP (r=`r map_agreement$correlation`, mean difference=`r map_agreement$mean_diff` ± `r map_agreement$sd_diff` mmHg) in cases where both were available.
@@ -2701,39 +2727,19 @@ Used the fully adjusted model to test the interaction between Cushings's diagnos
 
 ```{r map-statistics}
 #used fully adjusted model
-lm.map <- lm(MAP_imputed ~ RaceEthnicity + AgeInYears + GenderName +                     Cushings * Obesity, data = bp.data)
+# linear model (family = NULL); see fit.outcome.model() for why covariates may be dropped
+lm.map <- fit.outcome.model(bp.data, "MAP_imputed",
+                              c("RaceEthnicity", "AgeInYears", "GenderName"),
+                              "Mean Arterial Pressure", family = NULL)
 
 ## 1. Adjusted means
-emm.map <- emmeans(lm.map, ~ Cushings | Obesity) %>%
-  as.data.frame() %>%
-  mutate(
-    Outcome = "Mean Arterial Pressure",
-    Mean_CI = sprintf("%.2f (%.2f–%.2f)", emmean, lower.CL, upper.CL)
-  ) %>%
-  select(Outcome, Obesity, Cushings, Mean_CI)
+emm.map <- adjusted.means(lm.map, "Mean Arterial Pressure")
 
 ## 2. Within-stratum Cushing–Control difference
-contrast.map <- contrast(emmeans(lm.map, ~ Cushings | Obesity),
-                             method = "revpairwise") %>%
-  summary(infer = TRUE) %>%
-  as.data.frame() %>%
-  mutate(
-    Outcome = "Mean Arterial Pressure",
-    Diff_CI = sprintf("%.2f (%.2f–%.2f)", estimate, lower.CL, upper.CL)
-  ) %>%
-  select(Outcome, Obesity, contrast, Diff_CI, p.value)
+contrast.map <- stratum.contrasts(lm.map, "Mean Arterial Pressure")
 
 ## 3. Interaction term
-interaction_row.map <- tidy(lm.map) %>%
-  filter(term == "Cushings:ObesityObese") %>%
-  mutate(
-    Outcome = "Mean Arterial Pressure",
-    Interaction_CI = sprintf("%.2f (%.2f–%.2f)",
-                             estimate,
-                             estimate - 1.96 * std.error,
-                             estimate + 1.96 * std.error)
-  ) %>%
-  select(Outcome, term, estimate, std.error, statistic, p.value, Interaction_CI)
+interaction_row.map <- interaction.row(lm.map, "Mean Arterial Pressure")
 
 ## 4. Combine into one publication-style table:
 # Pivot adjusted means to wide format (Control vs Cushing side by side)
@@ -2839,39 +2845,19 @@ Used the fully adjusted model to test the interaction between Cushings's diagnos
 
 ```{r sbp-statistics}
 #used fully adjusted model
-lm.sbp <- lm(BPSysNonInvasive ~ RaceEthnicity + AgeInYears + GenderName +                     Cushings * Obesity, data = bp.data)
+# linear model (family = NULL); see fit.outcome.model() for why covariates may be dropped
+lm.sbp <- fit.outcome.model(bp.data, "BPSysNonInvasive",
+                              c("RaceEthnicity", "AgeInYears", "GenderName"),
+                              "Systolic Blood Pressure", family = NULL)
 
 ## 1. Adjusted means
-emm.sbp <- emmeans(lm.sbp, ~ Cushings | Obesity) %>%
-  as.data.frame() %>%
-  mutate(
-    Outcome = "Systolic Blood Pressure",
-    Mean_CI = sprintf("%.2f (%.2f–%.2f)", emmean, lower.CL, upper.CL)
-  ) %>%
-  select(Outcome, Obesity, Cushings, Mean_CI)
+emm.sbp <- adjusted.means(lm.sbp, "Systolic Blood Pressure")
 
 ## 2. Within-stratum Cushing–Control difference
-contrast.sbp <- contrast(emmeans(lm.sbp, ~ Cushings | Obesity),
-                             method = "revpairwise") %>%
-  summary(infer = TRUE) %>%
-  as.data.frame() %>%
-  mutate(
-    Outcome = "Systolic Blood Pressure",
-    Diff_CI = sprintf("%.2f (%.2f–%.2f)", estimate, lower.CL, upper.CL)
-  ) %>%
-  select(Outcome, Obesity, contrast, Diff_CI, p.value)
+contrast.sbp <- stratum.contrasts(lm.sbp, "Systolic Blood Pressure")
 
 ## 3. Interaction term
-interaction_row.sbp <- tidy(lm.sbp) %>%
-  filter(term == "Cushings:ObesityObese") %>%
-  mutate(
-    Outcome = "Systolic Blood Pressure",
-    Interaction_CI = sprintf("%.2f (%.2f–%.2f)",
-                             estimate,
-                             estimate - 1.96 * std.error,
-                             estimate + 1.96 * std.error)
-  ) %>%
-  select(Outcome, term, estimate, std.error, statistic, p.value, Interaction_CI)
+interaction_row.sbp <- interaction.row(lm.sbp, "Systolic Blood Pressure")
 
 ## 4. Combine into one publication-style table:
 # Pivot adjusted means to wide format (Control vs Cushing side by side)
@@ -2974,39 +2960,19 @@ Used the fully adjusted model to test the interaction between Cushings's diagnos
 
 ```{r dbp-statistics}
 #used fully adjusted model
-lm.dbp <- lm(BPDiaNonInvasive ~ RaceEthnicity + AgeInYears + GenderName +                     Cushings * Obesity, data = bp.data)
+# linear model (family = NULL); see fit.outcome.model() for why covariates may be dropped
+lm.dbp <- fit.outcome.model(bp.data, "BPDiaNonInvasive",
+                              c("RaceEthnicity", "AgeInYears", "GenderName"),
+                              "Diastolic Blood Pressure", family = NULL)
 
 ## 1. Adjusted means
-emm.dbp <- emmeans(lm.dbp, ~ Cushings | Obesity) %>%
-  as.data.frame() %>%
-  mutate(
-    Outcome = "Diastolic Blood Pressure",
-    Mean_CI = sprintf("%.2f (%.2f–%.2f)", emmean, lower.CL, upper.CL)
-  ) %>%
-  select(Outcome, Obesity, Cushings, Mean_CI)
+emm.dbp <- adjusted.means(lm.dbp, "Diastolic Blood Pressure")
 
 ## 2. Within-stratum Cushing–Control difference
-contrast.dbp <- contrast(emmeans(lm.dbp, ~ Cushings | Obesity),
-                             method = "revpairwise") %>%
-  summary(infer = TRUE) %>%
-  as.data.frame() %>%
-  mutate(
-    Outcome = "Diastolic Blood Pressure",
-    Diff_CI = sprintf("%.2f (%.2f–%.2f)", estimate, lower.CL, upper.CL)
-  ) %>%
-  select(Outcome, Obesity, contrast, Diff_CI, p.value)
+contrast.dbp <- stratum.contrasts(lm.dbp, "Diastolic Blood Pressure")
 
 ## 3. Interaction term
-interaction_row.dbp <- tidy(lm.dbp) %>%
-  filter(term == "Cushings:ObesityObese") %>%
-  mutate(
-    Outcome = "Diastolic Blood Pressure",
-    Interaction_CI = sprintf("%.2f (%.2f–%.2f)",
-                             estimate,
-                             estimate - 1.96 * std.error,
-                             estimate + 1.96 * std.error)
-  ) %>%
-  select(Outcome, term, estimate, std.error, statistic, p.value, Interaction_CI)
+interaction_row.dbp <- interaction.row(lm.dbp, "Diastolic Blood Pressure")
 
 ## 4. Combine into one publication-style table:
 # Pivot adjusted means to wide format (Control vs Cushing side by side)

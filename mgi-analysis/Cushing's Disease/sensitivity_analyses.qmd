@@ -155,14 +155,26 @@ parse.lab.value <- function(x) {
 # which makes model.matrix() fail outright; those terms are dropped.  If the
 # interaction itself is not estimable the function returns NULL, and the summary
 # table shows NA for that cell rather than the render aborting.
-gamma.fit <- function(formula, data) {
+#
+# Levels are counted on the complete cases, because those are the rows lm() and
+# glm() actually fit.  Counting each variable on its own non-missing values let
+# a covariate through that had two levels overall but only one among rows with
+# a usable outcome, and the blood pressure models failed on exactly that.
+#
+# The blood pressure outcomes share this handling through linear.fit(), which
+# fits an ordinary lm() (family = NULL): they are approximately normal and were
+# always modelled linearly, so only the covariate handling is shared, not the
+# Gamma family or its positivity requirement.
+outcome.fit <- function(formula, data, family) {
   response <- all.vars(formula)[1]
 
-  data <- data[!is.na(data[[response]]) & data[[response]] > 0, , drop = FALSE]
+  used <- intersect(all.vars(formula), names(data))
+  data <- data[complete.cases(data[, used, drop = FALSE]), , drop = FALSE]
+  if (!is.null(family)) data <- data[data[[response]] > 0, , drop = FALSE]
   if (nrow(data) == 0) return(NULL)
 
   is.constant <- function(v) {
-    v %in% names(data) && length(unique(data[[v]][!is.na(data[[v]])])) < 2
+    v %in% names(data) && length(unique(data[[v]])) < 2
   }
   if (is.constant("Cushings")) return(NULL)
 
@@ -177,8 +189,21 @@ gamma.fit <- function(formula, data) {
     formula <- reformulate(labels[!bad], response = response)
   }
 
-  tryCatch(glm(formula, family = Gamma(link = "log"), data = data),
+  tryCatch(if (is.null(family)) lm(formula, data = data)
+           else glm(formula, family = family, data = data),
            error = function(e) NULL)
+}
+
+gamma.fit  <- function(formula, data) outcome.fit(formula, data, Gamma(link = "log"))
+linear.fit <- function(formula, data) outcome.fit(formula, data, NULL)
+
+# The primary-analysis chunks feed the model straight into emmeans(), so a NULL
+# there must stop the render with a reason rather than fail obscurely later.
+require.model <- function(model, label) {
+  if (is.null(model)) {
+    stop(sprintf("%s: the Cushings x Obesity interaction is not estimable in this sample.", label))
+  }
+  model
 }
 
 # As gamma.fit(), but for the supplementary coefficient tables, which are piped
@@ -838,6 +863,21 @@ map_agreement <- bp.data %>%
 n_imputed <- bp.data %>%
   filter(is.na(BPMeanNonInvasive) & !is.na(BPSysNonInvasive) & !is.na(BPDiaNonInvasive)) %>%
   nrow()
+
+# Diagnostic: how many matched patients actually have each BP outcome.
+# one.row.per.patient() picks each patient's row on BMI alone, not on whether
+# that vital-signs row carries a blood pressure, so a matched patient can enter
+# with no BP outcome.  If these counts are far below `matched`, that explains a
+# covariate being constant among the rows the BP models fit.
+bp.data |>
+  group_by(Cushings) |>
+  summarise(matched    = n(),
+            MAP        = sum(!is.na(MAP_imputed)),
+            SBP        = sum(!is.na(BPSysNonInvasive)),
+            DBP        = sum(!is.na(BPDiaNonInvasive)),
+            Race.MAP   = n_distinct(RaceEthnicity[!is.na(MAP_imputed)]),
+            Gender.MAP = n_distinct(GenderName[!is.na(MAP_imputed)])) |>
+  knitr::kable(caption = "Matched blood pressure sample: patients with a usable outcome, and covariate levels among them")
 ```
 
 Mean arterial pressure was directly measured in the majority of cases. When MAP was missing but systolic and diastolic BP were available (n=`r n_imputed`), MAP was calculated as (SBP + 2×DBP)/3. The calculated values showed high agreement with measured MAP (r=`r map_agreement$correlation`, mean difference=`r map_agreement$mean_diff` ± `r map_agreement$sd_diff` mmHg) in cases where both were available.
@@ -848,7 +888,9 @@ Used the fully adjusted model to test the interaction between Cushings's diagnos
 
 ```{r map-statistics}
 #used fully adjusted model
-lm.map <- lm(MAP_imputed ~ RaceEthnicity + AgeInYears + GenderName +                     Cushings * Obesity, data = bp.data)
+lm.map <- require.model(
+  linear.fit(MAP_imputed ~ RaceEthnicity + AgeInYears + GenderName + Cushings * Obesity, data = bp.data),
+  "Mean Arterial Pressure")
 
 ## 1. Adjusted means
 emm.map <- emmeans(lm.map, ~ Cushings | Obesity) %>%
@@ -900,7 +942,9 @@ Used the fully adjusted model to test the interaction between Cushings's diagnos
 
 ```{r sbp-statistics}
 #used fully adjusted model
-lm.sbp <- lm(BPSysNonInvasive ~ RaceEthnicity + AgeInYears + GenderName + Cushings * Obesity, data = bp.data)
+lm.sbp <- require.model(
+  linear.fit(BPSysNonInvasive ~ RaceEthnicity + AgeInYears + GenderName + Cushings * Obesity, data = bp.data),
+  "Systolic Blood Pressure")
 
 ## 1. Adjusted means
 emm.sbp <- emmeans(lm.sbp, ~ Cushings | Obesity) %>%
@@ -951,7 +995,9 @@ Used the fully adjusted model to test the interaction between Cushings's diagnos
 
 ```{r dbp-statistics}
 #used fully adjusted model
-lm.dbp <- lm(BPDiaNonInvasive ~ RaceEthnicity + AgeInYears + GenderName + Cushings * Obesity, data = bp.data)
+lm.dbp <- require.model(
+  linear.fit(BPDiaNonInvasive ~ RaceEthnicity + AgeInYears + GenderName + Cushings * Obesity, data = bp.data),
+  "Diastolic Blood Pressure")
 
 ## 1. Adjusted means
 emm.dbp <- emmeans(lm.dbp, ~ Cushings | Obesity) %>%
@@ -1103,9 +1149,9 @@ lm.hba1c.crude <- gamma.fit(value ~ Cushings * Obesity, data = hba1c.data )
 lm.glucose.crude <- gamma.fit(value ~ Cushings * Obesity, data = glucose.data )
 lm.alt.crude <- gamma.fit(value ~ Cushings * Obesity, data = alt.data )
 lm.ast.crude <- gamma.fit(value ~ Cushings * Obesity, data = ast.data )
-lm.map.crude <- lm(MAP_imputed ~ Cushings * Obesity, data = bp.data )
-lm.sbp.crude <- lm(BPSysNonInvasive ~ Cushings * Obesity, data = bp.data )
-lm.dbp.crude <- lm(BPDiaNonInvasive ~ Cushings * Obesity, data = bp.data )
+lm.map.crude <- linear.fit(MAP_imputed ~ Cushings * Obesity, data = bp.data )
+lm.sbp.crude <- linear.fit(BPSysNonInvasive ~ Cushings * Obesity, data = bp.data )
+lm.dbp.crude <- linear.fit(BPDiaNonInvasive ~ Cushings * Obesity, data = bp.data )
 
 crude.models <- create_lm_summary_row(
   model_name = "Unadjusted Models",
@@ -1127,9 +1173,9 @@ lm.hba1c.gender.only <- gamma.fit(value ~ GenderCode + Cushings * Obesity, data 
 lm.glucose.gender.only <- gamma.fit(value ~ GenderCode + Cushings * Obesity, data = glucose.data )
 lm.alt.gender.only <- gamma.fit(value ~ GenderCode + Cushings * Obesity, data = alt.data )
 lm.ast.gender.only <- gamma.fit(value ~ GenderCode + Cushings * Obesity, data = ast.data )
-lm.map.gender.only <- lm(MAP_imputed ~ GenderCode + Cushings * Obesity, data = bp.data )
-lm.sbp.gender.only <- lm(BPSysNonInvasive ~ GenderCode + Cushings * Obesity, data = bp.data )
-lm.dbp.gender.only <- lm(BPDiaNonInvasive ~ GenderCode + Cushings * Obesity, data = bp.data )
+lm.map.gender.only <- linear.fit(MAP_imputed ~ GenderCode + Cushings * Obesity, data = bp.data )
+lm.sbp.gender.only <- linear.fit(BPSysNonInvasive ~ GenderCode + Cushings * Obesity, data = bp.data )
+lm.dbp.gender.only <- linear.fit(BPDiaNonInvasive ~ GenderCode + Cushings * Obesity, data = bp.data )
 
 gender.only.models <- create_lm_summary_row(
   model_name = "Adjusting for Gender Only",
@@ -1151,9 +1197,9 @@ lm.hba1c.age.only <- gamma.fit(value ~ AgeInYears + Cushings * Obesity, data = h
 lm.glucose.age.only <- gamma.fit(value ~ AgeInYears + Cushings * Obesity, data = glucose.data )
 lm.alt.age.only <- gamma.fit(value ~ AgeInYears + Cushings * Obesity, data = alt.data )
 lm.ast.age.only <- gamma.fit(value ~ AgeInYears + Cushings * Obesity, data = ast.data )
-lm.map.age.only <- lm(MAP_imputed ~ AgeInYears + Cushings * Obesity, data = bp.data )
-lm.sbp.age.only <- lm(BPSysNonInvasive ~ AgeInYears + Cushings * Obesity, data = bp.data )
-lm.dbp.age.only <- lm(BPDiaNonInvasive ~ AgeInYears + Cushings * Obesity, data = bp.data )
+lm.map.age.only <- linear.fit(MAP_imputed ~ AgeInYears + Cushings * Obesity, data = bp.data )
+lm.sbp.age.only <- linear.fit(BPSysNonInvasive ~ AgeInYears + Cushings * Obesity, data = bp.data )
+lm.dbp.age.only <- linear.fit(BPDiaNonInvasive ~ AgeInYears + Cushings * Obesity, data = bp.data )
 
 age.only.models <- create_lm_summary_row(
   model_name = "Adjusting for Age Only",
@@ -1175,9 +1221,9 @@ lm.hba1c.race.only <- gamma.fit(value ~ RaceEthnicity + Cushings * Obesity, data
 lm.glucose.race.only <- gamma.fit(value ~ RaceEthnicity + Cushings * Obesity, data = glucose.data )
 lm.alt.race.only <- gamma.fit(value ~ RaceEthnicity + Cushings * Obesity, data = alt.data )
 lm.ast.race.only <- gamma.fit(value ~ RaceEthnicity + Cushings * Obesity, data = ast.data )
-lm.map.race.only <- lm(MAP_imputed ~ RaceEthnicity + Cushings * Obesity, data = bp.data )
-lm.sbp.race.only <- lm(BPSysNonInvasive ~ RaceEthnicity + Cushings * Obesity, data = bp.data )
-lm.dbp.race.only <- lm(BPDiaNonInvasive ~ RaceEthnicity + Cushings * Obesity, data = bp.data )
+lm.map.race.only <- linear.fit(MAP_imputed ~ RaceEthnicity + Cushings * Obesity, data = bp.data )
+lm.sbp.race.only <- linear.fit(BPSysNonInvasive ~ RaceEthnicity + Cushings * Obesity, data = bp.data )
+lm.dbp.race.only <- linear.fit(BPDiaNonInvasive ~ RaceEthnicity + Cushings * Obesity, data = bp.data )
 
 race.only.models <- create_lm_summary_row(
   model_name = "Adjusting for Race and Ethnicity Only",
@@ -1199,9 +1245,9 @@ lm.hba1c.m <- gamma.fit(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity,
 lm.glucose.m <- gamma.fit(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = glucose.data |> filter(GenderCode=="M"))
 lm.alt.m <- gamma.fit(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = alt.data |> filter(GenderCode=="M"))
 lm.ast.m <- gamma.fit(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = ast.data |> filter(GenderCode=="M"))
-lm.map.m <- lm(MAP_imputed ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = bp.data |> filter(GenderCode=="M"))
-lm.sbp.m <- lm(BPSysNonInvasive ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = bp.data |> filter(GenderCode=="M"))
-lm.dbp.m <- lm(BPDiaNonInvasive ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = bp.data |> filter(GenderCode=="M"))
+lm.map.m <- linear.fit(MAP_imputed ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = bp.data |> filter(GenderCode=="M"))
+lm.sbp.m <- linear.fit(BPSysNonInvasive ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = bp.data |> filter(GenderCode=="M"))
+lm.dbp.m <- linear.fit(BPDiaNonInvasive ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = bp.data |> filter(GenderCode=="M"))
 
 males.only <- create_lm_summary_row(
   model_name = "Male Patients",
@@ -1221,9 +1267,9 @@ lm.hba1c.f <- gamma.fit(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity,
 lm.glucose.f <- gamma.fit(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = glucose.data |> filter(GenderCode=="F"))
 lm.alt.f <- gamma.fit(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = alt.data |> filter(GenderCode=="F"))
 lm.ast.f <- gamma.fit(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = ast.data |> filter(GenderCode=="F"))
-lm.map.f <- lm(MAP_imputed ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = bp.data |> filter(GenderCode=="F"))
-lm.sbp.f <- lm(BPSysNonInvasive ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = bp.data |> filter(GenderCode=="F"))
-lm.dbp.f <- lm(BPDiaNonInvasive ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = bp.data |> filter(GenderCode=="F"))
+lm.map.f <- linear.fit(MAP_imputed ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = bp.data |> filter(GenderCode=="F"))
+lm.sbp.f <- linear.fit(BPSysNonInvasive ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = bp.data |> filter(GenderCode=="F"))
+lm.dbp.f <- linear.fit(BPDiaNonInvasive ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = bp.data |> filter(GenderCode=="F"))
 
 females.only <- create_lm_summary_row(
   model_name = "Female Patients",
@@ -1247,9 +1293,9 @@ lm.hba1c.bmi.within.group <- gamma.fit(value ~ GenderCode + RaceEthnicity + Cush
 lm.glucose.bmi.within.group <- gamma.fit(value ~ GenderCode + RaceEthnicity + Cushings * Obesity + BMI, data = glucose.data )
 lm.alt.bmi.within.group <- gamma.fit(value ~ GenderCode + RaceEthnicity + Cushings * Obesity + BMI, data = alt.data )
 lm.ast.bmi.within.group <- gamma.fit(value ~ GenderCode + RaceEthnicity + Cushings * Obesity + BMI, data = ast.data )
-lm.map.bmi.within.group <- lm(MAP_imputed ~ GenderCode + RaceEthnicity + Cushings * Obesity, data = bp.data )
-lm.sbp.bmi.within.group <- lm(BPSysNonInvasive ~ GenderCode + RaceEthnicity + Cushings * Obesity + BMI, data = bp.data )
-lm.dbp.bmi.within.group <- lm(BPDiaNonInvasive ~ GenderCode + RaceEthnicity + Cushings * Obesity + BMI, data = bp.data )
+lm.map.bmi.within.group <- linear.fit(MAP_imputed ~ GenderCode + RaceEthnicity + Cushings * Obesity + BMI, data = bp.data )
+lm.sbp.bmi.within.group <- linear.fit(BPSysNonInvasive ~ GenderCode + RaceEthnicity + Cushings * Obesity + BMI, data = bp.data )
+lm.dbp.bmi.within.group <- linear.fit(BPDiaNonInvasive ~ GenderCode + RaceEthnicity + Cushings * Obesity + BMI, data = bp.data )
 
 bmi.within.group.models <- create_lm_summary_row(
   model_name = "Adjusting for BMI within Group",
@@ -1273,9 +1319,9 @@ lm.hba1c.bmi.linear <- gamma.fit(value ~ GenderCode + RaceEthnicity + Cushings *
 lm.glucose.bmi.linear <- gamma.fit(value ~ GenderCode + RaceEthnicity + Cushings * BMI, data = glucose.data )
 lm.alt.bmi.linear <- gamma.fit(value ~ GenderCode + RaceEthnicity + Cushings * BMI, data = alt.data )
 lm.ast.bmi.linear <- gamma.fit(value ~ GenderCode + RaceEthnicity + Cushings * BMI, data = ast.data )
-lm.map.bmi.linear <- lm(MAP_imputed ~ GenderCode + RaceEthnicity + Cushings * BMI, data = bp.data )
-lm.sbp.bmi.linear <- lm(BPSysNonInvasive ~ GenderCode + RaceEthnicity + Cushings * BMI, data = bp.data )
-lm.dbp.bmi.linear <- lm(BPDiaNonInvasive ~ GenderCode + RaceEthnicity + Cushings * BMI, data = bp.data )
+lm.map.bmi.linear <- linear.fit(MAP_imputed ~ GenderCode + RaceEthnicity + Cushings * BMI, data = bp.data )
+lm.sbp.bmi.linear <- linear.fit(BPSysNonInvasive ~ GenderCode + RaceEthnicity + Cushings * BMI, data = bp.data )
+lm.dbp.bmi.linear <- linear.fit(BPDiaNonInvasive ~ GenderCode + RaceEthnicity + Cushings * BMI, data = bp.data )
 
 
 # Unified helper: Cushing's x BMI interaction on the obese-minus-lean scale,
@@ -1378,9 +1424,9 @@ lm.hba1c.bmi.non.linear <- gamma.fit(value ~ GenderCode + RaceEthnicity + Cushin
 lm.glucose.bmi.non.linear <- gamma.fit(value ~ GenderCode + RaceEthnicity + Cushings * ns(BMI, df = 4), data = glucose.data )
 lm.alt.bmi.non.linear <- gamma.fit(value ~ GenderCode + RaceEthnicity + Cushings * ns(BMI, df = 4), data = alt.data )
 lm.ast.bmi.non.linear <- gamma.fit(value ~ GenderCode + RaceEthnicity + Cushings * ns(BMI, df = 4), data = ast.data )
-lm.map.bmi.non.linear <- lm(MAP_imputed ~ GenderCode + RaceEthnicity + Cushings * ns(BMI, df = 4), data = bp.data )
-lm.sbp.bmi.non.linear <- lm(BPSysNonInvasive ~ GenderCode + RaceEthnicity + Cushings * ns(BMI, df = 4), data = bp.data )
-lm.dbp.bmi.non.linear <- lm(BPDiaNonInvasive ~ GenderCode + RaceEthnicity + Cushings * ns(BMI, df = 4), data = bp.data )
+lm.map.bmi.non.linear <- linear.fit(MAP_imputed ~ GenderCode + RaceEthnicity + Cushings * ns(BMI, df = 4), data = bp.data )
+lm.sbp.bmi.non.linear <- linear.fit(BPSysNonInvasive ~ GenderCode + RaceEthnicity + Cushings * ns(BMI, df = 4), data = bp.data )
+lm.dbp.bmi.non.linear <- linear.fit(BPDiaNonInvasive ~ GenderCode + RaceEthnicity + Cushings * ns(BMI, df = 4), data = bp.data )
 
 # Apply the same unified helper defined in the BMI-linear chunk.
 # Because the helper uses ref_grid + emmeans, it handles spline models
@@ -1406,9 +1452,9 @@ lm.hba1c.ci <- gamma.fit(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity
 lm.glucose.ci <- gamma.fit(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = glucose.data |> filter(BMI<=35))
 lm.alt.ci <- gamma.fit(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = alt.data |> filter(BMI<=35))
 lm.ast.ci <- gamma.fit(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = ast.data |> filter(BMI<=35))
-lm.map.ci <- lm(MAP_imputed ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = bp.data |> filter(BMI<=35))
-lm.sbp.ci<- lm(BPSysNonInvasive ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = bp.data |> filter(BMI<=35))
-lm.dbp.ci<- lm(BPDiaNonInvasive ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = bp.data |> filter(BMI<=35))
+lm.map.ci <- linear.fit(MAP_imputed ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = bp.data |> filter(BMI<=35))
+lm.sbp.ci<- linear.fit(BPSysNonInvasive ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = bp.data |> filter(BMI<=35))
+lm.dbp.ci<- linear.fit(BPDiaNonInvasive ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = bp.data |> filter(BMI<=35))
 
 classI.obesity.only <- create_lm_summary_row(
   model_name = "Class I Obesity",
@@ -1430,9 +1476,9 @@ lm.hba1c.cii <- gamma.fit(value ~ RaceEthnicity + AgeInYears + Cushings * Obesit
 lm.glucose.cii <- gamma.fit(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = glucose.data |> filter(BMI < 30 | (BMI >= 35 & BMI < 40)))
 lm.alt.cii <- gamma.fit(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = alt.data |> filter(BMI < 30 | (BMI >= 35 & BMI < 40)))
 lm.ast.cii <- gamma.fit(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = ast.data |> filter(BMI < 30 | (BMI >= 35 & BMI < 40)))
-lm.map.cii <- lm(MAP_imputed ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = bp.data |> filter(BMI < 30 | (BMI >= 35 & BMI < 40)))
-lm.sbp.cii<- lm(BPSysNonInvasive ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = bp.data |> filter(BMI < 30 | (BMI >= 35 & BMI < 40)))
-lm.dbp.cii<- lm(BPDiaNonInvasive ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = bp.data |> filter(BMI < 30 | (BMI >= 35 & BMI < 40)))
+lm.map.cii <- linear.fit(MAP_imputed ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = bp.data |> filter(BMI < 30 | (BMI >= 35 & BMI < 40)))
+lm.sbp.cii<- linear.fit(BPSysNonInvasive ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = bp.data |> filter(BMI < 30 | (BMI >= 35 & BMI < 40)))
+lm.dbp.cii<- linear.fit(BPDiaNonInvasive ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = bp.data |> filter(BMI < 30 | (BMI >= 35 & BMI < 40)))
 
 classII.obesity.only <- create_lm_summary_row(
   model_name = "Class II Obesity",
@@ -1454,9 +1500,9 @@ lm.hba1c.ciii <- gamma.fit(value ~ RaceEthnicity + AgeInYears + Cushings * Obesi
 lm.glucose.ciii <- gamma.fit(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = glucose.data |> filter(BMI < 30 | BMI >= 40))
 lm.alt.ciii <- gamma.fit(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = alt.data |> filter(BMI < 30 | BMI >= 40))
 lm.ast.ciii <- gamma.fit(value ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = ast.data |> filter(BMI < 30 | BMI >= 40))
-lm.map.ciii <- lm(MAP_imputed ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = bp.data |> filter(BMI < 30 | BMI >= 40))
-lm.sbp.ciii<- lm(BPSysNonInvasive ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = bp.data |> filter(BMI < 30 | BMI >= 40))
-lm.dbp.ciii<- lm(BPDiaNonInvasive ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = bp.data |> filter(BMI < 30 | BMI >= 40))
+lm.map.ciii <- linear.fit(MAP_imputed ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = bp.data |> filter(BMI < 30 | BMI >= 40))
+lm.sbp.ciii<- linear.fit(BPSysNonInvasive ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = bp.data |> filter(BMI < 30 | BMI >= 40))
+lm.dbp.ciii<- linear.fit(BPDiaNonInvasive ~ RaceEthnicity + AgeInYears + Cushings * Obesity, data = bp.data |> filter(BMI < 30 | BMI >= 40))
 
 classIII.obesity.only <- create_lm_summary_row(
   model_name = "Class III Obesity",
@@ -1564,9 +1610,9 @@ lm.hba1c.bmi.matched <- gamma.fit(value ~ GenderCode + RaceEthnicity + Cushings 
 lm.glucose.bmi.matched <- gamma.fit(value ~ GenderCode + RaceEthnicity + Cushings * Obesity, data = glucose.data.bmi )
 lm.alt.bmi.matched <- gamma.fit(value ~ GenderCode + RaceEthnicity + Cushings * Obesity, data = alt.data.bmi )
 lm.ast.bmi.matched <- gamma.fit(value ~ GenderCode + RaceEthnicity + Cushings * Obesity, data = ast.data.bmi )
-lm.map.bmi.matched <- lm(MAP_imputed ~ GenderCode + RaceEthnicity + Cushings * Obesity, data = bp.data.bmi )
-lm.sbp.bmi.matched <- lm(BPSysNonInvasive ~ GenderCode + RaceEthnicity + Cushings * Obesity, data = bp.data.bmi )
-lm.dbp.bmi.matched <- lm(BPDiaNonInvasive ~ GenderCode + RaceEthnicity + Cushings * Obesity, data = bp.data.bmi )
+lm.map.bmi.matched <- linear.fit(MAP_imputed ~ GenderCode + RaceEthnicity + Cushings * Obesity, data = bp.data.bmi )
+lm.sbp.bmi.matched <- linear.fit(BPSysNonInvasive ~ GenderCode + RaceEthnicity + Cushings * Obesity, data = bp.data.bmi )
+lm.dbp.bmi.matched <- linear.fit(BPDiaNonInvasive ~ GenderCode + RaceEthnicity + Cushings * Obesity, data = bp.data.bmi )
 
 bmi.matched.models <- create_lm_summary_row(
   model_name = "Matching for BMI",
