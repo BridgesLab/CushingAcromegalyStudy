@@ -1532,11 +1532,36 @@ classIII.obesity.only <- create_lm_summary_row(
 #### Matching Participants by BMI
 
 ```{r matching-bmi}
-m.out.a1c.bmi <- matchit(Cushings ~ AgeInYears + GenderCode + RaceEthnicity + BMI, 
-                 data = complete.data |> filter(RESULT_CODE %in% c("A1C", "XXA1C", "A1C EX", "X0022")) |> filter(!is.na(BMI)) |> filter(is.finite(BMI)) |> one.row.per.patient(), 
-                 method = "nearest", 
-                 exact = c("GenderCode", "RaceEthnicity"),# Force exact matches
-                 ratio=fold) 
+# Matches 1:fold on age, sex, race/ethnicity and BMI, exact on sex and
+# race/ethnicity, dropping any of those that has a single level in `data`.
+#
+# The BP re-match below runs inside the already-matched bp.data, so if every BP
+# case shares one sex or one race/ethnicity, that column is constant there and
+# matchit()'s propensity glm fails with "contrasts can be applied only to
+# factors with 2 or more levels".  A constant column carries no information and
+# exact matching on it is satisfied trivially, so dropping it leaves the matched
+# sets unchanged.  It is reported rather than done quietly.
+match.patients <- function(data, label,
+                           covariates = c("AgeInYears", "GenderCode", "RaceEthnicity", "BMI"),
+                           exact      = c("GenderCode", "RaceEthnicity")) {
+  informative <- function(v) length(unique(data[[v]][!is.na(data[[v]])])) > 1
+  usable  <- covariates[vapply(covariates, informative, logical(1))]
+  dropped <- setdiff(covariates, usable)
+  if (length(dropped) > 0) {
+    cat(sprintf("%s BMI matching: %s constant in this sample and dropped from matching (n = %s)\n",
+                label, paste(dropped, collapse = ", "), format(nrow(data), big.mark = ",")))
+  }
+  exact <- intersect(exact, usable)
+  matchit(reformulate(usable, response = "Cushings"),
+          data   = data,
+          method = "nearest",
+          exact  = if (length(exact) > 0) exact else NULL,
+          ratio  = fold)
+}
+
+m.out.a1c.bmi <- match.patients(
+  complete.data |> filter(RESULT_CODE %in% c("A1C", "XXA1C", "A1C EX", "X0022")) |> filter(!is.na(BMI)) |> filter(is.finite(BMI)) |> one.row.per.patient(),
+  "HbA1c")
 
 matched_data.a1c.bmi <- match.data(m.out.a1c.bmi)
 
@@ -1549,11 +1574,9 @@ hba1c.data.bmi <-
   mutate(ObesityIII = if_else(BMI>40, "Class III Obese","All Others"))  |>
   filter(!is.na(Obesity)) 
 
-m.out.glucose.bmi <- matchit(Cushings ~ AgeInYears + GenderCode + RaceEthnicity + BMI, 
-                 data = complete.data |> filter(RESULT_CODE %in% c("GLUC","GLUC_WB"))|> filter(!is.na(BMI)) |> filter(is.finite(BMI)) |> one.row.per.patient(), 
-                 method = "nearest", 
-                 exact = c("GenderCode", "RaceEthnicity"),# Force exact matches
-                 ratio=fold) 
+m.out.glucose.bmi <- match.patients(
+  complete.data |> filter(RESULT_CODE %in% c("GLUC","GLUC_WB"))|> filter(!is.na(BMI)) |> filter(is.finite(BMI)) |> one.row.per.patient(),
+  "Glucose")
 
 matched_data.glucose.bmi <- match.data(m.out.glucose.bmi)
 
@@ -1566,11 +1589,9 @@ glucose.data.bmi <-
   mutate(ObesityIII = if_else(BMI>40, "Class III Obese","All Others"))  |>
   filter(!is.na(Obesity))
 
-m.out.alt.bmi <- matchit(Cushings ~ AgeInYears + GenderCode + RaceEthnicity + BMI, 
-                 data = complete.data |> filter(RESULT_CODE %in% c("ALT"))|> filter(!is.na(BMI)) |> filter(is.finite(BMI)) |> one.row.per.patient(), 
-                 method = "nearest", 
-                 exact = c("GenderCode", "RaceEthnicity"),
-                 ratio=fold) # Force exact matches
+m.out.alt.bmi <- match.patients(
+  complete.data |> filter(RESULT_CODE %in% c("ALT"))|> filter(!is.na(BMI)) |> filter(is.finite(BMI)) |> one.row.per.patient(),
+  "ALT")
 matched_data.alt.bmi <- match.data(m.out.alt.bmi)
 
 alt.data.bmi <- 
@@ -1581,11 +1602,9 @@ alt.data.bmi <-
   mutate(Obesity = if_else(BMI>30, "Obese","Non-Obese"))  |>
   filter(!is.na(Obesity))
 
-m.out.ast.bmi <- matchit(Cushings ~ AgeInYears + GenderCode + RaceEthnicity + BMI, 
-                 data = complete.data |> filter(RESULT_CODE %in% c("AST"))|> filter(!is.na(BMI)) |> filter(is.finite(BMI)) |> one.row.per.patient(), 
-                 method = "nearest", 
-                 exact = c("GenderCode", "RaceEthnicity"),
-                 ratio=fold) # Force exact matches
+m.out.ast.bmi <- match.patients(
+  complete.data |> filter(RESULT_CODE %in% c("AST"))|> filter(!is.na(BMI)) |> filter(is.finite(BMI)) |> one.row.per.patient(),
+  "AST")
 matched_data.ast.bmi <- match.data(m.out.ast.bmi)
 
 ast.data.bmi <- 
@@ -1596,11 +1615,9 @@ ast.data.bmi <-
   mutate(Obesity = if_else(BMI>30, "Obese","Non-Obese"))  |>
   filter(!is.na(Obesity))
 
-m.out.bp.bmi <- matchit(Cushings ~ AgeInYears + GenderCode + RaceEthnicity + BMI, 
-                 data = bp.data |> filter(!is.na(BMI)) |> filter(is.finite(BMI)) |> select(-weights,-distance, -subclass) |> one.row.per.patient(), 
-                 method = "nearest", 
-                 exact = c("GenderCode", "RaceEthnicity"),# Force exact matches
-                 ratio=fold) 
+m.out.bp.bmi <- match.patients(
+  bp.data |> filter(!is.na(BMI)) |> filter(is.finite(BMI)) |> select(-weights,-distance, -subclass) |> one.row.per.patient(),
+  "Blood Pressure")
 
 matched_data.bp.bmi <- match.data(m.out.bp.bmi)
 
