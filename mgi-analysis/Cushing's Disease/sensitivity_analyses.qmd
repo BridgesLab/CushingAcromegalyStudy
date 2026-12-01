@@ -838,8 +838,13 @@ bp.data <- bp.data |>
   filter(!is.na(BPMeanNonInvasive) |
            (!is.na(BPSysNonInvasive) & !is.na(BPDiaNonInvasive)))
 
+# One row per patient from the whole BP control pool, kept so that the BMI
+# sensitivity analysis can re-match from it rather than from inside this
+# already-matched sample, which would leave it few spare controls.
+bp.pool <- bp.data |> one.row.per.patient()
+
 m.out.bp <- matchit(Cushings ~ AgeInYears + GenderCode + RaceEthnicity, 
-                 data = bp.data |> one.row.per.patient(), 
+                 data = bp.pool, 
                  method = "nearest", 
                  exact = c("GenderCode", "RaceEthnicity"),# Force exact matches
                  ratio=fold) 
@@ -1535,8 +1540,9 @@ classIII.obesity.only <- create_lm_summary_row(
 # Matches 1:fold on age, sex, race/ethnicity and BMI, exact on sex and
 # race/ethnicity, dropping any of those that has a single level in `data`.
 #
-# The BP re-match below runs inside the already-matched bp.data, so if every BP
-# case shares one sex or one race/ethnicity, that column is constant there and
+# Every re-match draws from the whole control pool (for BP, bp.pool, the same
+# pool the primary BP match used), not from inside an already-matched sample.
+# A small subset can still have a covariate with one level, and then
 # matchit()'s propensity glm fails with "contrasts can be applied only to
 # factors with 2 or more levels".  A constant column carries no information and
 # exact matching on it is satisfied trivially, so dropping it leaves the matched
@@ -1616,7 +1622,7 @@ ast.data.bmi <-
   filter(!is.na(Obesity))
 
 m.out.bp.bmi <- match.patients(
-  bp.data |> filter(!is.na(BMI)) |> filter(is.finite(BMI)) |> select(-weights,-distance, -subclass) |> one.row.per.patient(),
+  bp.pool |> filter(is.finite(BMI)),
   "Blood Pressure")
 
 matched_data.bp.bmi <- match.data(m.out.bp.bmi)
