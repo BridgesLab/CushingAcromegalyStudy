@@ -666,6 +666,19 @@ cat(sprintf("95%% CI: [%.2f, %.2f]\n", ft$conf.int[1], ft$conf.int[2]))
 # Load composite motif counts from ATAC pipeline
 motif_file <- "results/motif_analysis/composite_scan/HFD_specific/HFD_specific_per_peak_motifs.tsv"
 
+# Single source of truth for the motif ID sets: section 7 reads these too, so the two
+# sections cannot drift apart (they had: the lists differed by 4 of 35 AP-1 IDs).
+ap1_ids <- c(
+  "MA0099.4", "MA0462.3", "MA0476.2", "MA0477.3", "MA0478.2",
+  "MA0488.2", "MA0489.3", "MA0490.3", "MA0491.3", "MA0492.2",
+  "MA0605.3", "MA1126.2", "MA1127.1", "MA1128.2", "MA1129.1",
+  "MA1130.2", "MA1131.2", "MA1132.2", "MA1133.2", "MA1134.2",
+  "MA1135.2", "MA1136.1", "MA1137.2", "MA1138.2", "MA1139.2",
+  "MA1140.3", "MA1141.2", "MA1142.2", "MA1143.2", "MA1144.2",
+  "MA1145.2", "MA1634.2", "MA0835.3", "MA1951.2", "MA1988.2")
+gr_ids  <- c("MA0113.4", "MA2323.1", "MA2327.1")
+vdr_ids <- c("MA0693.4")
+
 if (file.exists(motif_file)) {
   motif_map <- c("MA0148.5"="FOXA1","MA0047.5"="FOXA2","MA0466.4"="CEBPB",
                  "MA0102.5"="CEBPA","MA0480.3"="FOXO1","MA0113.4"="NR3C1",
@@ -675,57 +688,70 @@ if (file.exists(motif_file)) {
   names(hfd_motifs) <- ifelse(names(hfd_motifs) %in% names(motif_map),
                               motif_map[names(hfd_motifs)], names(hfd_motifs))
 
-  # Need to also load AP-1 and VDR motifs from the full-motif scan
+  # Rewritten 2026-12-14.  Three faults were fixed here:
+  #   * has_gr was always FALSE -- gr_cols intersected names like "NR3C1" against a table
+  #     whose columns are versioned JASPAR IDs, so no peak ever got a GR class;
+  #   * motif presence was taken from full_motifs by ROW POSITION and pasted onto
+  #     hfd_motifs, instead of joined on the peak key;
+  #   * the join to the ATAC table was an EXACT match on chr/start/end, but the motif
+  #     tables are keyed by 500 bp peak-CENTRED windows while the DESeq2 coordinates are
+  #     the original peak bounds, so 6,892 of 6,900 peaks came back NA.
+  # Motif ID sets are the same ones section 7 uses, so the two sections agree by
+  # construction.
+
   full_scan_file <- "results/motif_analysis/full_motif_scan/HFD_specific/HFD_specific_per_peak_all_motifs.tsv"
 
   if (file.exists(full_scan_file)) {
-    full_motifs <- read_tsv(full_scan_file, show_col_types=FALSE)
-
-    # AP-1 motifs in JASPAR 2024 (representative IDs; from FULL_MOTIF_SCAN output)
-    ap1_ids  <- grep("^MA0(099|478|099|477|153|162|039|063|099)",
-                     names(full_motifs), value=TRUE)
-    # VDR motif
-    vdr_ids  <- grep("MA0693", names(full_motifs), value=TRUE)
-
-    hfd_motifs$has_ap1 <- if (length(ap1_ids)) rowSums(full_motifs[, ap1_ids, drop=FALSE]) > 0 else FALSE
-    hfd_motifs$has_vdr <- if (length(vdr_ids)) rowSums(full_motifs[, vdr_ids, drop=FALSE]) > 0 else FALSE
+    full_motifs <- read_tsv(full_scan_file, show_col_types = FALSE)
+    present <- function(ids) intersect(ids, names(full_motifs))
+    flags <- full_motifs |>
+      transmute(peak,
+                has_ap1 = rowSums(across(all_of(present(ap1_ids)))) > 0,
+                has_gr  = rowSums(across(all_of(present(gr_ids))))  > 0,
+                has_vdr = rowSums(across(all_of(present(vdr_ids)))) > 0)
+    cat(sprintf("Motif columns found in full scan: AP-1 %d/%d, GR %d/%d, VDR %d/%d\n",
+                length(present(ap1_ids)), length(ap1_ids),
+                length(present(gr_ids)), length(gr_ids),
+                length(present(vdr_ids)), length(vdr_ids)))
+    hfd_motifs <- hfd_motifs |>
+      dplyr::select(-any_of(c("has_ap1", "has_gr", "has_vdr"))) |>
+      left_join(flags, by = "peak")
   } else {
-    hfd_motifs$has_ap1 <- FALSE
-    hfd_motifs$has_vdr <- FALSE
-    message("Full motif scan not found — AP-1/VDR stratification skipped")
+    hfd_motifs <- hfd_motifs |>
+      mutate(has_ap1 = FALSE, has_gr = FALSE, has_vdr = FALSE)
+    message("Full motif scan not found -- AP-1/GR/VDR stratification skipped")
   }
-
-  # GR motif
-  gr_cols <- intersect(c("NR3C1","PGR_h","PGR_m"), names(hfd_motifs))
-  hfd_motifs$has_gr <- if (length(gr_cols)) rowSums(hfd_motifs[, gr_cols, drop=FALSE]) > 0 else FALSE
+  stopifnot(!any(is.na(hfd_motifs$has_gr)))
 
   # Motif class assignment
   hfd_motifs <- hfd_motifs |>
     mutate(
       motif_class = case_when(
-        has_ap1 & has_gr & !has_vdr ~ "AP1_GR",
-        has_vdr & has_gr & !has_ap1 ~ "VDR_GR",
-        has_ap1 & has_vdr & has_gr  ~ "AP1_VDR_GR",
+        has_ap1 & has_vdr & has_gr    ~ "AP1_VDR_GR",
+        has_ap1 & has_gr  & !has_vdr  ~ "AP1_GR",
+        has_vdr & has_gr  & !has_ap1  ~ "VDR_GR",
         has_gr  & !has_ap1 & !has_vdr ~ "GR_only",
-        has_ap1 & !has_gr  ~ "AP1_only",
-        has_vdr & !has_gr  ~ "VDR_only",
-        TRUE                ~ "none"
+        has_ap1 & !has_gr             ~ "AP1_only",
+        has_vdr & !has_gr             ~ "VDR_only",
+        TRUE                          ~ "none"
       )
     )
 
-  # Parse peak coordinates from FASTA-style peak IDs
-  peak_coords <- hfd_motifs |>
-    mutate(
-      chr   = sub(":.*", "", peak),
-      start = as.integer(sub(".*:(\\d+)-.*", "\\1", peak)),
-      end   = as.integer(sub(".*-", "", peak))
-    )
+  # Join to the ATAC+RNA table BY OVERLAP, not by equality: the motif tables use 500 bp
+  # peak-centred windows, the DESeq2 table the original peak bounds.
+  mp <- hfd_motifs |>
+    mutate(chr   = sub(":.*", "", peak),
+           start = as.integer(sub(".*:(\\d+)-.*", "\\1", peak)),
+           end   = as.integer(sub(".*-", "", peak)))
+  motif_gr <- GRanges(mp$chr, IRanges(mp$start, mp$end))
 
-  # Join to ATAC+RNA table via chr/start/end overlap (nearest match by start)
-  hfd_peaks_rna <- atac_rna |>
-    filter(atac_dir == "HFD_up") |>
-    left_join(peak_coords |> dplyr::select(chr, start, end, motif_class),
-              by=c("chr","start","end"))
+  atac_hfd <- atac_rna |> filter(atac_dir == "HFD_up")
+  atac_gr_rng <- GRanges(atac_hfd$chr, IRanges(atac_hfd$start, atac_hfd$end))
+  hits <- findOverlaps(atac_gr_rng, motif_gr, select = "first")
+  hfd_peaks_rna <- atac_hfd |> mutate(motif_class = mp$motif_class[hits])
+  cat(sprintf("Peaks matched to a motif-scan window: %d / %d (%.1f%%)\n",
+              sum(!is.na(hfd_peaks_rna$motif_class)), nrow(hfd_peaks_rna),
+              100 * mean(!is.na(hfd_peaks_rna$motif_class))))
 
   # Per motif class: fraction with HFD-up nearest gene
   strat <- hfd_peaks_rna |>
@@ -777,27 +803,38 @@ if (file.exists(motif_file)) {
 ::: {.cell-output .cell-output-stdout}
 
 ```
+Motif columns found in full scan: AP-1 35/35, GR 3/3, VDR 1/1
+Peaks matched to a motif-scan window: 6900 / 6900 (100.0%)
 
 
 Table: HFD-up ATAC peaks: fraction near HFD-upregulated genes, by motif class
 
 |motif_class | n_peaks| n_near_hfd| pct_near_hfd|
 |:-----------|-------:|----------:|------------:|
-|none        |       2|          1|           50|
-|AP1_only    |       5|          2|           40|
-|VDR_only    |       1|          0|            0|
+|none        |    2810|        265|          9.4|
+|AP1_only    |    2268|        210|          9.3|
+|AP1_VDR_GR  |      98|          9|          9.2|
+|AP1_GR      |     567|         51|          9.0|
+|GR_only     |     766|         56|          7.3|
+|VDR_only    |     295|         21|          7.1|
+|VDR_GR      |      96|          6|          6.2|
 
 Motif-class composition of HFD-specific peaks:
 
-AP1_only     none VDR_only     <NA> 
-       5        2        1     6892 
+    AP1_GR   AP1_only AP1_VDR_GR    GR_only       none     VDR_GR   VDR_only 
+       567       2268         98        766       2810         96        295 
 
 
 Table: Motif class vs GR-only: enrichment near HFD-up genes (Fisher exact)
 
-|motif_class |  n| pct| OR|  p|
-|:-----------|--:|---:|--:|--:|
-|AP1_only    |  5|  40|  0|  1|
+|motif_class |    n| pct|   OR|      p|
+|:-----------|----:|---:|----:|------:|
+|AP1_only    | 2268| 9.3| 1.29| 0.1040|
+|none        | 2810| 9.4| 1.32| 0.0745|
+|VDR_only    |  295| 7.1| 0.97| 1.0000|
+|AP1_GR      |  567| 9.0| 1.25| 0.2640|
+|VDR_GR      |   96| 6.2| 0.85| 0.8360|
+|AP1_VDR_GR  |   98| 9.2| 1.28| 0.5400|
 ```
 
 
@@ -1914,15 +1951,9 @@ ggplot(gr_bar_df, aes(x = category, y = pct, fill = category)) +
 
 ```{.r .cell-code}
 # AP-1 motif IDs in JASPAR 2024 (JUN/FOS/BATF core + heterodimers + ATF3)
-ap1_ids <- c(
-  "MA0099.4", "MA0462.3", "MA0476.2", "MA0477.3", "MA0478.2",
-  "MA0488.2", "MA0489.3", "MA0490.3", "MA0491.3", "MA0492.2",
-  "MA0605.3", "MA1126.2", "MA1127.1", "MA1128.2", "MA1129.1",
-  "MA1130.2", "MA1131.2", "MA1132.2", "MA1133.2", "MA1134.2",
-  "MA1135.2", "MA1136.1", "MA1137.2", "MA1138.2", "MA1139.2",
-  "MA1140.3", "MA1141.2", "MA1142.2", "MA1143.2", "MA1144.2",
-  "MA1145.2", "MA1634.2", "MA0835.3", "MA1951.2", "MA1988.2"
-)
+# ap1_ids / gr_ids are defined once in section 3 (motif-stratification chunk) so the
+# two sections cannot drift apart; this block previously re-declared them.
+stopifnot(exists("ap1_ids"), length(ap1_ids) == 35)
 
 # --- HFD-specific peaks: AP-1 from full motif scan ---
 hfd_full <- read_tsv(

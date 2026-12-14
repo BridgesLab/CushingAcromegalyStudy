@@ -507,8 +507,9 @@ on fixed effects with a Gaussian likelihood from the DESeq2 Wald test.
 3. **Targeted gene table** — all 40 candidates with Bayesian stats and category labels
 4. **ATAC × RNA-seq integration** — peak annotation to nearest gene, Fisher
    enrichment test (HFD-up ATAC near HFD-up RNA: 9.0% vs 5.5%, OR 1.68, p 3.2e-27).
-   ⚠️ The motif-class stratification in this section is **broken** — the join leaves
-   6,892/6,900 HFD-specific peaks unclassified; use §7's composite scan instead
+   Motif-class stratification was repaired 2026-12-14 (GR flag, peak-key join, and an
+   overlap join to the ATAC table): all 6,900 peaks now classify and no class predicts
+   paired gene upregulation (6.2–9.4% near an HFD-up gene, all p > 0.07 vs GR-only)
 5. **Decision outputs** — automated verdict for:
    - AP-1 lead (Junb vs Fosl2)
    - DMRT family expression status (artifact verification)

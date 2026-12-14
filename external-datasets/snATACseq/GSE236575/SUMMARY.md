@@ -14,11 +14,22 @@
 > 3. **The motif-class 2×2 used totals instead of non-hits**, so its "OR" was a ratio of
 >    proportions on nonsense margins.
 >
-> **Still broken, do not cite: the §3 motif-class stratification.** With its table now
-> actually printing, it shows **6,892 of 6,900 HFD-specific peaks with `motif_class = NA`**
-> — the join to the motif scan drops almost everything, leaving classes of n = 5, 2 and 1.
-> The valid composite analysis is §7 (AP-1 + GR, OR 1.28, p 2.3e-8), which reads the motif
-> tables directly and is unaffected.
+> 4. **The §3 motif-class stratification was broken three ways and is now fixed**
+>    (2026-12-14): `has_gr` was always FALSE because the GR columns were matched by TF name
+>    against a table keyed by JASPAR ID; motif flags were taken from the full scan by row
+>    position rather than joined on the peak key; and the join to the ATAC table was an
+>    exact coordinate match against 500 bp peak-*centred* windows, which left 6,892 of
+>    6,900 peaks unclassified. Its table was also never printed, because a `kable` mid
+>    `if`-block does not auto-print. **All 6,900 peaks now classify**, and the AP-1 ID list
+>    — which differed from §7's by 4 of 35 IDs — is now defined once and shared, so the two
+>    sections agree by construction (both give AP-1 + GR = 665).
+>
+> **Result of the fixed §3: no motif class predicts paired gene upregulation.** The
+> fraction of HFD-up peaks near an HFD-up gene runs 6.2–9.4% across all seven classes, and
+> every Fisher test against GR-only is non-significant (p 0.07–1.0). `none` is nominally
+> highest (9.4%) and AP1_GR is 9.0% — the composite class has **no** transcriptional
+> advantage. That agrees with the H3K27ac result in `external-datasets/HFD-H3K27ac/`,
+> where composite peaks gain no more acetylation than the rest of the HFD-specific class.
 
 
 **Dataset:** Hinte et al. 2024 (PMID 39558077). eWAT adipocytes from AdipER-Cre/NuTRAP mice,

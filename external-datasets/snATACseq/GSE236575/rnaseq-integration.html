@@ -1694,135 +1694,172 @@ atac     FALSE  TRUE
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb30"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Load composite motif counts from ATAC pipeline</span></span>
 <span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a>motif_file <span class="ot">&lt;-</span> <span class="st">"results/motif_analysis/composite_scan/HFD_specific/HFD_specific_per_peak_motifs.tsv"</span></span>
 <span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">file.exists</span>(motif_file)) {</span>
-<span id="cb30-5"><a href="#cb30-5" aria-hidden="true" tabindex="-1"></a>  motif_map <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">"MA0148.5"</span><span class="ot">=</span><span class="st">"FOXA1"</span>,<span class="st">"MA0047.5"</span><span class="ot">=</span><span class="st">"FOXA2"</span>,<span class="st">"MA0466.4"</span><span class="ot">=</span><span class="st">"CEBPB"</span>,</span>
-<span id="cb30-6"><a href="#cb30-6" aria-hidden="true" tabindex="-1"></a>                 <span class="st">"MA0102.5"</span><span class="ot">=</span><span class="st">"CEBPA"</span>,<span class="st">"MA0480.3"</span><span class="ot">=</span><span class="st">"FOXO1"</span>,<span class="st">"MA0113.4"</span><span class="ot">=</span><span class="st">"NR3C1"</span>,</span>
-<span id="cb30-7"><a href="#cb30-7" aria-hidden="true" tabindex="-1"></a>                 <span class="st">"MA2327.1"</span><span class="ot">=</span><span class="st">"PGR_h"</span>,<span class="st">"MA2323.1"</span><span class="ot">=</span><span class="st">"PGR_m"</span>)</span>
-<span id="cb30-8"><a href="#cb30-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb30-9"><a href="#cb30-9" aria-hidden="true" tabindex="-1"></a>  hfd_motifs <span class="ot">&lt;-</span> <span class="fu">read_tsv</span>(motif_file, <span class="at">show_col_types=</span><span class="cn">FALSE</span>)</span>
-<span id="cb30-10"><a href="#cb30-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">names</span>(hfd_motifs) <span class="ot">&lt;-</span> <span class="fu">ifelse</span>(<span class="fu">names</span>(hfd_motifs) <span class="sc">%in%</span> <span class="fu">names</span>(motif_map),</span>
-<span id="cb30-11"><a href="#cb30-11" aria-hidden="true" tabindex="-1"></a>                              motif_map[<span class="fu">names</span>(hfd_motifs)], <span class="fu">names</span>(hfd_motifs))</span>
-<span id="cb30-12"><a href="#cb30-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb30-13"><a href="#cb30-13" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Need to also load AP-1 and VDR motifs from the full-motif scan</span></span>
-<span id="cb30-14"><a href="#cb30-14" aria-hidden="true" tabindex="-1"></a>  full_scan_file <span class="ot">&lt;-</span> <span class="st">"results/motif_analysis/full_motif_scan/HFD_specific/HFD_specific_per_peak_all_motifs.tsv"</span></span>
-<span id="cb30-15"><a href="#cb30-15" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb30-16"><a href="#cb30-16" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="fu">file.exists</span>(full_scan_file)) {</span>
-<span id="cb30-17"><a href="#cb30-17" aria-hidden="true" tabindex="-1"></a>    full_motifs <span class="ot">&lt;-</span> <span class="fu">read_tsv</span>(full_scan_file, <span class="at">show_col_types=</span><span class="cn">FALSE</span>)</span>
-<span id="cb30-18"><a href="#cb30-18" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb30-19"><a href="#cb30-19" aria-hidden="true" tabindex="-1"></a>    <span class="co"># AP-1 motifs in JASPAR 2024 (representative IDs; from FULL_MOTIF_SCAN output)</span></span>
-<span id="cb30-20"><a href="#cb30-20" aria-hidden="true" tabindex="-1"></a>    ap1_ids  <span class="ot">&lt;-</span> <span class="fu">grep</span>(<span class="st">"^MA0(099|478|099|477|153|162|039|063|099)"</span>,</span>
-<span id="cb30-21"><a href="#cb30-21" aria-hidden="true" tabindex="-1"></a>                     <span class="fu">names</span>(full_motifs), <span class="at">value=</span><span class="cn">TRUE</span>)</span>
-<span id="cb30-22"><a href="#cb30-22" aria-hidden="true" tabindex="-1"></a>    <span class="co"># VDR motif</span></span>
-<span id="cb30-23"><a href="#cb30-23" aria-hidden="true" tabindex="-1"></a>    vdr_ids  <span class="ot">&lt;-</span> <span class="fu">grep</span>(<span class="st">"MA0693"</span>, <span class="fu">names</span>(full_motifs), <span class="at">value=</span><span class="cn">TRUE</span>)</span>
-<span id="cb30-24"><a href="#cb30-24" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb30-25"><a href="#cb30-25" aria-hidden="true" tabindex="-1"></a>    hfd_motifs<span class="sc">$</span>has_ap1 <span class="ot">&lt;-</span> <span class="cf">if</span> (<span class="fu">length</span>(ap1_ids)) <span class="fu">rowSums</span>(full_motifs[, ap1_ids, <span class="at">drop=</span><span class="cn">FALSE</span>]) <span class="sc">&gt;</span> <span class="dv">0</span> <span class="cf">else</span> <span class="cn">FALSE</span></span>
-<span id="cb30-26"><a href="#cb30-26" aria-hidden="true" tabindex="-1"></a>    hfd_motifs<span class="sc">$</span>has_vdr <span class="ot">&lt;-</span> <span class="cf">if</span> (<span class="fu">length</span>(vdr_ids)) <span class="fu">rowSums</span>(full_motifs[, vdr_ids, <span class="at">drop=</span><span class="cn">FALSE</span>]) <span class="sc">&gt;</span> <span class="dv">0</span> <span class="cf">else</span> <span class="cn">FALSE</span></span>
-<span id="cb30-27"><a href="#cb30-27" aria-hidden="true" tabindex="-1"></a>  } <span class="cf">else</span> {</span>
-<span id="cb30-28"><a href="#cb30-28" aria-hidden="true" tabindex="-1"></a>    hfd_motifs<span class="sc">$</span>has_ap1 <span class="ot">&lt;-</span> <span class="cn">FALSE</span></span>
-<span id="cb30-29"><a href="#cb30-29" aria-hidden="true" tabindex="-1"></a>    hfd_motifs<span class="sc">$</span>has_vdr <span class="ot">&lt;-</span> <span class="cn">FALSE</span></span>
-<span id="cb30-30"><a href="#cb30-30" aria-hidden="true" tabindex="-1"></a>    <span class="fu">message</span>(<span class="st">"Full motif scan not found — AP-1/VDR stratification skipped"</span>)</span>
-<span id="cb30-31"><a href="#cb30-31" aria-hidden="true" tabindex="-1"></a>  }</span>
-<span id="cb30-32"><a href="#cb30-32" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb30-33"><a href="#cb30-33" aria-hidden="true" tabindex="-1"></a>  <span class="co"># GR motif</span></span>
-<span id="cb30-34"><a href="#cb30-34" aria-hidden="true" tabindex="-1"></a>  gr_cols <span class="ot">&lt;-</span> <span class="fu">intersect</span>(<span class="fu">c</span>(<span class="st">"NR3C1"</span>,<span class="st">"PGR_h"</span>,<span class="st">"PGR_m"</span>), <span class="fu">names</span>(hfd_motifs))</span>
-<span id="cb30-35"><a href="#cb30-35" aria-hidden="true" tabindex="-1"></a>  hfd_motifs<span class="sc">$</span>has_gr <span class="ot">&lt;-</span> <span class="cf">if</span> (<span class="fu">length</span>(gr_cols)) <span class="fu">rowSums</span>(hfd_motifs[, gr_cols, <span class="at">drop=</span><span class="cn">FALSE</span>]) <span class="sc">&gt;</span> <span class="dv">0</span> <span class="cf">else</span> <span class="cn">FALSE</span></span>
+<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Single source of truth for the motif ID sets: section 7 reads these too, so the two</span></span>
+<span id="cb30-5"><a href="#cb30-5" aria-hidden="true" tabindex="-1"></a><span class="co"># sections cannot drift apart (they had: the lists differed by 4 of 35 AP-1 IDs).</span></span>
+<span id="cb30-6"><a href="#cb30-6" aria-hidden="true" tabindex="-1"></a>ap1_ids <span class="ot">&lt;-</span> <span class="fu">c</span>(</span>
+<span id="cb30-7"><a href="#cb30-7" aria-hidden="true" tabindex="-1"></a>  <span class="st">"MA0099.4"</span>, <span class="st">"MA0462.3"</span>, <span class="st">"MA0476.2"</span>, <span class="st">"MA0477.3"</span>, <span class="st">"MA0478.2"</span>,</span>
+<span id="cb30-8"><a href="#cb30-8" aria-hidden="true" tabindex="-1"></a>  <span class="st">"MA0488.2"</span>, <span class="st">"MA0489.3"</span>, <span class="st">"MA0490.3"</span>, <span class="st">"MA0491.3"</span>, <span class="st">"MA0492.2"</span>,</span>
+<span id="cb30-9"><a href="#cb30-9" aria-hidden="true" tabindex="-1"></a>  <span class="st">"MA0605.3"</span>, <span class="st">"MA1126.2"</span>, <span class="st">"MA1127.1"</span>, <span class="st">"MA1128.2"</span>, <span class="st">"MA1129.1"</span>,</span>
+<span id="cb30-10"><a href="#cb30-10" aria-hidden="true" tabindex="-1"></a>  <span class="st">"MA1130.2"</span>, <span class="st">"MA1131.2"</span>, <span class="st">"MA1132.2"</span>, <span class="st">"MA1133.2"</span>, <span class="st">"MA1134.2"</span>,</span>
+<span id="cb30-11"><a href="#cb30-11" aria-hidden="true" tabindex="-1"></a>  <span class="st">"MA1135.2"</span>, <span class="st">"MA1136.1"</span>, <span class="st">"MA1137.2"</span>, <span class="st">"MA1138.2"</span>, <span class="st">"MA1139.2"</span>,</span>
+<span id="cb30-12"><a href="#cb30-12" aria-hidden="true" tabindex="-1"></a>  <span class="st">"MA1140.3"</span>, <span class="st">"MA1141.2"</span>, <span class="st">"MA1142.2"</span>, <span class="st">"MA1143.2"</span>, <span class="st">"MA1144.2"</span>,</span>
+<span id="cb30-13"><a href="#cb30-13" aria-hidden="true" tabindex="-1"></a>  <span class="st">"MA1145.2"</span>, <span class="st">"MA1634.2"</span>, <span class="st">"MA0835.3"</span>, <span class="st">"MA1951.2"</span>, <span class="st">"MA1988.2"</span>)</span>
+<span id="cb30-14"><a href="#cb30-14" aria-hidden="true" tabindex="-1"></a>gr_ids  <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">"MA0113.4"</span>, <span class="st">"MA2323.1"</span>, <span class="st">"MA2327.1"</span>)</span>
+<span id="cb30-15"><a href="#cb30-15" aria-hidden="true" tabindex="-1"></a>vdr_ids <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">"MA0693.4"</span>)</span>
+<span id="cb30-16"><a href="#cb30-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-17"><a href="#cb30-17" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">file.exists</span>(motif_file)) {</span>
+<span id="cb30-18"><a href="#cb30-18" aria-hidden="true" tabindex="-1"></a>  motif_map <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">"MA0148.5"</span><span class="ot">=</span><span class="st">"FOXA1"</span>,<span class="st">"MA0047.5"</span><span class="ot">=</span><span class="st">"FOXA2"</span>,<span class="st">"MA0466.4"</span><span class="ot">=</span><span class="st">"CEBPB"</span>,</span>
+<span id="cb30-19"><a href="#cb30-19" aria-hidden="true" tabindex="-1"></a>                 <span class="st">"MA0102.5"</span><span class="ot">=</span><span class="st">"CEBPA"</span>,<span class="st">"MA0480.3"</span><span class="ot">=</span><span class="st">"FOXO1"</span>,<span class="st">"MA0113.4"</span><span class="ot">=</span><span class="st">"NR3C1"</span>,</span>
+<span id="cb30-20"><a href="#cb30-20" aria-hidden="true" tabindex="-1"></a>                 <span class="st">"MA2327.1"</span><span class="ot">=</span><span class="st">"PGR_h"</span>,<span class="st">"MA2323.1"</span><span class="ot">=</span><span class="st">"PGR_m"</span>)</span>
+<span id="cb30-21"><a href="#cb30-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-22"><a href="#cb30-22" aria-hidden="true" tabindex="-1"></a>  hfd_motifs <span class="ot">&lt;-</span> <span class="fu">read_tsv</span>(motif_file, <span class="at">show_col_types=</span><span class="cn">FALSE</span>)</span>
+<span id="cb30-23"><a href="#cb30-23" aria-hidden="true" tabindex="-1"></a>  <span class="fu">names</span>(hfd_motifs) <span class="ot">&lt;-</span> <span class="fu">ifelse</span>(<span class="fu">names</span>(hfd_motifs) <span class="sc">%in%</span> <span class="fu">names</span>(motif_map),</span>
+<span id="cb30-24"><a href="#cb30-24" aria-hidden="true" tabindex="-1"></a>                              motif_map[<span class="fu">names</span>(hfd_motifs)], <span class="fu">names</span>(hfd_motifs))</span>
+<span id="cb30-25"><a href="#cb30-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-26"><a href="#cb30-26" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Rewritten 2026-12-14.  Three faults were fixed here:</span></span>
+<span id="cb30-27"><a href="#cb30-27" aria-hidden="true" tabindex="-1"></a>  <span class="co">#   * has_gr was always FALSE -- gr_cols intersected names like "NR3C1" against a table</span></span>
+<span id="cb30-28"><a href="#cb30-28" aria-hidden="true" tabindex="-1"></a>  <span class="co">#     whose columns are versioned JASPAR IDs, so no peak ever got a GR class;</span></span>
+<span id="cb30-29"><a href="#cb30-29" aria-hidden="true" tabindex="-1"></a>  <span class="co">#   * motif presence was taken from full_motifs by ROW POSITION and pasted onto</span></span>
+<span id="cb30-30"><a href="#cb30-30" aria-hidden="true" tabindex="-1"></a>  <span class="co">#     hfd_motifs, instead of joined on the peak key;</span></span>
+<span id="cb30-31"><a href="#cb30-31" aria-hidden="true" tabindex="-1"></a>  <span class="co">#   * the join to the ATAC table was an EXACT match on chr/start/end, but the motif</span></span>
+<span id="cb30-32"><a href="#cb30-32" aria-hidden="true" tabindex="-1"></a>  <span class="co">#     tables are keyed by 500 bp peak-CENTRED windows while the DESeq2 coordinates are</span></span>
+<span id="cb30-33"><a href="#cb30-33" aria-hidden="true" tabindex="-1"></a>  <span class="co">#     the original peak bounds, so 6,892 of 6,900 peaks came back NA.</span></span>
+<span id="cb30-34"><a href="#cb30-34" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Motif ID sets are the same ones section 7 uses, so the two sections agree by</span></span>
+<span id="cb30-35"><a href="#cb30-35" aria-hidden="true" tabindex="-1"></a>  <span class="co"># construction.</span></span>
 <span id="cb30-36"><a href="#cb30-36" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb30-37"><a href="#cb30-37" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Motif class assignment</span></span>
-<span id="cb30-38"><a href="#cb30-38" aria-hidden="true" tabindex="-1"></a>  hfd_motifs <span class="ot">&lt;-</span> hfd_motifs <span class="sc">|&gt;</span></span>
-<span id="cb30-39"><a href="#cb30-39" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(</span>
-<span id="cb30-40"><a href="#cb30-40" aria-hidden="true" tabindex="-1"></a>      <span class="at">motif_class =</span> <span class="fu">case_when</span>(</span>
-<span id="cb30-41"><a href="#cb30-41" aria-hidden="true" tabindex="-1"></a>        has_ap1 <span class="sc">&amp;</span> has_gr <span class="sc">&amp;</span> <span class="sc">!</span>has_vdr <span class="sc">~</span> <span class="st">"AP1_GR"</span>,</span>
-<span id="cb30-42"><a href="#cb30-42" aria-hidden="true" tabindex="-1"></a>        has_vdr <span class="sc">&amp;</span> has_gr <span class="sc">&amp;</span> <span class="sc">!</span>has_ap1 <span class="sc">~</span> <span class="st">"VDR_GR"</span>,</span>
-<span id="cb30-43"><a href="#cb30-43" aria-hidden="true" tabindex="-1"></a>        has_ap1 <span class="sc">&amp;</span> has_vdr <span class="sc">&amp;</span> has_gr  <span class="sc">~</span> <span class="st">"AP1_VDR_GR"</span>,</span>
-<span id="cb30-44"><a href="#cb30-44" aria-hidden="true" tabindex="-1"></a>        has_gr  <span class="sc">&amp;</span> <span class="sc">!</span>has_ap1 <span class="sc">&amp;</span> <span class="sc">!</span>has_vdr <span class="sc">~</span> <span class="st">"GR_only"</span>,</span>
-<span id="cb30-45"><a href="#cb30-45" aria-hidden="true" tabindex="-1"></a>        has_ap1 <span class="sc">&amp;</span> <span class="sc">!</span>has_gr  <span class="sc">~</span> <span class="st">"AP1_only"</span>,</span>
-<span id="cb30-46"><a href="#cb30-46" aria-hidden="true" tabindex="-1"></a>        has_vdr <span class="sc">&amp;</span> <span class="sc">!</span>has_gr  <span class="sc">~</span> <span class="st">"VDR_only"</span>,</span>
-<span id="cb30-47"><a href="#cb30-47" aria-hidden="true" tabindex="-1"></a>        <span class="cn">TRUE</span>                <span class="sc">~</span> <span class="st">"none"</span></span>
-<span id="cb30-48"><a href="#cb30-48" aria-hidden="true" tabindex="-1"></a>      )</span>
-<span id="cb30-49"><a href="#cb30-49" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb30-50"><a href="#cb30-50" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb30-51"><a href="#cb30-51" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Parse peak coordinates from FASTA-style peak IDs</span></span>
-<span id="cb30-52"><a href="#cb30-52" aria-hidden="true" tabindex="-1"></a>  peak_coords <span class="ot">&lt;-</span> hfd_motifs <span class="sc">|&gt;</span></span>
-<span id="cb30-53"><a href="#cb30-53" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(</span>
-<span id="cb30-54"><a href="#cb30-54" aria-hidden="true" tabindex="-1"></a>      <span class="at">chr   =</span> <span class="fu">sub</span>(<span class="st">":.*"</span>, <span class="st">""</span>, peak),</span>
-<span id="cb30-55"><a href="#cb30-55" aria-hidden="true" tabindex="-1"></a>      <span class="at">start =</span> <span class="fu">as.integer</span>(<span class="fu">sub</span>(<span class="st">".*:(</span><span class="sc">\\</span><span class="st">d+)-.*"</span>, <span class="st">"</span><span class="sc">\\</span><span class="st">1"</span>, peak)),</span>
-<span id="cb30-56"><a href="#cb30-56" aria-hidden="true" tabindex="-1"></a>      <span class="at">end   =</span> <span class="fu">as.integer</span>(<span class="fu">sub</span>(<span class="st">".*-"</span>, <span class="st">""</span>, peak))</span>
-<span id="cb30-57"><a href="#cb30-57" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb30-58"><a href="#cb30-58" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb30-59"><a href="#cb30-59" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Join to ATAC+RNA table via chr/start/end overlap (nearest match by start)</span></span>
-<span id="cb30-60"><a href="#cb30-60" aria-hidden="true" tabindex="-1"></a>  hfd_peaks_rna <span class="ot">&lt;-</span> atac_rna <span class="sc">|&gt;</span></span>
-<span id="cb30-61"><a href="#cb30-61" aria-hidden="true" tabindex="-1"></a>    <span class="fu">filter</span>(atac_dir <span class="sc">==</span> <span class="st">"HFD_up"</span>) <span class="sc">|&gt;</span></span>
-<span id="cb30-62"><a href="#cb30-62" aria-hidden="true" tabindex="-1"></a>    <span class="fu">left_join</span>(peak_coords <span class="sc">|&gt;</span> dplyr<span class="sc">::</span><span class="fu">select</span>(chr, start, end, motif_class),</span>
-<span id="cb30-63"><a href="#cb30-63" aria-hidden="true" tabindex="-1"></a>              <span class="at">by=</span><span class="fu">c</span>(<span class="st">"chr"</span>,<span class="st">"start"</span>,<span class="st">"end"</span>))</span>
-<span id="cb30-64"><a href="#cb30-64" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb30-65"><a href="#cb30-65" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Per motif class: fraction with HFD-up nearest gene</span></span>
-<span id="cb30-66"><a href="#cb30-66" aria-hidden="true" tabindex="-1"></a>  strat <span class="ot">&lt;-</span> hfd_peaks_rna <span class="sc">|&gt;</span></span>
-<span id="cb30-67"><a href="#cb30-67" aria-hidden="true" tabindex="-1"></a>    <span class="fu">filter</span>(<span class="sc">!</span><span class="fu">is.na</span>(motif_class)) <span class="sc">|&gt;</span></span>
-<span id="cb30-68"><a href="#cb30-68" aria-hidden="true" tabindex="-1"></a>    <span class="fu">group_by</span>(motif_class) <span class="sc">|&gt;</span></span>
-<span id="cb30-69"><a href="#cb30-69" aria-hidden="true" tabindex="-1"></a>    <span class="fu">summarise</span>(</span>
-<span id="cb30-70"><a href="#cb30-70" aria-hidden="true" tabindex="-1"></a>      <span class="at">n_peaks      =</span> <span class="fu">n</span>(),</span>
-<span id="cb30-71"><a href="#cb30-71" aria-hidden="true" tabindex="-1"></a>      <span class="at">n_near_hfd   =</span> <span class="fu">sum</span>(SYMBOL <span class="sc">%in%</span> hfd_genes, <span class="at">na.rm=</span><span class="cn">TRUE</span>),</span>
-<span id="cb30-72"><a href="#cb30-72" aria-hidden="true" tabindex="-1"></a>      <span class="at">pct_near_hfd =</span> <span class="fu">round</span>(<span class="dv">100</span> <span class="sc">*</span> n_near_hfd <span class="sc">/</span> n_peaks, <span class="dv">1</span>),</span>
-<span id="cb30-73"><a href="#cb30-73" aria-hidden="true" tabindex="-1"></a>      <span class="at">.groups=</span><span class="st">"drop"</span></span>
-<span id="cb30-74"><a href="#cb30-74" aria-hidden="true" tabindex="-1"></a>    ) <span class="sc">|&gt;</span></span>
-<span id="cb30-75"><a href="#cb30-75" aria-hidden="true" tabindex="-1"></a>    <span class="fu">arrange</span>(<span class="fu">desc</span>(pct_near_hfd))</span>
-<span id="cb30-76"><a href="#cb30-76" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb30-77"><a href="#cb30-77" aria-hidden="true" tabindex="-1"></a>  <span class="co"># print() needed: a kable in the middle of an if-block is not auto-printed, so this</span></span>
-<span id="cb30-78"><a href="#cb30-78" aria-hidden="true" tabindex="-1"></a>  <span class="co"># table never appeared in the rendered document before 2026-12-14.</span></span>
-<span id="cb30-79"><a href="#cb30-79" aria-hidden="true" tabindex="-1"></a>  <span class="fu">print</span>(knitr<span class="sc">::</span><span class="fu">kable</span>(strat,</span>
-<span id="cb30-80"><a href="#cb30-80" aria-hidden="true" tabindex="-1"></a>    <span class="at">caption=</span><span class="st">"HFD-up ATAC peaks: fraction near HFD-upregulated genes, by motif class"</span>))</span>
-<span id="cb30-81"><a href="#cb30-81" aria-hidden="true" tabindex="-1"></a>  <span class="fu">cat</span>(<span class="st">"</span><span class="sc">\n</span><span class="st">Motif-class composition of HFD-specific peaks:</span><span class="sc">\n</span><span class="st">"</span>)</span>
-<span id="cb30-82"><a href="#cb30-82" aria-hidden="true" tabindex="-1"></a>  <span class="fu">print</span>(<span class="fu">table</span>(hfd_peaks_rna<span class="sc">$</span>motif_class, <span class="at">useNA =</span> <span class="st">"ifany"</span>))</span>
-<span id="cb30-83"><a href="#cb30-83" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb30-84"><a href="#cb30-84" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Fisher test: each motif class vs GR_only</span></span>
-<span id="cb30-85"><a href="#cb30-85" aria-hidden="true" tabindex="-1"></a>  gr_only  <span class="ot">&lt;-</span> hfd_peaks_rna <span class="sc">|&gt;</span> <span class="fu">filter</span>(motif_class <span class="sc">==</span> <span class="st">"GR_only"</span>)</span>
-<span id="cb30-86"><a href="#cb30-86" aria-hidden="true" tabindex="-1"></a>  gr_n_up  <span class="ot">&lt;-</span> <span class="fu">sum</span>(gr_only<span class="sc">$</span>SYMBOL <span class="sc">%in%</span> hfd_genes, <span class="at">na.rm=</span><span class="cn">TRUE</span>)</span>
-<span id="cb30-87"><a href="#cb30-87" aria-hidden="true" tabindex="-1"></a>  gr_n_tot <span class="ot">&lt;-</span> <span class="fu">nrow</span>(gr_only)</span>
-<span id="cb30-88"><a href="#cb30-88" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb30-89"><a href="#cb30-89" aria-hidden="true" tabindex="-1"></a>  fisher_vs_gr <span class="ot">&lt;-</span> <span class="cf">function</span>(class_label) {</span>
-<span id="cb30-90"><a href="#cb30-90" aria-hidden="true" tabindex="-1"></a>    cl <span class="ot">&lt;-</span> hfd_peaks_rna <span class="sc">|&gt;</span> <span class="fu">filter</span>(motif_class <span class="sc">==</span> class_label)</span>
-<span id="cb30-91"><a href="#cb30-91" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (<span class="fu">nrow</span>(cl) <span class="sc">&lt;</span> <span class="dv">5</span>) <span class="fu">return</span>(<span class="cn">NULL</span>)</span>
-<span id="cb30-92"><a href="#cb30-92" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Corrected 2026-12-14: the second row held TOTALS, not non-hits, so the statistic</span></span>
-<span id="cb30-93"><a href="#cb30-93" aria-hidden="true" tabindex="-1"></a>    <span class="co"># was a ratio of proportions on nonsense margins rather than an odds ratio.</span></span>
-<span id="cb30-94"><a href="#cb30-94" aria-hidden="true" tabindex="-1"></a>    cl_up <span class="ot">&lt;-</span> <span class="fu">sum</span>(cl<span class="sc">$</span>SYMBOL <span class="sc">%in%</span> hfd_genes, <span class="at">na.rm=</span><span class="cn">TRUE</span>)</span>
-<span id="cb30-95"><a href="#cb30-95" aria-hidden="true" tabindex="-1"></a>    tab <span class="ot">&lt;-</span> <span class="fu">matrix</span>(<span class="fu">c</span>(cl_up, <span class="fu">nrow</span>(cl) <span class="sc">-</span> cl_up,</span>
-<span id="cb30-96"><a href="#cb30-96" aria-hidden="true" tabindex="-1"></a>                    gr_n_up, gr_n_tot <span class="sc">-</span> gr_n_up), <span class="at">nrow=</span><span class="dv">2</span>)</span>
-<span id="cb30-97"><a href="#cb30-97" aria-hidden="true" tabindex="-1"></a>    ft  <span class="ot">&lt;-</span> <span class="fu">fisher.test</span>(tab)</span>
-<span id="cb30-98"><a href="#cb30-98" aria-hidden="true" tabindex="-1"></a>    <span class="fu">tibble</span>(<span class="at">motif_class=</span>class_label, <span class="at">n=</span><span class="fu">nrow</span>(cl),</span>
-<span id="cb30-99"><a href="#cb30-99" aria-hidden="true" tabindex="-1"></a>           <span class="at">pct=</span><span class="fu">round</span>(<span class="dv">100</span><span class="sc">*</span>cl_up<span class="sc">/</span><span class="fu">nrow</span>(cl),<span class="dv">1</span>),</span>
-<span id="cb30-100"><a href="#cb30-100" aria-hidden="true" tabindex="-1"></a>           <span class="at">OR=</span><span class="fu">round</span>(ft<span class="sc">$</span>estimate,<span class="dv">2</span>), <span class="at">p=</span><span class="fu">signif</span>(ft<span class="sc">$</span>p.value,<span class="dv">3</span>))</span>
-<span id="cb30-101"><a href="#cb30-101" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb30-37"><a href="#cb30-37" aria-hidden="true" tabindex="-1"></a>  full_scan_file <span class="ot">&lt;-</span> <span class="st">"results/motif_analysis/full_motif_scan/HFD_specific/HFD_specific_per_peak_all_motifs.tsv"</span></span>
+<span id="cb30-38"><a href="#cb30-38" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-39"><a href="#cb30-39" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="fu">file.exists</span>(full_scan_file)) {</span>
+<span id="cb30-40"><a href="#cb30-40" aria-hidden="true" tabindex="-1"></a>    full_motifs <span class="ot">&lt;-</span> <span class="fu">read_tsv</span>(full_scan_file, <span class="at">show_col_types =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb30-41"><a href="#cb30-41" aria-hidden="true" tabindex="-1"></a>    present <span class="ot">&lt;-</span> <span class="cf">function</span>(ids) <span class="fu">intersect</span>(ids, <span class="fu">names</span>(full_motifs))</span>
+<span id="cb30-42"><a href="#cb30-42" aria-hidden="true" tabindex="-1"></a>    flags <span class="ot">&lt;-</span> full_motifs <span class="sc">|&gt;</span></span>
+<span id="cb30-43"><a href="#cb30-43" aria-hidden="true" tabindex="-1"></a>      <span class="fu">transmute</span>(peak,</span>
+<span id="cb30-44"><a href="#cb30-44" aria-hidden="true" tabindex="-1"></a>                <span class="at">has_ap1 =</span> <span class="fu">rowSums</span>(<span class="fu">across</span>(<span class="fu">all_of</span>(<span class="fu">present</span>(ap1_ids)))) <span class="sc">&gt;</span> <span class="dv">0</span>,</span>
+<span id="cb30-45"><a href="#cb30-45" aria-hidden="true" tabindex="-1"></a>                <span class="at">has_gr  =</span> <span class="fu">rowSums</span>(<span class="fu">across</span>(<span class="fu">all_of</span>(<span class="fu">present</span>(gr_ids))))  <span class="sc">&gt;</span> <span class="dv">0</span>,</span>
+<span id="cb30-46"><a href="#cb30-46" aria-hidden="true" tabindex="-1"></a>                <span class="at">has_vdr =</span> <span class="fu">rowSums</span>(<span class="fu">across</span>(<span class="fu">all_of</span>(<span class="fu">present</span>(vdr_ids)))) <span class="sc">&gt;</span> <span class="dv">0</span>)</span>
+<span id="cb30-47"><a href="#cb30-47" aria-hidden="true" tabindex="-1"></a>    <span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"Motif columns found in full scan: AP-1 %d/%d, GR %d/%d, VDR %d/%d</span><span class="sc">\n</span><span class="st">"</span>,</span>
+<span id="cb30-48"><a href="#cb30-48" aria-hidden="true" tabindex="-1"></a>                <span class="fu">length</span>(<span class="fu">present</span>(ap1_ids)), <span class="fu">length</span>(ap1_ids),</span>
+<span id="cb30-49"><a href="#cb30-49" aria-hidden="true" tabindex="-1"></a>                <span class="fu">length</span>(<span class="fu">present</span>(gr_ids)), <span class="fu">length</span>(gr_ids),</span>
+<span id="cb30-50"><a href="#cb30-50" aria-hidden="true" tabindex="-1"></a>                <span class="fu">length</span>(<span class="fu">present</span>(vdr_ids)), <span class="fu">length</span>(vdr_ids)))</span>
+<span id="cb30-51"><a href="#cb30-51" aria-hidden="true" tabindex="-1"></a>    hfd_motifs <span class="ot">&lt;-</span> hfd_motifs <span class="sc">|&gt;</span></span>
+<span id="cb30-52"><a href="#cb30-52" aria-hidden="true" tabindex="-1"></a>      dplyr<span class="sc">::</span><span class="fu">select</span>(<span class="sc">-</span><span class="fu">any_of</span>(<span class="fu">c</span>(<span class="st">"has_ap1"</span>, <span class="st">"has_gr"</span>, <span class="st">"has_vdr"</span>))) <span class="sc">|&gt;</span></span>
+<span id="cb30-53"><a href="#cb30-53" aria-hidden="true" tabindex="-1"></a>      <span class="fu">left_join</span>(flags, <span class="at">by =</span> <span class="st">"peak"</span>)</span>
+<span id="cb30-54"><a href="#cb30-54" aria-hidden="true" tabindex="-1"></a>  } <span class="cf">else</span> {</span>
+<span id="cb30-55"><a href="#cb30-55" aria-hidden="true" tabindex="-1"></a>    hfd_motifs <span class="ot">&lt;-</span> hfd_motifs <span class="sc">|&gt;</span></span>
+<span id="cb30-56"><a href="#cb30-56" aria-hidden="true" tabindex="-1"></a>      <span class="fu">mutate</span>(<span class="at">has_ap1 =</span> <span class="cn">FALSE</span>, <span class="at">has_gr =</span> <span class="cn">FALSE</span>, <span class="at">has_vdr =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb30-57"><a href="#cb30-57" aria-hidden="true" tabindex="-1"></a>    <span class="fu">message</span>(<span class="st">"Full motif scan not found -- AP-1/GR/VDR stratification skipped"</span>)</span>
+<span id="cb30-58"><a href="#cb30-58" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb30-59"><a href="#cb30-59" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stopifnot</span>(<span class="sc">!</span><span class="fu">any</span>(<span class="fu">is.na</span>(hfd_motifs<span class="sc">$</span>has_gr)))</span>
+<span id="cb30-60"><a href="#cb30-60" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-61"><a href="#cb30-61" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Motif class assignment</span></span>
+<span id="cb30-62"><a href="#cb30-62" aria-hidden="true" tabindex="-1"></a>  hfd_motifs <span class="ot">&lt;-</span> hfd_motifs <span class="sc">|&gt;</span></span>
+<span id="cb30-63"><a href="#cb30-63" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(</span>
+<span id="cb30-64"><a href="#cb30-64" aria-hidden="true" tabindex="-1"></a>      <span class="at">motif_class =</span> <span class="fu">case_when</span>(</span>
+<span id="cb30-65"><a href="#cb30-65" aria-hidden="true" tabindex="-1"></a>        has_ap1 <span class="sc">&amp;</span> has_vdr <span class="sc">&amp;</span> has_gr    <span class="sc">~</span> <span class="st">"AP1_VDR_GR"</span>,</span>
+<span id="cb30-66"><a href="#cb30-66" aria-hidden="true" tabindex="-1"></a>        has_ap1 <span class="sc">&amp;</span> has_gr  <span class="sc">&amp;</span> <span class="sc">!</span>has_vdr  <span class="sc">~</span> <span class="st">"AP1_GR"</span>,</span>
+<span id="cb30-67"><a href="#cb30-67" aria-hidden="true" tabindex="-1"></a>        has_vdr <span class="sc">&amp;</span> has_gr  <span class="sc">&amp;</span> <span class="sc">!</span>has_ap1  <span class="sc">~</span> <span class="st">"VDR_GR"</span>,</span>
+<span id="cb30-68"><a href="#cb30-68" aria-hidden="true" tabindex="-1"></a>        has_gr  <span class="sc">&amp;</span> <span class="sc">!</span>has_ap1 <span class="sc">&amp;</span> <span class="sc">!</span>has_vdr <span class="sc">~</span> <span class="st">"GR_only"</span>,</span>
+<span id="cb30-69"><a href="#cb30-69" aria-hidden="true" tabindex="-1"></a>        has_ap1 <span class="sc">&amp;</span> <span class="sc">!</span>has_gr             <span class="sc">~</span> <span class="st">"AP1_only"</span>,</span>
+<span id="cb30-70"><a href="#cb30-70" aria-hidden="true" tabindex="-1"></a>        has_vdr <span class="sc">&amp;</span> <span class="sc">!</span>has_gr             <span class="sc">~</span> <span class="st">"VDR_only"</span>,</span>
+<span id="cb30-71"><a href="#cb30-71" aria-hidden="true" tabindex="-1"></a>        <span class="cn">TRUE</span>                          <span class="sc">~</span> <span class="st">"none"</span></span>
+<span id="cb30-72"><a href="#cb30-72" aria-hidden="true" tabindex="-1"></a>      )</span>
+<span id="cb30-73"><a href="#cb30-73" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb30-74"><a href="#cb30-74" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-75"><a href="#cb30-75" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Join to the ATAC+RNA table BY OVERLAP, not by equality: the motif tables use 500 bp</span></span>
+<span id="cb30-76"><a href="#cb30-76" aria-hidden="true" tabindex="-1"></a>  <span class="co"># peak-centred windows, the DESeq2 table the original peak bounds.</span></span>
+<span id="cb30-77"><a href="#cb30-77" aria-hidden="true" tabindex="-1"></a>  mp <span class="ot">&lt;-</span> hfd_motifs <span class="sc">|&gt;</span></span>
+<span id="cb30-78"><a href="#cb30-78" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(<span class="at">chr   =</span> <span class="fu">sub</span>(<span class="st">":.*"</span>, <span class="st">""</span>, peak),</span>
+<span id="cb30-79"><a href="#cb30-79" aria-hidden="true" tabindex="-1"></a>           <span class="at">start =</span> <span class="fu">as.integer</span>(<span class="fu">sub</span>(<span class="st">".*:(</span><span class="sc">\\</span><span class="st">d+)-.*"</span>, <span class="st">"</span><span class="sc">\\</span><span class="st">1"</span>, peak)),</span>
+<span id="cb30-80"><a href="#cb30-80" aria-hidden="true" tabindex="-1"></a>           <span class="at">end   =</span> <span class="fu">as.integer</span>(<span class="fu">sub</span>(<span class="st">".*-"</span>, <span class="st">""</span>, peak)))</span>
+<span id="cb30-81"><a href="#cb30-81" aria-hidden="true" tabindex="-1"></a>  motif_gr <span class="ot">&lt;-</span> <span class="fu">GRanges</span>(mp<span class="sc">$</span>chr, <span class="fu">IRanges</span>(mp<span class="sc">$</span>start, mp<span class="sc">$</span>end))</span>
+<span id="cb30-82"><a href="#cb30-82" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-83"><a href="#cb30-83" aria-hidden="true" tabindex="-1"></a>  atac_hfd <span class="ot">&lt;-</span> atac_rna <span class="sc">|&gt;</span> <span class="fu">filter</span>(atac_dir <span class="sc">==</span> <span class="st">"HFD_up"</span>)</span>
+<span id="cb30-84"><a href="#cb30-84" aria-hidden="true" tabindex="-1"></a>  atac_gr_rng <span class="ot">&lt;-</span> <span class="fu">GRanges</span>(atac_hfd<span class="sc">$</span>chr, <span class="fu">IRanges</span>(atac_hfd<span class="sc">$</span>start, atac_hfd<span class="sc">$</span>end))</span>
+<span id="cb30-85"><a href="#cb30-85" aria-hidden="true" tabindex="-1"></a>  hits <span class="ot">&lt;-</span> <span class="fu">findOverlaps</span>(atac_gr_rng, motif_gr, <span class="at">select =</span> <span class="st">"first"</span>)</span>
+<span id="cb30-86"><a href="#cb30-86" aria-hidden="true" tabindex="-1"></a>  hfd_peaks_rna <span class="ot">&lt;-</span> atac_hfd <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">motif_class =</span> mp<span class="sc">$</span>motif_class[hits])</span>
+<span id="cb30-87"><a href="#cb30-87" aria-hidden="true" tabindex="-1"></a>  <span class="fu">cat</span>(<span class="fu">sprintf</span>(<span class="st">"Peaks matched to a motif-scan window: %d / %d (%.1f%%)</span><span class="sc">\n</span><span class="st">"</span>,</span>
+<span id="cb30-88"><a href="#cb30-88" aria-hidden="true" tabindex="-1"></a>              <span class="fu">sum</span>(<span class="sc">!</span><span class="fu">is.na</span>(hfd_peaks_rna<span class="sc">$</span>motif_class)), <span class="fu">nrow</span>(hfd_peaks_rna),</span>
+<span id="cb30-89"><a href="#cb30-89" aria-hidden="true" tabindex="-1"></a>              <span class="dv">100</span> <span class="sc">*</span> <span class="fu">mean</span>(<span class="sc">!</span><span class="fu">is.na</span>(hfd_peaks_rna<span class="sc">$</span>motif_class))))</span>
+<span id="cb30-90"><a href="#cb30-90" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-91"><a href="#cb30-91" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Per motif class: fraction with HFD-up nearest gene</span></span>
+<span id="cb30-92"><a href="#cb30-92" aria-hidden="true" tabindex="-1"></a>  strat <span class="ot">&lt;-</span> hfd_peaks_rna <span class="sc">|&gt;</span></span>
+<span id="cb30-93"><a href="#cb30-93" aria-hidden="true" tabindex="-1"></a>    <span class="fu">filter</span>(<span class="sc">!</span><span class="fu">is.na</span>(motif_class)) <span class="sc">|&gt;</span></span>
+<span id="cb30-94"><a href="#cb30-94" aria-hidden="true" tabindex="-1"></a>    <span class="fu">group_by</span>(motif_class) <span class="sc">|&gt;</span></span>
+<span id="cb30-95"><a href="#cb30-95" aria-hidden="true" tabindex="-1"></a>    <span class="fu">summarise</span>(</span>
+<span id="cb30-96"><a href="#cb30-96" aria-hidden="true" tabindex="-1"></a>      <span class="at">n_peaks      =</span> <span class="fu">n</span>(),</span>
+<span id="cb30-97"><a href="#cb30-97" aria-hidden="true" tabindex="-1"></a>      <span class="at">n_near_hfd   =</span> <span class="fu">sum</span>(SYMBOL <span class="sc">%in%</span> hfd_genes, <span class="at">na.rm=</span><span class="cn">TRUE</span>),</span>
+<span id="cb30-98"><a href="#cb30-98" aria-hidden="true" tabindex="-1"></a>      <span class="at">pct_near_hfd =</span> <span class="fu">round</span>(<span class="dv">100</span> <span class="sc">*</span> n_near_hfd <span class="sc">/</span> n_peaks, <span class="dv">1</span>),</span>
+<span id="cb30-99"><a href="#cb30-99" aria-hidden="true" tabindex="-1"></a>      <span class="at">.groups=</span><span class="st">"drop"</span></span>
+<span id="cb30-100"><a href="#cb30-100" aria-hidden="true" tabindex="-1"></a>    ) <span class="sc">|&gt;</span></span>
+<span id="cb30-101"><a href="#cb30-101" aria-hidden="true" tabindex="-1"></a>    <span class="fu">arrange</span>(<span class="fu">desc</span>(pct_near_hfd))</span>
 <span id="cb30-102"><a href="#cb30-102" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb30-103"><a href="#cb30-103" aria-hidden="true" tabindex="-1"></a>  classes <span class="ot">&lt;-</span> <span class="fu">setdiff</span>(<span class="fu">unique</span>(hfd_peaks_rna<span class="sc">$</span>motif_class), <span class="fu">c</span>(<span class="st">"GR_only"</span>,<span class="cn">NA</span>))</span>
-<span id="cb30-104"><a href="#cb30-104" aria-hidden="true" tabindex="-1"></a>  fisher_res <span class="ot">&lt;-</span> <span class="fu">bind_rows</span>(<span class="fu">lapply</span>(classes, fisher_vs_gr))</span>
-<span id="cb30-105"><a href="#cb30-105" aria-hidden="true" tabindex="-1"></a>  <span class="fu">print</span>(knitr<span class="sc">::</span><span class="fu">kable</span>(fisher_res,</span>
-<span id="cb30-106"><a href="#cb30-106" aria-hidden="true" tabindex="-1"></a>    <span class="at">caption=</span><span class="st">"Motif class vs GR-only: enrichment near HFD-up genes (Fisher exact)"</span>))</span>
-<span id="cb30-107"><a href="#cb30-107" aria-hidden="true" tabindex="-1"></a>} <span class="cf">else</span> {</span>
-<span id="cb30-108"><a href="#cb30-108" aria-hidden="true" tabindex="-1"></a>  <span class="fu">cat</span>(<span class="st">"Composite motif scan output not found — run ATAC pipeline first.</span><span class="sc">\n</span><span class="st">"</span>)</span>
-<span id="cb30-109"><a href="#cb30-109" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb30-103"><a href="#cb30-103" aria-hidden="true" tabindex="-1"></a>  <span class="co"># print() needed: a kable in the middle of an if-block is not auto-printed, so this</span></span>
+<span id="cb30-104"><a href="#cb30-104" aria-hidden="true" tabindex="-1"></a>  <span class="co"># table never appeared in the rendered document before 2026-12-14.</span></span>
+<span id="cb30-105"><a href="#cb30-105" aria-hidden="true" tabindex="-1"></a>  <span class="fu">print</span>(knitr<span class="sc">::</span><span class="fu">kable</span>(strat,</span>
+<span id="cb30-106"><a href="#cb30-106" aria-hidden="true" tabindex="-1"></a>    <span class="at">caption=</span><span class="st">"HFD-up ATAC peaks: fraction near HFD-upregulated genes, by motif class"</span>))</span>
+<span id="cb30-107"><a href="#cb30-107" aria-hidden="true" tabindex="-1"></a>  <span class="fu">cat</span>(<span class="st">"</span><span class="sc">\n</span><span class="st">Motif-class composition of HFD-specific peaks:</span><span class="sc">\n</span><span class="st">"</span>)</span>
+<span id="cb30-108"><a href="#cb30-108" aria-hidden="true" tabindex="-1"></a>  <span class="fu">print</span>(<span class="fu">table</span>(hfd_peaks_rna<span class="sc">$</span>motif_class, <span class="at">useNA =</span> <span class="st">"ifany"</span>))</span>
+<span id="cb30-109"><a href="#cb30-109" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-110"><a href="#cb30-110" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Fisher test: each motif class vs GR_only</span></span>
+<span id="cb30-111"><a href="#cb30-111" aria-hidden="true" tabindex="-1"></a>  gr_only  <span class="ot">&lt;-</span> hfd_peaks_rna <span class="sc">|&gt;</span> <span class="fu">filter</span>(motif_class <span class="sc">==</span> <span class="st">"GR_only"</span>)</span>
+<span id="cb30-112"><a href="#cb30-112" aria-hidden="true" tabindex="-1"></a>  gr_n_up  <span class="ot">&lt;-</span> <span class="fu">sum</span>(gr_only<span class="sc">$</span>SYMBOL <span class="sc">%in%</span> hfd_genes, <span class="at">na.rm=</span><span class="cn">TRUE</span>)</span>
+<span id="cb30-113"><a href="#cb30-113" aria-hidden="true" tabindex="-1"></a>  gr_n_tot <span class="ot">&lt;-</span> <span class="fu">nrow</span>(gr_only)</span>
+<span id="cb30-114"><a href="#cb30-114" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-115"><a href="#cb30-115" aria-hidden="true" tabindex="-1"></a>  fisher_vs_gr <span class="ot">&lt;-</span> <span class="cf">function</span>(class_label) {</span>
+<span id="cb30-116"><a href="#cb30-116" aria-hidden="true" tabindex="-1"></a>    cl <span class="ot">&lt;-</span> hfd_peaks_rna <span class="sc">|&gt;</span> <span class="fu">filter</span>(motif_class <span class="sc">==</span> class_label)</span>
+<span id="cb30-117"><a href="#cb30-117" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (<span class="fu">nrow</span>(cl) <span class="sc">&lt;</span> <span class="dv">5</span>) <span class="fu">return</span>(<span class="cn">NULL</span>)</span>
+<span id="cb30-118"><a href="#cb30-118" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Corrected 2026-12-14: the second row held TOTALS, not non-hits, so the statistic</span></span>
+<span id="cb30-119"><a href="#cb30-119" aria-hidden="true" tabindex="-1"></a>    <span class="co"># was a ratio of proportions on nonsense margins rather than an odds ratio.</span></span>
+<span id="cb30-120"><a href="#cb30-120" aria-hidden="true" tabindex="-1"></a>    cl_up <span class="ot">&lt;-</span> <span class="fu">sum</span>(cl<span class="sc">$</span>SYMBOL <span class="sc">%in%</span> hfd_genes, <span class="at">na.rm=</span><span class="cn">TRUE</span>)</span>
+<span id="cb30-121"><a href="#cb30-121" aria-hidden="true" tabindex="-1"></a>    tab <span class="ot">&lt;-</span> <span class="fu">matrix</span>(<span class="fu">c</span>(cl_up, <span class="fu">nrow</span>(cl) <span class="sc">-</span> cl_up,</span>
+<span id="cb30-122"><a href="#cb30-122" aria-hidden="true" tabindex="-1"></a>                    gr_n_up, gr_n_tot <span class="sc">-</span> gr_n_up), <span class="at">nrow=</span><span class="dv">2</span>)</span>
+<span id="cb30-123"><a href="#cb30-123" aria-hidden="true" tabindex="-1"></a>    ft  <span class="ot">&lt;-</span> <span class="fu">fisher.test</span>(tab)</span>
+<span id="cb30-124"><a href="#cb30-124" aria-hidden="true" tabindex="-1"></a>    <span class="fu">tibble</span>(<span class="at">motif_class=</span>class_label, <span class="at">n=</span><span class="fu">nrow</span>(cl),</span>
+<span id="cb30-125"><a href="#cb30-125" aria-hidden="true" tabindex="-1"></a>           <span class="at">pct=</span><span class="fu">round</span>(<span class="dv">100</span><span class="sc">*</span>cl_up<span class="sc">/</span><span class="fu">nrow</span>(cl),<span class="dv">1</span>),</span>
+<span id="cb30-126"><a href="#cb30-126" aria-hidden="true" tabindex="-1"></a>           <span class="at">OR=</span><span class="fu">round</span>(ft<span class="sc">$</span>estimate,<span class="dv">2</span>), <span class="at">p=</span><span class="fu">signif</span>(ft<span class="sc">$</span>p.value,<span class="dv">3</span>))</span>
+<span id="cb30-127"><a href="#cb30-127" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb30-128"><a href="#cb30-128" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-129"><a href="#cb30-129" aria-hidden="true" tabindex="-1"></a>  classes <span class="ot">&lt;-</span> <span class="fu">setdiff</span>(<span class="fu">unique</span>(hfd_peaks_rna<span class="sc">$</span>motif_class), <span class="fu">c</span>(<span class="st">"GR_only"</span>,<span class="cn">NA</span>))</span>
+<span id="cb30-130"><a href="#cb30-130" aria-hidden="true" tabindex="-1"></a>  fisher_res <span class="ot">&lt;-</span> <span class="fu">bind_rows</span>(<span class="fu">lapply</span>(classes, fisher_vs_gr))</span>
+<span id="cb30-131"><a href="#cb30-131" aria-hidden="true" tabindex="-1"></a>  <span class="fu">print</span>(knitr<span class="sc">::</span><span class="fu">kable</span>(fisher_res,</span>
+<span id="cb30-132"><a href="#cb30-132" aria-hidden="true" tabindex="-1"></a>    <span class="at">caption=</span><span class="st">"Motif class vs GR-only: enrichment near HFD-up genes (Fisher exact)"</span>))</span>
+<span id="cb30-133"><a href="#cb30-133" aria-hidden="true" tabindex="-1"></a>} <span class="cf">else</span> {</span>
+<span id="cb30-134"><a href="#cb30-134" aria-hidden="true" tabindex="-1"></a>  <span class="fu">cat</span>(<span class="st">"Composite motif scan output not found — run ATAC pipeline first.</span><span class="sc">\n</span><span class="st">"</span>)</span>
+<span id="cb30-135"><a href="#cb30-135" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
-<pre><code>
+<pre><code>Motif columns found in full scan: AP-1 35/35, GR 3/3, VDR 1/1
+Peaks matched to a motif-scan window: 6900 / 6900 (100.0%)
+
 
 Table: HFD-up ATAC peaks: fraction near HFD-upregulated genes, by motif class
 
 |motif_class | n_peaks| n_near_hfd| pct_near_hfd|
 |:-----------|-------:|----------:|------------:|
-|none        |       2|          1|           50|
-|AP1_only    |       5|          2|           40|
-|VDR_only    |       1|          0|            0|
+|none        |    2810|        265|          9.4|
+|AP1_only    |    2268|        210|          9.3|
+|AP1_VDR_GR  |      98|          9|          9.2|
+|AP1_GR      |     567|         51|          9.0|
+|GR_only     |     766|         56|          7.3|
+|VDR_only    |     295|         21|          7.1|
+|VDR_GR      |      96|          6|          6.2|
 
 Motif-class composition of HFD-specific peaks:
 
-AP1_only     none VDR_only     &lt;NA&gt; 
-       5        2        1     6892 
+    AP1_GR   AP1_only AP1_VDR_GR    GR_only       none     VDR_GR   VDR_only 
+       567       2268         98        766       2810         96        295 
 
 
 Table: Motif class vs GR-only: enrichment near HFD-up genes (Fisher exact)
 
-|motif_class |  n| pct| OR|  p|
-|:-----------|--:|---:|--:|--:|
-|AP1_only    |  5|  40|  0|  1|</code></pre>
+|motif_class |    n| pct|   OR|      p|
+|:-----------|----:|---:|----:|------:|
+|AP1_only    | 2268| 9.3| 1.29| 0.1040|
+|none        | 2810| 9.4| 1.32| 0.0745|
+|VDR_only    |  295| 7.1| 0.97| 1.0000|
+|AP1_GR      |  567| 9.0| 1.25| 0.2640|
+|VDR_GR      |   96| 6.2| 0.85| 0.8360|
+|AP1_VDR_GR  |   98| 9.2| 1.28| 0.5400|</code></pre>
 </div>
 </div>
 <hr>
@@ -3268,110 +3305,104 @@ Validate with Junb CUT&amp;RUN in HFD vs CHD adipocytes.</code></pre>
 <details class="code-fold">
 <summary>Show code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb93"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb93-1"><a href="#cb93-1" aria-hidden="true" tabindex="-1"></a><span class="co"># AP-1 motif IDs in JASPAR 2024 (JUN/FOS/BATF core + heterodimers + ATF3)</span></span>
-<span id="cb93-2"><a href="#cb93-2" aria-hidden="true" tabindex="-1"></a>ap1_ids <span class="ot">&lt;-</span> <span class="fu">c</span>(</span>
-<span id="cb93-3"><a href="#cb93-3" aria-hidden="true" tabindex="-1"></a>  <span class="st">"MA0099.4"</span>, <span class="st">"MA0462.3"</span>, <span class="st">"MA0476.2"</span>, <span class="st">"MA0477.3"</span>, <span class="st">"MA0478.2"</span>,</span>
-<span id="cb93-4"><a href="#cb93-4" aria-hidden="true" tabindex="-1"></a>  <span class="st">"MA0488.2"</span>, <span class="st">"MA0489.3"</span>, <span class="st">"MA0490.3"</span>, <span class="st">"MA0491.3"</span>, <span class="st">"MA0492.2"</span>,</span>
-<span id="cb93-5"><a href="#cb93-5" aria-hidden="true" tabindex="-1"></a>  <span class="st">"MA0605.3"</span>, <span class="st">"MA1126.2"</span>, <span class="st">"MA1127.1"</span>, <span class="st">"MA1128.2"</span>, <span class="st">"MA1129.1"</span>,</span>
-<span id="cb93-6"><a href="#cb93-6" aria-hidden="true" tabindex="-1"></a>  <span class="st">"MA1130.2"</span>, <span class="st">"MA1131.2"</span>, <span class="st">"MA1132.2"</span>, <span class="st">"MA1133.2"</span>, <span class="st">"MA1134.2"</span>,</span>
-<span id="cb93-7"><a href="#cb93-7" aria-hidden="true" tabindex="-1"></a>  <span class="st">"MA1135.2"</span>, <span class="st">"MA1136.1"</span>, <span class="st">"MA1137.2"</span>, <span class="st">"MA1138.2"</span>, <span class="st">"MA1139.2"</span>,</span>
-<span id="cb93-8"><a href="#cb93-8" aria-hidden="true" tabindex="-1"></a>  <span class="st">"MA1140.3"</span>, <span class="st">"MA1141.2"</span>, <span class="st">"MA1142.2"</span>, <span class="st">"MA1143.2"</span>, <span class="st">"MA1144.2"</span>,</span>
-<span id="cb93-9"><a href="#cb93-9" aria-hidden="true" tabindex="-1"></a>  <span class="st">"MA1145.2"</span>, <span class="st">"MA1634.2"</span>, <span class="st">"MA0835.3"</span>, <span class="st">"MA1951.2"</span>, <span class="st">"MA1988.2"</span></span>
+<span id="cb93-2"><a href="#cb93-2" aria-hidden="true" tabindex="-1"></a><span class="co"># ap1_ids / gr_ids are defined once in section 3 (motif-stratification chunk) so the</span></span>
+<span id="cb93-3"><a href="#cb93-3" aria-hidden="true" tabindex="-1"></a><span class="co"># two sections cannot drift apart; this block previously re-declared them.</span></span>
+<span id="cb93-4"><a href="#cb93-4" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">exists</span>(<span class="st">"ap1_ids"</span>), <span class="fu">length</span>(ap1_ids) <span class="sc">==</span> <span class="dv">35</span>)</span>
+<span id="cb93-5"><a href="#cb93-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb93-6"><a href="#cb93-6" aria-hidden="true" tabindex="-1"></a><span class="co"># --- HFD-specific peaks: AP-1 from full motif scan ---</span></span>
+<span id="cb93-7"><a href="#cb93-7" aria-hidden="true" tabindex="-1"></a>hfd_full <span class="ot">&lt;-</span> <span class="fu">read_tsv</span>(</span>
+<span id="cb93-8"><a href="#cb93-8" aria-hidden="true" tabindex="-1"></a>  <span class="st">"results/motif_analysis/full_motif_scan/HFD_specific/HFD_specific_per_peak_all_motifs.tsv"</span>,</span>
+<span id="cb93-9"><a href="#cb93-9" aria-hidden="true" tabindex="-1"></a>  <span class="at">show_col_types =</span> <span class="cn">FALSE</span></span>
 <span id="cb93-10"><a href="#cb93-10" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb93-11"><a href="#cb93-11" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb93-12"><a href="#cb93-12" aria-hidden="true" tabindex="-1"></a><span class="co"># --- HFD-specific peaks: AP-1 from full motif scan ---</span></span>
-<span id="cb93-13"><a href="#cb93-13" aria-hidden="true" tabindex="-1"></a>hfd_full <span class="ot">&lt;-</span> <span class="fu">read_tsv</span>(</span>
-<span id="cb93-14"><a href="#cb93-14" aria-hidden="true" tabindex="-1"></a>  <span class="st">"results/motif_analysis/full_motif_scan/HFD_specific/HFD_specific_per_peak_all_motifs.tsv"</span>,</span>
-<span id="cb93-15"><a href="#cb93-15" aria-hidden="true" tabindex="-1"></a>  <span class="at">show_col_types =</span> <span class="cn">FALSE</span></span>
-<span id="cb93-16"><a href="#cb93-16" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb93-17"><a href="#cb93-17" aria-hidden="true" tabindex="-1"></a>ap1_cols_hfd <span class="ot">&lt;-</span> <span class="fu">intersect</span>(ap1_ids, <span class="fu">names</span>(hfd_full))</span>
-<span id="cb93-18"><a href="#cb93-18" aria-hidden="true" tabindex="-1"></a>hfd_ap1 <span class="ot">&lt;-</span> hfd_full <span class="sc">|&gt;</span></span>
-<span id="cb93-19"><a href="#cb93-19" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(peak, <span class="fu">all_of</span>(ap1_cols_hfd)) <span class="sc">|&gt;</span></span>
-<span id="cb93-20"><a href="#cb93-20" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">has_ap1 =</span> <span class="fu">rowSums</span>(<span class="fu">across</span>(<span class="fu">all_of</span>(ap1_cols_hfd))) <span class="sc">&gt;</span> <span class="dv">0</span>) <span class="sc">|&gt;</span></span>
-<span id="cb93-21"><a href="#cb93-21" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(peak, has_ap1)</span>
-<span id="cb93-22"><a href="#cb93-22" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb93-23"><a href="#cb93-23" aria-hidden="true" tabindex="-1"></a>hfd_classified <span class="ot">&lt;-</span> hfd_ap1 <span class="sc">|&gt;</span></span>
-<span id="cb93-24"><a href="#cb93-24" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(hfd_gr_classified <span class="sc">|&gt;</span> <span class="fu">select</span>(peak, has_gr), <span class="at">by =</span> <span class="st">"peak"</span>) <span class="sc">|&gt;</span></span>
-<span id="cb93-25"><a href="#cb93-25" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
-<span id="cb93-26"><a href="#cb93-26" aria-hidden="true" tabindex="-1"></a>    <span class="at">motif_cat =</span> <span class="fu">case_when</span>(</span>
-<span id="cb93-27"><a href="#cb93-27" aria-hidden="true" tabindex="-1"></a>      has_ap1 <span class="sc">&amp;</span>  has_gr <span class="sc">~</span> <span class="st">"Both (AP-1 + GR)"</span>,</span>
-<span id="cb93-28"><a href="#cb93-28" aria-hidden="true" tabindex="-1"></a>      has_ap1 <span class="sc">&amp;</span> <span class="sc">!</span>has_gr <span class="sc">~</span> <span class="st">"AP-1 only"</span>,</span>
-<span id="cb93-29"><a href="#cb93-29" aria-hidden="true" tabindex="-1"></a>     <span class="sc">!</span>has_ap1 <span class="sc">&amp;</span>  has_gr <span class="sc">~</span> <span class="st">"GR only"</span>,</span>
-<span id="cb93-30"><a href="#cb93-30" aria-hidden="true" tabindex="-1"></a>      <span class="cn">TRUE</span>              <span class="sc">~</span> <span class="st">"Neither"</span></span>
-<span id="cb93-31"><a href="#cb93-31" aria-hidden="true" tabindex="-1"></a>    ),</span>
-<span id="cb93-32"><a href="#cb93-32" aria-hidden="true" tabindex="-1"></a>    <span class="at">peak_set =</span> <span class="st">"HFD-specific</span><span class="sc">\n</span><span class="st">(n = 6,900)"</span></span>
-<span id="cb93-33"><a href="#cb93-33" aria-hidden="true" tabindex="-1"></a>  )</span>
-<span id="cb93-34"><a href="#cb93-34" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb93-35"><a href="#cb93-35" aria-hidden="true" tabindex="-1"></a><span class="co"># --- Shared peaks: AP-1 from pre-computed FIMO scan ---</span></span>
-<span id="cb93-36"><a href="#cb93-36" aria-hidden="true" tabindex="-1"></a>shared_ap1_file <span class="ot">&lt;-</span> <span class="st">"results/motif_analysis/composite_scan/shared/shared_ap1_per_peak.tsv"</span></span>
-<span id="cb93-37"><a href="#cb93-37" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb93-38"><a href="#cb93-38" aria-hidden="true" tabindex="-1"></a>shared_gr_raw <span class="ot">&lt;-</span> <span class="fu">read_tsv</span>(</span>
-<span id="cb93-39"><a href="#cb93-39" aria-hidden="true" tabindex="-1"></a>  <span class="st">"results/motif_analysis/composite_scan/shared/shared_per_peak_motifs.tsv"</span>,</span>
-<span id="cb93-40"><a href="#cb93-40" aria-hidden="true" tabindex="-1"></a>  <span class="at">show_col_types =</span> <span class="cn">FALSE</span></span>
-<span id="cb93-41"><a href="#cb93-41" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb93-42"><a href="#cb93-42" aria-hidden="true" tabindex="-1"></a>gr_cols_shared <span class="ot">&lt;-</span> <span class="fu">intersect</span>(gr_motif_ids, <span class="fu">names</span>(shared_gr_raw))</span>
-<span id="cb93-43"><a href="#cb93-43" aria-hidden="true" tabindex="-1"></a>shared_gr_classified <span class="ot">&lt;-</span> shared_gr_raw <span class="sc">|&gt;</span></span>
-<span id="cb93-44"><a href="#cb93-44" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">has_gr =</span> <span class="fu">rowSums</span>(<span class="fu">across</span>(<span class="fu">all_of</span>(gr_cols_shared))) <span class="sc">&gt;</span> <span class="dv">0</span>)</span>
-<span id="cb93-45"><a href="#cb93-45" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb93-46"><a href="#cb93-46" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">file.exists</span>(shared_ap1_file)) {</span>
-<span id="cb93-47"><a href="#cb93-47" aria-hidden="true" tabindex="-1"></a>  shared_ap1 <span class="ot">&lt;-</span> <span class="fu">read_tsv</span>(shared_ap1_file, <span class="at">show_col_types =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb93-48"><a href="#cb93-48" aria-hidden="true" tabindex="-1"></a>  shared_classified <span class="ot">&lt;-</span> shared_ap1 <span class="sc">|&gt;</span></span>
-<span id="cb93-49"><a href="#cb93-49" aria-hidden="true" tabindex="-1"></a>    <span class="fu">left_join</span>(shared_gr_classified <span class="sc">|&gt;</span> <span class="fu">select</span>(peak, has_gr), <span class="at">by =</span> <span class="st">"peak"</span>) <span class="sc">|&gt;</span></span>
-<span id="cb93-50"><a href="#cb93-50" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(</span>
-<span id="cb93-51"><a href="#cb93-51" aria-hidden="true" tabindex="-1"></a>      <span class="at">motif_cat =</span> <span class="fu">case_when</span>(</span>
-<span id="cb93-52"><a href="#cb93-52" aria-hidden="true" tabindex="-1"></a>        has_ap1 <span class="sc">&amp;</span>  has_gr <span class="sc">~</span> <span class="st">"Both (AP-1 + GR)"</span>,</span>
-<span id="cb93-53"><a href="#cb93-53" aria-hidden="true" tabindex="-1"></a>        has_ap1 <span class="sc">&amp;</span> <span class="sc">!</span>has_gr <span class="sc">~</span> <span class="st">"AP-1 only"</span>,</span>
-<span id="cb93-54"><a href="#cb93-54" aria-hidden="true" tabindex="-1"></a>       <span class="sc">!</span>has_ap1 <span class="sc">&amp;</span>  has_gr <span class="sc">~</span> <span class="st">"GR only"</span>,</span>
-<span id="cb93-55"><a href="#cb93-55" aria-hidden="true" tabindex="-1"></a>        <span class="cn">TRUE</span>              <span class="sc">~</span> <span class="st">"Neither"</span></span>
-<span id="cb93-56"><a href="#cb93-56" aria-hidden="true" tabindex="-1"></a>      ),</span>
-<span id="cb93-57"><a href="#cb93-57" aria-hidden="true" tabindex="-1"></a>      <span class="at">peak_set =</span> <span class="fu">sprintf</span>(<span class="st">"Shared</span><span class="sc">\n</span><span class="st">(n = %s)"</span>, <span class="fu">format</span>(<span class="fu">nrow</span>(shared_gr_classified), <span class="at">big.mark=</span><span class="st">","</span>))</span>
-<span id="cb93-58"><a href="#cb93-58" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb93-59"><a href="#cb93-59" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb93-60"><a href="#cb93-60" aria-hidden="true" tabindex="-1"></a>  <span class="co"># --- Combine and plot ---</span></span>
-<span id="cb93-61"><a href="#cb93-61" aria-hidden="true" tabindex="-1"></a>  cat_order <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">"Both (AP-1 + GR)"</span>, <span class="st">"GR only"</span>, <span class="st">"AP-1 only"</span>, <span class="st">"Neither"</span>)</span>
-<span id="cb93-62"><a href="#cb93-62" aria-hidden="true" tabindex="-1"></a>  cat_colors <span class="ot">&lt;-</span> <span class="fu">c</span>(</span>
-<span id="cb93-63"><a href="#cb93-63" aria-hidden="true" tabindex="-1"></a>    <span class="st">"Both (AP-1 + GR)"</span> <span class="ot">=</span> <span class="st">"#d62728"</span>,</span>
-<span id="cb93-64"><a href="#cb93-64" aria-hidden="true" tabindex="-1"></a>    <span class="st">"GR only"</span>          <span class="ot">=</span> <span class="st">"#ff7f0e"</span>,</span>
-<span id="cb93-65"><a href="#cb93-65" aria-hidden="true" tabindex="-1"></a>    <span class="st">"AP-1 only"</span>        <span class="ot">=</span> <span class="st">"#1f77b4"</span>,</span>
-<span id="cb93-66"><a href="#cb93-66" aria-hidden="true" tabindex="-1"></a>    <span class="st">"Neither"</span>          <span class="ot">=</span> <span class="st">"#d3d3d3"</span></span>
-<span id="cb93-67"><a href="#cb93-67" aria-hidden="true" tabindex="-1"></a>  )</span>
-<span id="cb93-68"><a href="#cb93-68" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb93-69"><a href="#cb93-69" aria-hidden="true" tabindex="-1"></a>  all_peaks <span class="ot">&lt;-</span> <span class="fu">bind_rows</span>(hfd_classified, shared_classified) <span class="sc">|&gt;</span></span>
-<span id="cb93-70"><a href="#cb93-70" aria-hidden="true" tabindex="-1"></a>    <span class="fu">count</span>(peak_set, motif_cat) <span class="sc">|&gt;</span></span>
-<span id="cb93-71"><a href="#cb93-71" aria-hidden="true" tabindex="-1"></a>    <span class="fu">group_by</span>(peak_set) <span class="sc">|&gt;</span></span>
-<span id="cb93-72"><a href="#cb93-72" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(</span>
-<span id="cb93-73"><a href="#cb93-73" aria-hidden="true" tabindex="-1"></a>      <span class="at">pct      =</span> <span class="dv">100</span> <span class="sc">*</span> n <span class="sc">/</span> <span class="fu">sum</span>(n),</span>
-<span id="cb93-74"><a href="#cb93-74" aria-hidden="true" tabindex="-1"></a>      <span class="at">motif_cat =</span> <span class="fu">factor</span>(motif_cat, <span class="at">levels =</span> cat_order)</span>
-<span id="cb93-75"><a href="#cb93-75" aria-hidden="true" tabindex="-1"></a>    ) <span class="sc">|&gt;</span></span>
-<span id="cb93-76"><a href="#cb93-76" aria-hidden="true" tabindex="-1"></a>    <span class="fu">ungroup</span>() <span class="sc">|&gt;</span></span>
-<span id="cb93-77"><a href="#cb93-77" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(<span class="at">peak_set =</span> <span class="fu">factor</span>(peak_set,</span>
-<span id="cb93-78"><a href="#cb93-78" aria-hidden="true" tabindex="-1"></a>                             <span class="at">levels =</span> <span class="fu">c</span>(<span class="st">"HFD-specific</span><span class="sc">\n</span><span class="st">(n = 6,900)"</span>,</span>
-<span id="cb93-79"><a href="#cb93-79" aria-hidden="true" tabindex="-1"></a>                                        <span class="fu">sprintf</span>(<span class="st">"Shared</span><span class="sc">\n</span><span class="st">(n = %s)"</span>,</span>
-<span id="cb93-80"><a href="#cb93-80" aria-hidden="true" tabindex="-1"></a>                                                <span class="fu">format</span>(<span class="fu">nrow</span>(shared_gr_classified), <span class="at">big.mark=</span><span class="st">","</span>)))))</span>
-<span id="cb93-81"><a href="#cb93-81" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb93-82"><a href="#cb93-82" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Label only categories ≥ 1%</span></span>
-<span id="cb93-83"><a href="#cb93-83" aria-hidden="true" tabindex="-1"></a>  label_df <span class="ot">&lt;-</span> all_peaks <span class="sc">|&gt;</span> <span class="fu">filter</span>(pct <span class="sc">&gt;=</span> <span class="dv">1</span>)</span>
-<span id="cb93-84"><a href="#cb93-84" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb93-85"><a href="#cb93-85" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ggplot</span>(all_peaks, <span class="fu">aes</span>(<span class="at">x =</span> peak_set, <span class="at">y =</span> pct, <span class="at">fill =</span> motif_cat)) <span class="sc">+</span></span>
-<span id="cb93-86"><a href="#cb93-86" aria-hidden="true" tabindex="-1"></a>    <span class="fu">geom_col</span>(<span class="at">position =</span> <span class="st">"stack"</span>, <span class="at">width =</span> <span class="fl">0.55</span>) <span class="sc">+</span></span>
-<span id="cb93-87"><a href="#cb93-87" aria-hidden="true" tabindex="-1"></a>    <span class="fu">geom_text</span>(<span class="at">data =</span> label_df,</span>
-<span id="cb93-88"><a href="#cb93-88" aria-hidden="true" tabindex="-1"></a>              <span class="fu">aes</span>(<span class="at">label =</span> <span class="fu">sprintf</span>(<span class="st">"%.1f%%"</span>, pct)),</span>
-<span id="cb93-89"><a href="#cb93-89" aria-hidden="true" tabindex="-1"></a>              <span class="at">position =</span> <span class="fu">position_stack</span>(<span class="at">vjust =</span> <span class="fl">0.5</span>),</span>
-<span id="cb93-90"><a href="#cb93-90" aria-hidden="true" tabindex="-1"></a>              <span class="at">size =</span> <span class="fl">3.2</span>, <span class="at">colour =</span> <span class="st">"white"</span>, <span class="at">fontface =</span> <span class="st">"bold"</span>) <span class="sc">+</span></span>
-<span id="cb93-91"><a href="#cb93-91" aria-hidden="true" tabindex="-1"></a>    <span class="fu">scale_fill_manual</span>(<span class="at">values =</span> cat_colors, <span class="at">name =</span> <span class="st">"Motif content"</span>) <span class="sc">+</span></span>
-<span id="cb93-92"><a href="#cb93-92" aria-hidden="true" tabindex="-1"></a>    <span class="fu">scale_y_continuous</span>(<span class="at">expand =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">0</span>), <span class="at">limits =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">101</span>)) <span class="sc">+</span></span>
-<span id="cb93-93"><a href="#cb93-93" aria-hidden="true" tabindex="-1"></a>    <span class="fu">labs</span>(</span>
-<span id="cb93-94"><a href="#cb93-94" aria-hidden="true" tabindex="-1"></a>      <span class="at">title    =</span> <span class="st">"AP-1 + GR composite motif content by peak class"</span>,</span>
-<span id="cb93-95"><a href="#cb93-95" aria-hidden="true" tabindex="-1"></a>      <span class="at">subtitle =</span> <span class="st">"FIMO p &lt; 1×10⁻⁴; AP-1 = 35 JUN/FOS/BATF motifs; GR = NR3C1/Pgr/PGR"</span>,</span>
-<span id="cb93-96"><a href="#cb93-96" aria-hidden="true" tabindex="-1"></a>      <span class="at">x =</span> <span class="cn">NULL</span>, <span class="at">y =</span> <span class="st">"Percentage of peaks (%)"</span></span>
-<span id="cb93-97"><a href="#cb93-97" aria-hidden="true" tabindex="-1"></a>    ) <span class="sc">+</span></span>
-<span id="cb93-98"><a href="#cb93-98" aria-hidden="true" tabindex="-1"></a>    <span class="fu">theme_classic</span>(<span class="at">base_size =</span> <span class="dv">12</span>) <span class="sc">+</span></span>
-<span id="cb93-99"><a href="#cb93-99" aria-hidden="true" tabindex="-1"></a>    <span class="fu">theme</span>(<span class="at">legend.position =</span> <span class="st">"right"</span>,</span>
-<span id="cb93-100"><a href="#cb93-100" aria-hidden="true" tabindex="-1"></a>          <span class="at">axis.text.x =</span> <span class="fu">element_text</span>(<span class="at">size =</span> <span class="dv">11</span>))</span>
-<span id="cb93-101"><a href="#cb93-101" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb93-102"><a href="#cb93-102" aria-hidden="true" tabindex="-1"></a>} <span class="cf">else</span> {</span>
-<span id="cb93-103"><a href="#cb93-103" aria-hidden="true" tabindex="-1"></a>  <span class="fu">message</span>(<span class="st">"Pre-computed shared AP-1 scan not found at:</span><span class="sc">\n</span><span class="st">  "</span>, shared_ap1_file,</span>
-<span id="cb93-104"><a href="#cb93-104" aria-hidden="true" tabindex="-1"></a>          <span class="st">"</span><span class="sc">\n</span><span class="st">Run the FIMO step first (see Section 7 setup notes)."</span>)</span>
-<span id="cb93-105"><a href="#cb93-105" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb93-11"><a href="#cb93-11" aria-hidden="true" tabindex="-1"></a>ap1_cols_hfd <span class="ot">&lt;-</span> <span class="fu">intersect</span>(ap1_ids, <span class="fu">names</span>(hfd_full))</span>
+<span id="cb93-12"><a href="#cb93-12" aria-hidden="true" tabindex="-1"></a>hfd_ap1 <span class="ot">&lt;-</span> hfd_full <span class="sc">|&gt;</span></span>
+<span id="cb93-13"><a href="#cb93-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(peak, <span class="fu">all_of</span>(ap1_cols_hfd)) <span class="sc">|&gt;</span></span>
+<span id="cb93-14"><a href="#cb93-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">has_ap1 =</span> <span class="fu">rowSums</span>(<span class="fu">across</span>(<span class="fu">all_of</span>(ap1_cols_hfd))) <span class="sc">&gt;</span> <span class="dv">0</span>) <span class="sc">|&gt;</span></span>
+<span id="cb93-15"><a href="#cb93-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(peak, has_ap1)</span>
+<span id="cb93-16"><a href="#cb93-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb93-17"><a href="#cb93-17" aria-hidden="true" tabindex="-1"></a>hfd_classified <span class="ot">&lt;-</span> hfd_ap1 <span class="sc">|&gt;</span></span>
+<span id="cb93-18"><a href="#cb93-18" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(hfd_gr_classified <span class="sc">|&gt;</span> <span class="fu">select</span>(peak, has_gr), <span class="at">by =</span> <span class="st">"peak"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb93-19"><a href="#cb93-19" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
+<span id="cb93-20"><a href="#cb93-20" aria-hidden="true" tabindex="-1"></a>    <span class="at">motif_cat =</span> <span class="fu">case_when</span>(</span>
+<span id="cb93-21"><a href="#cb93-21" aria-hidden="true" tabindex="-1"></a>      has_ap1 <span class="sc">&amp;</span>  has_gr <span class="sc">~</span> <span class="st">"Both (AP-1 + GR)"</span>,</span>
+<span id="cb93-22"><a href="#cb93-22" aria-hidden="true" tabindex="-1"></a>      has_ap1 <span class="sc">&amp;</span> <span class="sc">!</span>has_gr <span class="sc">~</span> <span class="st">"AP-1 only"</span>,</span>
+<span id="cb93-23"><a href="#cb93-23" aria-hidden="true" tabindex="-1"></a>     <span class="sc">!</span>has_ap1 <span class="sc">&amp;</span>  has_gr <span class="sc">~</span> <span class="st">"GR only"</span>,</span>
+<span id="cb93-24"><a href="#cb93-24" aria-hidden="true" tabindex="-1"></a>      <span class="cn">TRUE</span>              <span class="sc">~</span> <span class="st">"Neither"</span></span>
+<span id="cb93-25"><a href="#cb93-25" aria-hidden="true" tabindex="-1"></a>    ),</span>
+<span id="cb93-26"><a href="#cb93-26" aria-hidden="true" tabindex="-1"></a>    <span class="at">peak_set =</span> <span class="st">"HFD-specific</span><span class="sc">\n</span><span class="st">(n = 6,900)"</span></span>
+<span id="cb93-27"><a href="#cb93-27" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb93-28"><a href="#cb93-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb93-29"><a href="#cb93-29" aria-hidden="true" tabindex="-1"></a><span class="co"># --- Shared peaks: AP-1 from pre-computed FIMO scan ---</span></span>
+<span id="cb93-30"><a href="#cb93-30" aria-hidden="true" tabindex="-1"></a>shared_ap1_file <span class="ot">&lt;-</span> <span class="st">"results/motif_analysis/composite_scan/shared/shared_ap1_per_peak.tsv"</span></span>
+<span id="cb93-31"><a href="#cb93-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb93-32"><a href="#cb93-32" aria-hidden="true" tabindex="-1"></a>shared_gr_raw <span class="ot">&lt;-</span> <span class="fu">read_tsv</span>(</span>
+<span id="cb93-33"><a href="#cb93-33" aria-hidden="true" tabindex="-1"></a>  <span class="st">"results/motif_analysis/composite_scan/shared/shared_per_peak_motifs.tsv"</span>,</span>
+<span id="cb93-34"><a href="#cb93-34" aria-hidden="true" tabindex="-1"></a>  <span class="at">show_col_types =</span> <span class="cn">FALSE</span></span>
+<span id="cb93-35"><a href="#cb93-35" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb93-36"><a href="#cb93-36" aria-hidden="true" tabindex="-1"></a>gr_cols_shared <span class="ot">&lt;-</span> <span class="fu">intersect</span>(gr_motif_ids, <span class="fu">names</span>(shared_gr_raw))</span>
+<span id="cb93-37"><a href="#cb93-37" aria-hidden="true" tabindex="-1"></a>shared_gr_classified <span class="ot">&lt;-</span> shared_gr_raw <span class="sc">|&gt;</span></span>
+<span id="cb93-38"><a href="#cb93-38" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">has_gr =</span> <span class="fu">rowSums</span>(<span class="fu">across</span>(<span class="fu">all_of</span>(gr_cols_shared))) <span class="sc">&gt;</span> <span class="dv">0</span>)</span>
+<span id="cb93-39"><a href="#cb93-39" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb93-40"><a href="#cb93-40" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">file.exists</span>(shared_ap1_file)) {</span>
+<span id="cb93-41"><a href="#cb93-41" aria-hidden="true" tabindex="-1"></a>  shared_ap1 <span class="ot">&lt;-</span> <span class="fu">read_tsv</span>(shared_ap1_file, <span class="at">show_col_types =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb93-42"><a href="#cb93-42" aria-hidden="true" tabindex="-1"></a>  shared_classified <span class="ot">&lt;-</span> shared_ap1 <span class="sc">|&gt;</span></span>
+<span id="cb93-43"><a href="#cb93-43" aria-hidden="true" tabindex="-1"></a>    <span class="fu">left_join</span>(shared_gr_classified <span class="sc">|&gt;</span> <span class="fu">select</span>(peak, has_gr), <span class="at">by =</span> <span class="st">"peak"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb93-44"><a href="#cb93-44" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(</span>
+<span id="cb93-45"><a href="#cb93-45" aria-hidden="true" tabindex="-1"></a>      <span class="at">motif_cat =</span> <span class="fu">case_when</span>(</span>
+<span id="cb93-46"><a href="#cb93-46" aria-hidden="true" tabindex="-1"></a>        has_ap1 <span class="sc">&amp;</span>  has_gr <span class="sc">~</span> <span class="st">"Both (AP-1 + GR)"</span>,</span>
+<span id="cb93-47"><a href="#cb93-47" aria-hidden="true" tabindex="-1"></a>        has_ap1 <span class="sc">&amp;</span> <span class="sc">!</span>has_gr <span class="sc">~</span> <span class="st">"AP-1 only"</span>,</span>
+<span id="cb93-48"><a href="#cb93-48" aria-hidden="true" tabindex="-1"></a>       <span class="sc">!</span>has_ap1 <span class="sc">&amp;</span>  has_gr <span class="sc">~</span> <span class="st">"GR only"</span>,</span>
+<span id="cb93-49"><a href="#cb93-49" aria-hidden="true" tabindex="-1"></a>        <span class="cn">TRUE</span>              <span class="sc">~</span> <span class="st">"Neither"</span></span>
+<span id="cb93-50"><a href="#cb93-50" aria-hidden="true" tabindex="-1"></a>      ),</span>
+<span id="cb93-51"><a href="#cb93-51" aria-hidden="true" tabindex="-1"></a>      <span class="at">peak_set =</span> <span class="fu">sprintf</span>(<span class="st">"Shared</span><span class="sc">\n</span><span class="st">(n = %s)"</span>, <span class="fu">format</span>(<span class="fu">nrow</span>(shared_gr_classified), <span class="at">big.mark=</span><span class="st">","</span>))</span>
+<span id="cb93-52"><a href="#cb93-52" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb93-53"><a href="#cb93-53" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb93-54"><a href="#cb93-54" aria-hidden="true" tabindex="-1"></a>  <span class="co"># --- Combine and plot ---</span></span>
+<span id="cb93-55"><a href="#cb93-55" aria-hidden="true" tabindex="-1"></a>  cat_order <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">"Both (AP-1 + GR)"</span>, <span class="st">"GR only"</span>, <span class="st">"AP-1 only"</span>, <span class="st">"Neither"</span>)</span>
+<span id="cb93-56"><a href="#cb93-56" aria-hidden="true" tabindex="-1"></a>  cat_colors <span class="ot">&lt;-</span> <span class="fu">c</span>(</span>
+<span id="cb93-57"><a href="#cb93-57" aria-hidden="true" tabindex="-1"></a>    <span class="st">"Both (AP-1 + GR)"</span> <span class="ot">=</span> <span class="st">"#d62728"</span>,</span>
+<span id="cb93-58"><a href="#cb93-58" aria-hidden="true" tabindex="-1"></a>    <span class="st">"GR only"</span>          <span class="ot">=</span> <span class="st">"#ff7f0e"</span>,</span>
+<span id="cb93-59"><a href="#cb93-59" aria-hidden="true" tabindex="-1"></a>    <span class="st">"AP-1 only"</span>        <span class="ot">=</span> <span class="st">"#1f77b4"</span>,</span>
+<span id="cb93-60"><a href="#cb93-60" aria-hidden="true" tabindex="-1"></a>    <span class="st">"Neither"</span>          <span class="ot">=</span> <span class="st">"#d3d3d3"</span></span>
+<span id="cb93-61"><a href="#cb93-61" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb93-62"><a href="#cb93-62" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb93-63"><a href="#cb93-63" aria-hidden="true" tabindex="-1"></a>  all_peaks <span class="ot">&lt;-</span> <span class="fu">bind_rows</span>(hfd_classified, shared_classified) <span class="sc">|&gt;</span></span>
+<span id="cb93-64"><a href="#cb93-64" aria-hidden="true" tabindex="-1"></a>    <span class="fu">count</span>(peak_set, motif_cat) <span class="sc">|&gt;</span></span>
+<span id="cb93-65"><a href="#cb93-65" aria-hidden="true" tabindex="-1"></a>    <span class="fu">group_by</span>(peak_set) <span class="sc">|&gt;</span></span>
+<span id="cb93-66"><a href="#cb93-66" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(</span>
+<span id="cb93-67"><a href="#cb93-67" aria-hidden="true" tabindex="-1"></a>      <span class="at">pct      =</span> <span class="dv">100</span> <span class="sc">*</span> n <span class="sc">/</span> <span class="fu">sum</span>(n),</span>
+<span id="cb93-68"><a href="#cb93-68" aria-hidden="true" tabindex="-1"></a>      <span class="at">motif_cat =</span> <span class="fu">factor</span>(motif_cat, <span class="at">levels =</span> cat_order)</span>
+<span id="cb93-69"><a href="#cb93-69" aria-hidden="true" tabindex="-1"></a>    ) <span class="sc">|&gt;</span></span>
+<span id="cb93-70"><a href="#cb93-70" aria-hidden="true" tabindex="-1"></a>    <span class="fu">ungroup</span>() <span class="sc">|&gt;</span></span>
+<span id="cb93-71"><a href="#cb93-71" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(<span class="at">peak_set =</span> <span class="fu">factor</span>(peak_set,</span>
+<span id="cb93-72"><a href="#cb93-72" aria-hidden="true" tabindex="-1"></a>                             <span class="at">levels =</span> <span class="fu">c</span>(<span class="st">"HFD-specific</span><span class="sc">\n</span><span class="st">(n = 6,900)"</span>,</span>
+<span id="cb93-73"><a href="#cb93-73" aria-hidden="true" tabindex="-1"></a>                                        <span class="fu">sprintf</span>(<span class="st">"Shared</span><span class="sc">\n</span><span class="st">(n = %s)"</span>,</span>
+<span id="cb93-74"><a href="#cb93-74" aria-hidden="true" tabindex="-1"></a>                                                <span class="fu">format</span>(<span class="fu">nrow</span>(shared_gr_classified), <span class="at">big.mark=</span><span class="st">","</span>)))))</span>
+<span id="cb93-75"><a href="#cb93-75" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb93-76"><a href="#cb93-76" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Label only categories ≥ 1%</span></span>
+<span id="cb93-77"><a href="#cb93-77" aria-hidden="true" tabindex="-1"></a>  label_df <span class="ot">&lt;-</span> all_peaks <span class="sc">|&gt;</span> <span class="fu">filter</span>(pct <span class="sc">&gt;=</span> <span class="dv">1</span>)</span>
+<span id="cb93-78"><a href="#cb93-78" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb93-79"><a href="#cb93-79" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ggplot</span>(all_peaks, <span class="fu">aes</span>(<span class="at">x =</span> peak_set, <span class="at">y =</span> pct, <span class="at">fill =</span> motif_cat)) <span class="sc">+</span></span>
+<span id="cb93-80"><a href="#cb93-80" aria-hidden="true" tabindex="-1"></a>    <span class="fu">geom_col</span>(<span class="at">position =</span> <span class="st">"stack"</span>, <span class="at">width =</span> <span class="fl">0.55</span>) <span class="sc">+</span></span>
+<span id="cb93-81"><a href="#cb93-81" aria-hidden="true" tabindex="-1"></a>    <span class="fu">geom_text</span>(<span class="at">data =</span> label_df,</span>
+<span id="cb93-82"><a href="#cb93-82" aria-hidden="true" tabindex="-1"></a>              <span class="fu">aes</span>(<span class="at">label =</span> <span class="fu">sprintf</span>(<span class="st">"%.1f%%"</span>, pct)),</span>
+<span id="cb93-83"><a href="#cb93-83" aria-hidden="true" tabindex="-1"></a>              <span class="at">position =</span> <span class="fu">position_stack</span>(<span class="at">vjust =</span> <span class="fl">0.5</span>),</span>
+<span id="cb93-84"><a href="#cb93-84" aria-hidden="true" tabindex="-1"></a>              <span class="at">size =</span> <span class="fl">3.2</span>, <span class="at">colour =</span> <span class="st">"white"</span>, <span class="at">fontface =</span> <span class="st">"bold"</span>) <span class="sc">+</span></span>
+<span id="cb93-85"><a href="#cb93-85" aria-hidden="true" tabindex="-1"></a>    <span class="fu">scale_fill_manual</span>(<span class="at">values =</span> cat_colors, <span class="at">name =</span> <span class="st">"Motif content"</span>) <span class="sc">+</span></span>
+<span id="cb93-86"><a href="#cb93-86" aria-hidden="true" tabindex="-1"></a>    <span class="fu">scale_y_continuous</span>(<span class="at">expand =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">0</span>), <span class="at">limits =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">101</span>)) <span class="sc">+</span></span>
+<span id="cb93-87"><a href="#cb93-87" aria-hidden="true" tabindex="-1"></a>    <span class="fu">labs</span>(</span>
+<span id="cb93-88"><a href="#cb93-88" aria-hidden="true" tabindex="-1"></a>      <span class="at">title    =</span> <span class="st">"AP-1 + GR composite motif content by peak class"</span>,</span>
+<span id="cb93-89"><a href="#cb93-89" aria-hidden="true" tabindex="-1"></a>      <span class="at">subtitle =</span> <span class="st">"FIMO p &lt; 1×10⁻⁴; AP-1 = 35 JUN/FOS/BATF motifs; GR = NR3C1/Pgr/PGR"</span>,</span>
+<span id="cb93-90"><a href="#cb93-90" aria-hidden="true" tabindex="-1"></a>      <span class="at">x =</span> <span class="cn">NULL</span>, <span class="at">y =</span> <span class="st">"Percentage of peaks (%)"</span></span>
+<span id="cb93-91"><a href="#cb93-91" aria-hidden="true" tabindex="-1"></a>    ) <span class="sc">+</span></span>
+<span id="cb93-92"><a href="#cb93-92" aria-hidden="true" tabindex="-1"></a>    <span class="fu">theme_classic</span>(<span class="at">base_size =</span> <span class="dv">12</span>) <span class="sc">+</span></span>
+<span id="cb93-93"><a href="#cb93-93" aria-hidden="true" tabindex="-1"></a>    <span class="fu">theme</span>(<span class="at">legend.position =</span> <span class="st">"right"</span>,</span>
+<span id="cb93-94"><a href="#cb93-94" aria-hidden="true" tabindex="-1"></a>          <span class="at">axis.text.x =</span> <span class="fu">element_text</span>(<span class="at">size =</span> <span class="dv">11</span>))</span>
+<span id="cb93-95"><a href="#cb93-95" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb93-96"><a href="#cb93-96" aria-hidden="true" tabindex="-1"></a>} <span class="cf">else</span> {</span>
+<span id="cb93-97"><a href="#cb93-97" aria-hidden="true" tabindex="-1"></a>  <span class="fu">message</span>(<span class="st">"Pre-computed shared AP-1 scan not found at:</span><span class="sc">\n</span><span class="st">  "</span>, shared_ap1_file,</span>
+<span id="cb93-98"><a href="#cb93-98" aria-hidden="true" tabindex="-1"></a>          <span class="st">"</span><span class="sc">\n</span><span class="st">Run the FIMO step first (see Section 7 setup notes)."</span>)</span>
+<span id="cb93-99"><a href="#cb93-99" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output-display">
 <div>
