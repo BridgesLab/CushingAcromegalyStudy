@@ -59,3 +59,8 @@ external-datasets/snATACseq/GSE236575/results/motif_analysis/ame_results/HFD_vs_
 /external-datasets/snATACseq/GSE236575/results/bigwig
 /external-datasets/snATACseq/GSE236575/results/rnaseq/bigwig
 *.bw
+
+# HFD-H3K27ac: regenerate with scripts/00-download.sh and 01-quantify-k27ac.R
+/external-datasets/HFD-H3K27ac/data/
+/external-datasets/HFD-H3K27ac/results/*.rds
+/external-datasets/HFD-H3K27ac/results/k27ac_peak_signal.tsv.gz

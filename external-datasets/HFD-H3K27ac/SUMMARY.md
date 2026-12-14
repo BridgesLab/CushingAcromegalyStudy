@@ -1,0 +1,145 @@
+# GSE153120 adipocyte H3K27ac × GSE236575 ATAC classes
+
+**Headline: the HFD-specific ATAC class is an independently validated set of HFD-activated
+enhancers.** HFD-specific peaks gain H3K27ac on high-fat diet in a separate cohort,
+separate lab and separate assay (posterior OR 10.7, width-adjusted 11.6, permutation null
+1.01), while CHD-specific peaks lose it (OR 0.04) and shared peaks stay flat. This is the
+diet-matched active-enhancer test that the GSE153934 CORT comparison could not be, and it
+is the first orthogonal confirmation that the three ATAC classes are enhancer-activity
+classes rather than accessibility artefacts.
+
+Run: 2026-12-14, branch `adipocyte-scRNAseq`.
+
+## Datasets
+
+| | GSE236575 (Hinte 2024) | GSE153120 (Roh 2020, PMID 32992037) |
+|---|---|---|
+| assay | ATAC-seq | H3K27ac + PPARγ ChIP-seq |
+| cells | Adipoq-NuTRAP adipocyte nuclei | Adipoq-NuTRAP adipocyte nuclei |
+| depot | eWAT | eWAT ("EPI") |
+| diet | chow vs HFD | chow vs HFD, 10 weeks |
+| n | 3 / 3 | H3K27ac chow 3, HFD 2; PPARγ 1 / 1 |
+| genome | mm10 | mm10 (no liftOver needed) |
+
+The match in cell type, depot, driver and genome build is unusually close — both are
+Adipoq-driven NuTRAP adipocyte nuclei from epididymal fat — which is why this comparison
+is worth more than the GSE153934 one.
+
+**GEO deposits bigwigs only** for the ChIP (no MACS2 peak files, no ChIP count matrix),
+so the unit of analysis is the ATAC peak and the measurement is mean coverage over that
+peak, expressed as fold over each sample's own genome-wide mean coverage. That removes
+the need for an input track at the cost of being a relative, not absolute, occupancy
+measure. Conventions otherwise follow `external-datasets/GR-ChIPseq` and
+`anti-CRF/scripts/07`: ATAC peak as unit, **shared peaks as background**, width
+adjustment on log10(peak width), beta-binomial posterior OR — so the numbers below are
+directly comparable to measured GR (OR 0.09) and CORT-gained H3K27ac (OR 0.60).
+
+## Q1 — Are HFD-specific peaks acetylated at all?
+
+Median fold-over-genome H3K27ac, and % of peaks at ≥ 2-fold:
+
+| ATAC class | n | chow | HFD | % marked chow | % marked HFD |
+|---|---|---|---|---|---|
+| shared | 53,397 | 2.11 | 2.03 | 51.8% | 50.5% |
+| CHD-specific | 1,322 | 3.19 | 1.47 | 70.4% | 38.3% |
+| HFD-specific | 6,900 | 0.86 | 1.37 | 6.5% | 31.2% |
+
+HFD-specific peaks are **not acetylated in chow** (6.5% at ≥ 2-fold, against 51.8% of
+shared and 70.4% of CHD-specific) and become acetylated on HFD (31.2%). The pattern holds
+at every threshold from 1- to 5-fold. This is the same accessibility logic recorded for
+the measured-GR confound — these regions are closed and silent in the chow animal — now
+measured on the activity mark rather than inferred from ATAC counts.
+
+## Q2 — Do they gain acetylation, relative to shared?
+
+Continuous, log2(HFD/chow) difference vs shared peaks (shared mean Δ = −0.111):
+
+| model | HFD-specific | CHD-specific |
+|---|---|---|
+| raw | **+0.741** [+0.725, +0.757] | −0.841 [−0.875, −0.807] |
+| width-adjusted | **+0.759** [+0.743, +0.775] | −0.852 [−0.886, −0.818] |
+
+Binary (gained ≥ 2-fold), framework-matched:
+
+| foreground | % fg | % bg | posterior OR | 95% CrI | width-adj OR | perm. null | emp. p |
+|---|---|---|---|---|---|---|---|
+| HFD-specific | 29.9% | 3.8% | **10.66** | 9.96–11.40 | **11.61** | 1.01 | < 0.002 |
+| CHD-specific | 0.2% | 3.8% | **0.04** | 0.01–0.12 | 0.04 | 0.99 | 1.000 |
+
+Width adjustment slightly *increases* the effect, so this is not a peak-width artefact.
+The permutation null shuffles class labels within width deciles and recovers OR ≈ 1.0,
+confirming the test is not picking up composition.
+
+**Replicate consistency.** All six HFD-vs-chow replicate pairs give a positive
+HFD-specific median Δ (+0.16 to +1.16) and a negative CHD-specific Δ (−0.12 to −1.53).
+The absolute values swing with sequencing depth, and the shared-peak baseline swings with
+them (−0.77 to +0.72), but the *difference from shared* is positive in all six pairs
+(+0.44 to +0.93). The result is not carried by either HFD replicate.
+
+**PPARγ (n = 1 per diet, exploratory).** Median Δ: shared −0.11, CHD-specific −0.38,
+HFD-specific +0.17. The direction matches the paper's reported global reduction in PPARγ
+binding on HFD, but with one library per diet nothing here is testable.
+
+## Secondary results
+
+**The AP-1 + GR composite peaks gain no more than the rest of the class.** Of the 1,078
+composite HFD-specific peaks, 1,080 ATAC peaks matched; median Δ +0.601 vs +0.576 for
+other HFD-specific peaks, width-adjusted difference +0.039 [−0.009, +0.087], p = 0.11,
+Wilcoxon p = 0.42. The composite subset is activated exactly as much as the HFD-specific
+class as a whole — no more, no less. So H3K27ac does not single out the composite peaks;
+whatever is special about them is not extra enhancer activation.
+
+**Sgk1's composite peak does validate.** The single HFD-specific peak in the Sgk1 locus
+gains +0.99 log2 H3K27ac (1.09 → 2.22 fold-over-genome), the largest gain among the named
+loci. The project's flagship local AP-1+GR candidate behaves as an HFD-activated enhancer
+in an independent dataset.
+
+**The Fkbp5 locus deactivates on HFD.** Within chr17:28.39–28.54 Mb, 12 shared peaks lose
+acetylation (median Δ −0.30) and 4 CHD-specific peaks lose it hard (−0.88), from a high
+chow baseline (5–7 fold over genome). Independent support for Fkbp5 locus closure.
+
+**Angptl4 and Lep behave as the brake-release model predicts.** Both are heavily
+acetylated in chow (16.0 and 14.1 fold) and decline slightly on HFD (−0.46, −0.36) — these
+are pre-existing, constitutively active regions, not HFD-gained ones, consistent with
+their induction running through standing GREs rather than new chromatin.
+
+## ⚠️ Correction to the project's Fkbp5 coordinates
+
+**Fkbp5 is chr17:28,399,094–28,517,524 in mm10** (Entrez 14229, verified against
+`TxDb.Mmusculus.UCSC.mm10.knownGene`). The window used elsewhere in this project,
+chr4:99.9–100.07 Mb, is a different locus, and the peak IDs reported as Fkbp5 peaks
+(`peak_40665` at chr4:99,929,264–99,931,912 and `peak_40670` at chr4:99,968,583–99,970,148)
+are not in the Fkbp5 gene.
+
+The biological conclusion survives and gets **stronger**, not weaker. At the true locus
+the GSE236575 ATAC data contain 16 peaks, 15 of them with negative log2FC and 7
+significant at padj < 0.05 (LFC −0.67 to −1.16, `peak_24971`–`peak_24986`) — against 2
+significant peaks at −0.70/−0.67 in the chr4 window. The locus closes on HFD more
+convincingly than previously reported.
+
+What needs redoing on the correct coordinates: the AP-1 motif content of the Fkbp5 locus
+peaks, and therefore the claim that "closure at Fkbp5 is NOT predominantly AP-1-driven",
+which was derived from the chr4 peaks.
+
+## Caveats
+
+- Bigwig-only: relative coverage scaled to each sample's genome-wide mean, no input or
+  IgG track, so these are enrichment ratios and not peak calls. Absolute "% acetylated"
+  figures depend on the fold-over-genome cut; the class *contrasts* do not.
+- Different cohorts and HFD durations (GSE153120 is 10 weeks; GSE236575's duration is not
+  matched), different labs, male mice in both.
+- HFD H3K27ac has n = 2 and the libraries differ in depth; see the replicate table.
+- The test asks whether two independent measures of the same diet transition agree. It
+  validates the ATAC classes as activity classes; it says nothing on its own about what
+  opens them, and nothing about glucocorticoids — GSE153120 has no GC arm.
+
+## Files
+
+- `scripts/01-quantify-k27ac.R` — bigwig → per-ATAC-peak signal (`results/k27ac_peak_signal.rds|.tsv.gz`)
+- `scripts/02-class-tests.R` — Q1/Q2, occupancy, posterior + width-adjusted ORs, permutation null
+- `scripts/03-composite-and-robustness.R` — replicate pairs, composite subset, named loci
+- `results/k27ac_occupancy_by_class.csv`, `k27ac_delta_continuous.csv`,
+  `k27ac_gained_width_adjusted.csv`, `k27ac_replicate_pairs.csv`,
+  `k27ac_hfd_specific_peaks.csv`, `k27ac_named_loci.csv`, `pparg_by_class.csv`
+- `data/bigwig/` — 7 GSE153120 bigwigs (gitignored via `*.bw`; re-download with
+  `scripts/00-download.sh`)
