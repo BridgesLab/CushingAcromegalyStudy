@@ -87,8 +87,16 @@ atac_deseq    <- "results/deseq2/deseq2_results.txt"
 library(readr)
 library(dplyr)
 
-deseq <- read_tsv(deseq_file, show_col_types=FALSE) |>
-  rename(gene = 1)   # col 1 is the row-names field written by write.table; rownames_to_column() inserts integers on tibbles
+# write.table() emitted 7 columns under a 6-name header (the row-names field is unnamed),
+# so read_tsv() silently shifted every column one to the left: log2FoldChange held
+# baseMean, and padj held the pvalue and padj fields glued together as a string, which
+# then compared lexicographically rather than numerically.  Name all seven explicitly.
+# Corrected 2026-12-14; any figure rendered from this document before that date which
+# used rna_lfc or rna_padj was affected.
+deseq <- read_tsv(deseq_file, skip = 1, show_col_types = FALSE,
+                  col_names = c("gene", "baseMean", "log2FoldChange", "lfcSE",
+                                "stat", "pvalue", "padj"))
+stopifnot(is.numeric(deseq$log2FoldChange), is.numeric(deseq$padj))
 
 cat("Total genes tested:", nrow(deseq), "\n")
 ```
@@ -110,7 +118,7 @@ cat("HFD-up   (padj<0.05, LFC>0.585):",
 ::: {.cell-output .cell-output-stdout}
 
 ```
-HFD-up   (padj<0.05, LFC>0.585): 4466 
+HFD-up   (padj<0.05, LFC>0.585): 1153 
 ```
 
 
@@ -124,7 +132,7 @@ cat("HFD-down (padj<0.05, LFC< -0.585):",
 ::: {.cell-output .cell-output-stdout}
 
 ```
-HFD-down (padj<0.05, LFC< -0.585): 0 
+HFD-down (padj<0.05, LFC< -0.585): 1354 
 ```
 
 
@@ -575,23 +583,43 @@ print(tab)
 ```
         rna_up
 atac     FALSE  TRUE
-  HFD_up  5697  1203
-  other  44393 10326
+  HFD_up  6282   618
+  other  51700  3019
 ```
 
 
 :::
 
 ```{.r .cell-code}
-ft <- fisher.test(tab, alternative="greater")
-cat(sprintf("\nFisher OR=%.2f, p=%.2e\n", ft$estimate, ft$p.value))
+# Orientation matters: table() puts rna_up = FALSE in column 1, so fisher.test() on the
+# table as built returns the odds ratio for the FALSE column and alternative = "greater"
+# then tests DEPLETION of HFD-up genes -- the opposite of the question in the heading.
+# Corrected 2026-12-14: put TRUE first so OR > 1 means enrichment, as intended.
+tab_or <- tab[, c("TRUE", "FALSE")]
+ft <- fisher.test(tab_or, alternative = "greater")
+cat(sprintf("\n%% of HFD-up ATAC peaks near an HFD-up gene: %.1f%%  (other peaks: %.1f%%)\n",
+            100 * tab["HFD_up", "TRUE"] / sum(tab["HFD_up", ]),
+            100 * tab["other", "TRUE"] / sum(tab["other", ])))
 ```
 
 ::: {.cell-output .cell-output-stdout}
 
 ```
 
-Fisher OR=1.10, p=1.95e-03
+% of HFD-up ATAC peaks near an HFD-up gene: 9.0%  (other peaks: 5.5%)
+```
+
+
+:::
+
+```{.r .cell-code}
+cat(sprintf("Fisher OR=%.2f, p=%.2e\n", ft$estimate, ft$p.value))
+```
+
+::: {.cell-output .cell-output-stdout}
+
+```
+Fisher OR=1.68, p=3.21e-27
 ```
 
 
@@ -604,7 +632,7 @@ cat(sprintf("95%% CI: [%.2f, %.2f]\n", ft$conf.int[1], ft$conf.int[2]))
 ::: {.cell-output .cell-output-stdout}
 
 ```
-95% CI: [1.04, Inf]
+95% CI: [1.56, Inf]
 ```
 
 
@@ -711,8 +739,12 @@ if (file.exists(motif_file)) {
     ) |>
     arrange(desc(pct_near_hfd))
 
-  knitr::kable(strat,
-    caption="HFD-up ATAC peaks: fraction near HFD-upregulated genes, by motif class")
+  # print() needed: a kable in the middle of an if-block is not auto-printed, so this
+  # table never appeared in the rendered document before 2026-12-14.
+  print(knitr::kable(strat,
+    caption="HFD-up ATAC peaks: fraction near HFD-upregulated genes, by motif class"))
+  cat("\nMotif-class composition of HFD-specific peaks:\n")
+  print(table(hfd_peaks_rna$motif_class, useNA = "ifany"))
 
   # Fisher test: each motif class vs GR_only
   gr_only  <- hfd_peaks_rna |> filter(motif_class == "GR_only")
@@ -722,31 +754,51 @@ if (file.exists(motif_file)) {
   fisher_vs_gr <- function(class_label) {
     cl <- hfd_peaks_rna |> filter(motif_class == class_label)
     if (nrow(cl) < 5) return(NULL)
-    tab <- matrix(c(sum(cl$SYMBOL %in% hfd_genes, na.rm=TRUE), nrow(cl),
-                    gr_n_up, gr_n_tot), nrow=2)
+    # Corrected 2026-12-14: the second row held TOTALS, not non-hits, so the statistic
+    # was a ratio of proportions on nonsense margins rather than an odds ratio.
+    cl_up <- sum(cl$SYMBOL %in% hfd_genes, na.rm=TRUE)
+    tab <- matrix(c(cl_up, nrow(cl) - cl_up,
+                    gr_n_up, gr_n_tot - gr_n_up), nrow=2)
     ft  <- fisher.test(tab)
     tibble(motif_class=class_label, n=nrow(cl),
-           pct=round(100*tab[1,1]/nrow(cl),1),
+           pct=round(100*cl_up/nrow(cl),1),
            OR=round(ft$estimate,2), p=signif(ft$p.value,3))
   }
 
   classes <- setdiff(unique(hfd_peaks_rna$motif_class), c("GR_only",NA))
   fisher_res <- bind_rows(lapply(classes, fisher_vs_gr))
-  knitr::kable(fisher_res,
-    caption="Motif class vs GR-only: enrichment near HFD-up genes (Fisher exact)")
+  print(knitr::kable(fisher_res,
+    caption="Motif class vs GR-only: enrichment near HFD-up genes (Fisher exact)"))
 } else {
   cat("Composite motif scan output not found — run ATAC pipeline first.\n")
 }
 ```
 
-::: {.cell-output-display}
+::: {.cell-output .cell-output-stdout}
+
+```
+
+
+Table: HFD-up ATAC peaks: fraction near HFD-upregulated genes, by motif class
+
+|motif_class | n_peaks| n_near_hfd| pct_near_hfd|
+|:-----------|-------:|----------:|------------:|
+|none        |       2|          1|           50|
+|AP1_only    |       5|          2|           40|
+|VDR_only    |       1|          0|            0|
+
+Motif-class composition of HFD-specific peaks:
+
+AP1_only     none VDR_only     <NA> 
+       5        2        1     6892 
 
 
 Table: Motif class vs GR-only: enrichment near HFD-up genes (Fisher exact)
 
 |motif_class |  n| pct| OR|  p|
 |:-----------|--:|---:|--:|--:|
-|AP1_only    |  5|   0|  0|  1|
+|AP1_only    |  5|  40|  0|  1|
+```
 
 
 :::
@@ -772,7 +824,7 @@ Track ranges below are for mm10.  Visualisation uses pyGenomeTracks or IGV.
 loci <- tribble(
   ~gene,    ~chr,   ~start,     ~end,
   "Hsd11b1","chr1",  4819895,    4920000,
-  "Fkbp5",  "chr4",  99948700,  100065000,
+  "Fkbp5",  "chr17", 28399094,   28517524,
   "Vdr",    "chr15", 97844000,   97908000,
   "Junb",   "chr8",  84786000,   84800000,
   "Fosl2",  "chr5",  32356000,   32400000
@@ -785,13 +837,13 @@ knitr::kable(loci, caption="Locus coordinates for track visualisation (mm10)")
 
 Table: Locus coordinates for track visualisation (mm10)
 
-|gene    |chr   |    start|       end|
-|:-------|:-----|--------:|---------:|
-|Hsd11b1 |chr1  |  4819895|   4920000|
-|Fkbp5   |chr4  | 99948700| 100065000|
-|Vdr     |chr15 | 97844000|  97908000|
-|Junb    |chr8  | 84786000|  84800000|
-|Fosl2   |chr5  | 32356000|  32400000|
+|gene    |chr   |    start|      end|
+|:-------|:-----|--------:|--------:|
+|Hsd11b1 |chr1  |  4819895|  4920000|
+|Fkbp5   |chr17 | 28399094| 28517524|
+|Vdr     |chr15 | 97844000| 97908000|
+|Junb    |chr8  | 84786000| 84800000|
+|Fosl2   |chr5  | 32356000| 32400000|
 
 
 :::
@@ -1056,8 +1108,15 @@ two mechanisms (AP-1 chromatin remodelling + Fkbp5-mediated GR de-repression)
 collapse into one Junb-led cascade: HFD to Junb up to AP-1 chromatin opening at
 GR cooperative sites AND Fkbp5 down to constitutive GR nuclear activity.
 
-Fkbp5 is on the **minus strand**, chr4:99,946,395-100,067,558 (mm10).
-TSS approx chr4:100,067,500. Known GREs reside in introns 2 and 4.
+Fkbp5 is on the **minus strand**, chr17:28,399,094-28,517,524 (mm10), TSS approx
+chr17:28,517,524. Known GREs reside in introns 2 and 4.
+
+> **Corrected 2026-12-14.** This section previously scanned chr4:99,936,000-100,078,000,
+> which is *Pgm1/Itgb3bp/Ror1*, not Fkbp5. The coordinates below are fixed, but the
+> motif scan here still uses `min.score = "85%"` with no background set, which is
+> ~chance-level (p ~ 4e-4 per PWM). **Use `scripts/fkbp5-locus-rescan.R` and
+> [FKBP5-LOCUS.md](FKBP5-LOCUS.md) for the thresholded, background-controlled result;**
+> treat any verdict rendered from this section as superseded. Not yet re-rendered.
 
 ### 6.1 ATAC-seq peaks at the Fkbp5 locus
 
@@ -1065,9 +1124,9 @@ TSS approx chr4:100,067,500. Known GREs reside in introns 2 and 4.
 ::: {.cell}
 
 ```{.r .cell-code}
-fkbp5_chr   <- "chr4"
-fkbp5_start <- 99936000L
-fkbp5_end   <- 100078000L
+fkbp5_chr   <- "chr17"          # corrected 2026-12-14: chr4:99.9-100.08 Mb is Pgm1
+fkbp5_start <- 28379094L        # Fkbp5 chr17:28,399,094-28,517,524 (Entrez 14229) +-20 kb
+fkbp5_end   <- 28537524L
 
 fkbp5_peaks <- atac_rna |>
   filter(chr == fkbp5_chr,
@@ -1084,7 +1143,7 @@ cat(sprintf("ATAC peaks at Fkbp5 locus (%s:%d-%d): %d\n",
 ::: {.cell-output .cell-output-stdout}
 
 ```
-ATAC peaks at Fkbp5 locus (chr4:99936000-100078000): 10
+ATAC peaks at Fkbp5 locus (chr17:28379094-28537524): 16
 ```
 
 
@@ -1110,7 +1169,7 @@ cat(sprintf("  CHD-up : %d\n", sum(fkbp5_peaks$atac_dir == "CHD_up")))
 ::: {.cell-output .cell-output-stdout}
 
 ```
-  CHD-up : 0
+  CHD-up : 4
 ```
 
 
@@ -1123,7 +1182,7 @@ cat(sprintf("  shared : %d\n", sum(fkbp5_peaks$atac_dir == "shared")))
 ::: {.cell-output .cell-output-stdout}
 
 ```
-  shared : 10
+  shared : 12
 ```
 
 
@@ -1144,18 +1203,24 @@ knitr::kable(
 
 Table: ATAC peaks at the Fkbp5 locus (distanceToTSS in kb)
 
-|chr  |     start|       end| log2FoldChange|  padj|atac_dir |SYMBOL  | distanceToTSS|  rna_lfc| rna_padj|
-|:----|---------:|---------:|--------------:|-----:|:--------|:-------|-------------:|--------:|--------:|
-|chr4 |  99939312|  99940563|         -0.466| 0.061|shared   |Itgb3bp |          -9.5|  200.826|       NA|
-|chr4 |  99941324|  99942488|         -0.455| 0.075|shared   |Itgb3bp |         -11.5|  200.826|       NA|
-|chr4 |  99947228|  99947653|         -0.364| 0.500|shared   |Pgm1    |          -8.1| 1974.368|       NA|
-|chr4 |  99956954|  99957439|         -0.378| 0.480|shared   |Pgm1    |           1.2| 1974.368|       NA|
-|chr4 |  99968583|  99970148|         -0.669| 0.019|shared   |Pgm1    |          12.8| 1974.368|       NA|
-|chr4 |  99973865|  99975020|         -0.570| 0.059|shared   |Pgm1    |          18.1| 1974.368|       NA|
-|chr4 | 100004453| 100004834|         -0.537| 0.530|shared   |Pgm1    |          48.7| 1974.368|       NA|
-|chr4 | 100008258| 100009299|         -0.358| 0.390|shared   |Pgm1    |          52.5| 1974.368|       NA|
-|chr4 | 100011064| 100011964|         -0.165| 0.750|shared   |Pgm1    |          55.3| 1974.368|       NA|
-|chr4 | 100041738| 100042498|         -0.640| 0.260|shared   |Ror1    |         -53.3|   47.553|       NA|
+|chr   |    start|      end| log2FoldChange|    padj|atac_dir |SYMBOL | distanceToTSS| rna_lfc| rna_padj|
+|:-----|--------:|--------:|--------------:|-------:|:--------|:------|-------------:|-------:|--------:|
+|chr17 | 28406578| 28407889|          0.116| 0.79000|shared   |Fkbp5  |          10.6|  -1.292|   0.0098|
+|chr17 | 28411567| 28412051|         -1.002| 0.07100|shared   |Fkbp5  |           6.5|  -1.292|   0.0098|
+|chr17 | 28415183| 28415677|         -1.155| 0.00720|CHD_up   |Fkbp5  |           2.8|  -1.292|   0.0098|
+|chr17 | 28419740| 28421174|         -0.760| 0.00250|shared   |Fkbp5  |          -1.2|  -1.292|   0.0098|
+|chr17 | 28424069| 28424805|         -0.740| 0.02100|shared   |Fkbp5  |           3.8|  -1.292|   0.0098|
+|chr17 | 28428575| 28429525|         -1.164| 0.00039|CHD_up   |Fkbp5  |           0.0|  -1.292|   0.0098|
+|chr17 | 28432032| 28432677|         -1.003| 0.03500|CHD_up   |Fkbp5  |          -3.4|  -1.292|   0.0098|
+|chr17 | 28438295| 28439860|         -0.675| 0.03100|shared   |Fkbp5  |           1.1|  -1.292|   0.0098|
+|chr17 | 28446438| 28447301|         -1.015| 0.00800|CHD_up   |Fkbp5  |          -4.7|  -1.292|   0.0098|
+|chr17 | 28447898| 28448376|         -0.208| 0.78000|shared   |Fkbp5  |          -6.2|  -1.292|   0.0098|
+|chr17 | 28484784| 28485398|         -0.321| 0.52000|shared   |Fkbp5  |           0.7|  -1.292|   0.0098|
+|chr17 | 28486189| 28486678|         -0.798| 0.12000|shared   |Fkbp5  |           0.0|  -1.292|   0.0098|
+|chr17 | 28512282| 28514136|         -0.921| 0.06400|shared   |Fkbp5  |          -0.9|  -1.292|   0.0098|
+|chr17 | 28517620| 28519350|         -0.694| 0.17000|shared   |Fkbp5  |          -0.1|  -1.292|   0.0098|
+|chr17 | 28522183| 28522662|         -0.837| 0.07800|shared   |Fkbp5  |          -4.7|  -1.292|   0.0098|
+|chr17 | 28527616| 28528398|         -0.237| 0.61000|shared   |Armc12 |          -2.4|  -4.898|       NA|
 
 
 :::
@@ -1204,7 +1269,7 @@ locus_counts <- function(chr_in, s, e) {
            peak_label = sprintf("%.1f kb", mid_kb))
 }
 
-fkbp5_cts <- locus_counts("chr4", 99900000, 100100000) |>
+fkbp5_cts <- locus_counts("chr17", 28379094, 28537524) |>
   mutate(condition = factor(condition, levels = c("CHD", "HFD")),
          peak_label = fct_reorder(peak_label, mid_kb))
 
@@ -1239,12 +1304,15 @@ ggplot(fkbp5_cts, aes(x = peak_label, y = mean_cnt, fill = condition)) +
 :::
 
 
-> **Interpretation:** Every peak across the 200-kb Fkbp5 locus shows CHD ≥ HFD
+> **Interpretation (rewritten for chr17; re-render pending):** 15 of 16 peaks across the
+> Fkbp5 locus show CHD ≥ HFD
 > signal — chromatin is systematically more accessible in chow-diet adipocytes.
-> Two peaks are formally significant (padj < 0.05): chr4:99,929,264 (upstream
-> regulatory region) and chr4:99,968,583 (gene body). This is the chromatin
-> correlate of the Fkbp5 downregulation seen in TRAP-seq (LFC = −1.29,
-> padj = 0.010) and supports AP-1-mediated silencing at this locus in HFD.
+> Seven peaks are formally significant (padj < 0.05), LFC −0.67 to −1.16, and the four
+> CHD-specific peaks among them (−70 to −102 kb from the TSS) are the hardest closers.
+> This is the chromatin correlate of the Fkbp5 downregulation seen in TRAP-seq
+> (LFC = −1.29, padj = 0.010). It does **not** by itself implicate AP-1: at the true locus
+> AP-1 motif content is not enriched over background and does not track closure
+> (see [FKBP5-LOCUS.md](FKBP5-LOCUS.md)).
 
 ### 6.2 AP-1 motif scan
 
@@ -1324,7 +1392,7 @@ AP-1 family motifs selected: 45
 :::
 
 ```{.r .cell-code}
-scan_gr  <- GRanges("chr4", IRanges(fkbp5_start, fkbp5_end))
+scan_gr  <- GRanges(fkbp5_chr, IRanges(fkbp5_start, fkbp5_end))
 scan_seq <- getSeq(BSgenome.Mmusculus.UCSC.mm10, scan_gr)
 names(scan_seq) <- "Fkbp5_locus"
 
@@ -1350,10 +1418,10 @@ hits_list <- lapply(names(pwm_list), function(id) {
 hits_df <- bind_rows(hits_list) |>
   mutate(
     mm10_pos    = fkbp5_start + start - 1L,
-    dist_to_tss = 100067500L - mm10_pos,
+    dist_to_tss = 28517524L - mm10_pos,
     region = case_when(
-      mm10_pos >= 100062500 & mm10_pos <= 100072500 ~ "promoter (+-5 kb)",
-      mm10_pos >= 99946395  & mm10_pos <= 100067558 ~ "gene body",
+      mm10_pos >= 28512524 & mm10_pos <= 28522524 ~ "promoter (+-5 kb)",
+      mm10_pos >= 28399094 & mm10_pos <= 28517524 ~ "gene body",
       TRUE                                          ~ "flanking"
     )
   )
@@ -1364,7 +1432,7 @@ cat(sprintf("Total AP-1 hits (>=85%% score): %d\n", nrow(hits_df)))
 ::: {.cell-output .cell-output-stdout}
 
 ```
-Total AP-1 hits (>=85% score): 6635
+Total AP-1 hits (>=85% score): 6999
 ```
 
 
@@ -1389,7 +1457,7 @@ Hits by region:
 ```
 
          flanking         gene body promoter (+-5 kb) 
-              768              5325               542 
+             1441              5172               386 
 ```
 
 
@@ -1413,30 +1481,28 @@ Hits by TF:
 
 ```
 
-       JUND(var.2)              FOSL2                JUN        FOSL2::JUND 
-               481                446                402                351 
-        JUN(var.2)         FOSB::JUNB        FOSL1::JUND               Atf1 
-               340                313                303                301 
+             FOSL2         JUN(var.2)         FOSB::JUNB        FOSL1::JUND 
+               613                415                397                397 
+              Atf1        JUND(var.2)        FOSL2::JUND                JUN 
+               374                370                357                334 
         FOSL2::JUN        FOSL2::JUNB                FOS           FOS::JUN 
-               300                296                258                256 
-         FOS::JUND          FOS::JUNB         FOSL1::JUN          JUN::JUNB 
-               251                168                161                161 
-              BATF          BATF::JUN               ATF3               NFE2 
-               151                138                133                129 
-             BATF3              FOSL1        FOSL1::JUNB               JUNB 
-               128                125                120                 97 
-FOSL1::JUND(var.2)               JUND  FOSB::JUNB(var.2)               ATF2 
-                92                 90                 64                 63 
- FOSL2::JUN(var.2)          MAF::NFE2  FOSL1::JUN(var.2) FOSL2::JUNB(var.2) 
-                58                 47                 46                 45 
-              ATF4               ATF7        Bach1::Mafk   JUN::JUNB(var.2) 
-                43                 38                 33                 32 
-         FOSB::JUN               MAFF FOSL2::JUND(var.2)             Nfe2l2 
-                28                 24                 23                 23 
-              MAFK             NFE2L1        JUNB(var.2)               ATF6 
-                21                 18                 16                 11 
-   FOS::JUN(var.2) 
-                11 
+               324                314                298                289 
+         FOS::JUND         FOSL1::JUN          FOS::JUNB          JUN::JUNB 
+               272                202                197                193 
+              BATF               NFE2          BATF::JUN        FOSL1::JUNB 
+               153                147                146                134 
+             FOSL1              BATF3               JUNB               JUND 
+               132                127                113                111 
+              ATF3 FOSL1::JUND(var.2)          MAF::NFE2        Bach1::Mafk 
+                80                 62                 54                 53 
+              ATF2             Nfe2l2               ATF4             NFE2L1 
+                51                 37                 36                 31 
+ FOSB::JUNB(var.2)  FOSL2::JUN(var.2)               MAFK   JUN::JUNB(var.2) 
+                27                 27                 27                 17 
+              ATF6  FOSL1::JUN(var.2)               ATF7 FOSL2::JUNB(var.2) 
+                15                 14                 13                 12 
+FOSL2::JUND(var.2)               MAFF          FOSB::JUN        JUNB(var.2) 
+                12                 11                  8                  3 
 ```
 
 
@@ -1448,10 +1514,19 @@ FOSL1::JUND(var.2)               JUND  FOSB::JUNB(var.2)               ATF2
 ::: {.cell}
 
 ```{.r .cell-code}
-gre_pos <- tibble(
-  label    = c("GRE intron2a", "GRE intron2b", "GRE intron4"),
-  mm10_pos = c(100015000L, 100008000L, 99970000L)
-)
+# The three "known GRE" markers previously drawn here were chr4 coordinates invented for
+# the mis-annotated locus and are dropped rather than relocated by guesswork.  In their
+# place: the peaks at the true locus that actually carry >= 5 GR-class motif hits at
+# p < 1e-4, from scripts/fkbp5-locus-rescan.R.
+gre_src <- "results/fkbp5_locus/fkbp5_locus_peaks.csv"
+gre_pos <- if (file.exists(gre_src)) {
+  readr::read_csv(gre_src, show_col_types = FALSE) |>
+    dplyr::filter(gr >= 5) |>
+    dplyr::mutate(mm10_pos = as.integer((as.numeric(gsub("[^0-9]", "", sub("-.*", "", pos))) +
+                                         as.numeric(gsub("[^0-9]", "", sub(".*-", "", pos)))) / 2),
+                  label = sprintf("%s (%d GR)", peak_id, gr)) |>
+    dplyr::select(label, mm10_pos)
+} else tibble(label = character(), mm10_pos = integer())
 
 hits_plot <- hits_df |>
   filter(region %in% c("promoter (+-5 kb)", "gene body")) |>
@@ -1465,15 +1540,15 @@ hits_plot <- hits_df |>
 
 ggplot() +
   annotate("rect",
-           xmin = 99946395, xmax = 100067558, ymin = -0.4, ymax = 0.4,
+           xmin = 28399094, xmax = 28517524, ymin = -0.4, ymax = 0.4,
            fill = "grey85", alpha = 0.5) +
-  annotate("text", x = 100006000, y = 0.55,
+  annotate("text", x = 28458000, y = 0.55,
            label = "Fkbp5 gene body", size = 3, color = "grey40") +
   annotate("segment",
-           x = 100067500, xend = 100062000, y = 0, yend = 0,
+           x = 28517524, xend = 28512000, y = 0, yend = 0,
            arrow = arrow(length = unit(0.15, "cm")),
            color = "black", linewidth = 0.8) +
-  annotate("text", x = 100068500, y = 0.15, label = "TSS", size = 3) +
+  annotate("text", x = 28518500, y = 0.15, label = "TSS", size = 3) +
   geom_vline(data = gre_pos,
              aes(xintercept = mm10_pos),
              lty = 2, color = "#e377c2", linewidth = 0.7) +
@@ -1493,8 +1568,8 @@ ggplot() +
     labels = function(x) sprintf("%.2f Mb", x / 1e6),
     limits = c(fkbp5_start, fkbp5_end)
   ) +
-  labs(x = "chr4 (mm10)", y = NULL,
-       title = "AP-1 motif hits at the Fkbp5 locus (JASPAR 2024, >=85% score)",
+  labs(x = "chr17 (mm10)", y = NULL,
+       title = "AP-1 motif hits at the Fkbp5 locus (JASPAR 2024, >=85% score -- uncontrolled; see FKBP5-LOCUS.md)",
        subtitle = "Pink dashed = known GRE positions; rug = AP-1 motif hit") +
   theme_classic(base_size = 11) +
   theme(axis.text.y = element_blank(), axis.ticks.y = element_blank(),
@@ -1529,28 +1604,28 @@ knitr::kable(top_hits,
 
 Table: Top 20 AP-1 motif hits at Fkbp5 (>=85%, by score). dist_to_tss in kb.
 
-|motif_name         |motif_id |  mm10_pos| dist_to_tss|strand |  score|region    |
-|:------------------|:--------|---------:|-----------:|:------|------:|:---------|
-|ATF4               |MA0833.2 |  99990453|       77.05|-      | 18.133|gene body |
-|MAFF               |MA0495.3 |  99969605|       97.89|-      | 17.790|gene body |
-|ATF7               |MA0834.1 |  99982434|       85.07|-      | 17.534|gene body |
-|MAF::NFE2          |MA0501.1 | 100056502|       11.00|-      | 17.127|gene body |
-|JUN::JUNB(var.2)   |MA1133.1 |  99982435|       85.06|+      | 17.094|gene body |
-|ATF2               |MA1632.1 | 100035286|       32.21|+      | 16.965|gene body |
-|ATF7               |MA0834.1 |  99982434|       85.07|+      | 16.630|gene body |
-|ATF3               |MA0605.2 |  99982435|       85.06|+      | 16.594|gene body |
-|ATF3               |MA0605.2 |  99982435|       85.06|-      | 16.584|gene body |
-|JUNB(var.2)        |MA1140.2 |  99982435|       85.06|-      | 16.508|gene body |
-|FOS::JUN(var.2)    |MA1126.1 |  99982435|       85.06|+      | 16.455|gene body |
-|JUN(var.2)         |MA0489.1 |  99967729|       99.77|+      | 16.449|gene body |
-|FOSL2::JUNB(var.2) |MA1139.1 |  99982435|       85.06|+      | 16.394|gene body |
-|FOSL2::JUNB(var.2) |MA1139.1 |  99982435|       85.06|-      | 16.381|gene body |
-|ATF4               |MA0833.2 | 100026366|       41.13|-      | 16.359|gene body |
-|ATF4               |MA0833.2 |  99961506|      105.99|-      | 16.269|gene body |
-|FOSL2::JUND(var.2) |MA1145.1 |  99982433|       85.07|-      | 16.171|gene body |
-|FOSB::JUNB(var.2)  |MA1136.1 |  99982436|       85.06|+      | 15.965|gene body |
-|FOSL2::JUN(var.2)  |MA1131.1 |  99982435|       85.06|+      | 15.941|gene body |
-|ATF2               |MA1632.1 |  99993809|       73.69|+      | 15.842|gene body |
+|motif_name  |motif_id | mm10_pos| dist_to_tss|strand |  score|region            |
+|:-----------|:--------|--------:|-----------:|:------|------:|:-----------------|
+|MAF::NFE2   |MA0501.1 | 28499317|       18.21|+      | 22.338|gene body         |
+|NFE2L1      |MA0089.2 | 28499314|       18.21|+      | 21.864|gene body         |
+|Bach1::Mafk |MA0591.1 | 28518244|       -0.72|+      | 20.491|promoter (+-5 kb) |
+|Bach1::Mafk |MA0591.1 | 28448024|       69.50|+      | 19.913|gene body         |
+|Nfe2l2      |MA0150.2 | 28448023|       69.50|+      | 19.820|gene body         |
+|Bach1::Mafk |MA0591.1 | 28499314|       18.21|+      | 19.435|gene body         |
+|Nfe2l2      |MA0150.2 | 28440971|       76.55|-      | 18.920|gene body         |
+|MAFK        |MA0496.3 | 28499315|       18.21|+      | 18.878|gene body         |
+|Bach1::Mafk |MA0591.1 | 28418615|       98.91|-      | 18.872|gene body         |
+|Nfe2l2      |MA0150.2 | 28518243|       -0.72|+      | 18.580|promoter (+-5 kb) |
+|Nfe2l2      |MA0150.2 | 28499313|       18.21|+      | 18.416|gene body         |
+|NFE2L1      |MA0089.2 | 28418614|       98.91|-      | 18.144|gene body         |
+|Nfe2l2      |MA0150.2 | 28418616|       98.91|-      | 17.879|gene body         |
+|Bach1::Mafk |MA0591.1 | 28490762|       26.76|+      | 17.230|gene body         |
+|NFE2        |MA0841.1 | 28415414|      102.11|-      | 17.017|gene body         |
+|MAFK        |MA0496.3 | 28518245|       -0.72|+      | 16.983|promoter (+-5 kb) |
+|NFE2        |MA0841.1 | 28415414|      102.11|+      | 16.938|gene body         |
+|JUNB        |MA0490.2 | 28415413|      102.11|-      | 16.892|gene body         |
+|JUND        |MA0491.2 | 28415413|      102.11|-      | 16.764|gene body         |
+|JUN(var.2)  |MA0489.1 | 28516308|        1.22|-      | 16.566|promoter (+-5 kb) |
 
 
 :::
@@ -1632,7 +1707,7 @@ Peak Browser URL for manual inspection:
 
 ```{.r .cell-code}
 cat(sprintf(
-  "https://chip-atlas.dbcls.jp/peakBrowser/?assemblyId=mm10&factor=JunB&chr=chr4&start=%d&end=%d\n",
+  "https://chip-atlas.dbcls.jp/peakBrowser/?assemblyId=mm10&factor=JunB&chr=chr17&start=%d&end=%d\n",
   fkbp5_start, fkbp5_end
 ))
 ```
@@ -1640,7 +1715,7 @@ cat(sprintf(
 ::: {.cell-output .cell-output-stdout}
 
 ```
-https://chip-atlas.dbcls.jp/peakBrowser/?assemblyId=mm10&factor=JunB&chr=chr4&start=99936000&end=100078000
+https://chip-atlas.dbcls.jp/peakBrowser/?assemblyId=mm10&factor=JunB&chr=chr17&start=28379094&end=28537524
 ```
 
 
@@ -1678,7 +1753,7 @@ cat(sprintf("AP-1 hits in promoter (+-5 kb) : %d\n", n_promoter))
 ::: {.cell-output .cell-output-stdout}
 
 ```
-AP-1 hits in promoter (+-5 kb) : 542
+AP-1 hits in promoter (+-5 kb) : 386
 ```
 
 
@@ -1691,7 +1766,7 @@ cat(sprintf("Jun-family hits in promoter+body: %d\n", n_jun))
 ::: {.cell-output .cell-output-stdout}
 
 ```
-Jun-family hits in promoter+body: 4099
+Jun-family hits in promoter+body: 3792
 ```
 
 
@@ -2242,7 +2317,7 @@ if (length(bw_atac) == 6 && length(bw_rna) == 6) {
 
   # Loci to visualise
   loci_bw <- list(
-    Fkbp5   = GRanges("chr4",  IRanges(99900000, 100100000)),
+    Fkbp5   = GRanges("chr17", IRanges(28379094,  28537524)),
     Sgk1    = GRanges("chr10", IRanges(21850000,  22080000)),
     Angptl4 = GRanges("chr17", IRanges(33700000,  33760000)),
     Lep     = GRanges("chr6",  IRanges(28970000,  29050000)),
@@ -2300,16 +2375,16 @@ sessionInfo()
 ::: {.cell-output .cell-output-stdout}
 
 ```
-R version 4.6.0 (2026-04-24)
+R version 4.6.2 (2026-10-29)
 Platform: aarch64-apple-darwin23
-Running under: macOS Tahoe 26.5
+Running under: macOS Golden Gate 27.2.1
 
 Matrix products: default
 BLAS:   /Library/Frameworks/R.framework/Versions/4.6/Resources/lib/libRblas.0.dylib 
 LAPACK: /Library/Frameworks/R.framework/Versions/4.6/Resources/lib/libRlapack.dylib;  LAPACK version 3.12.1
 
 locale:
-[1] en_US.UTF-8/en_US.UTF-8/en_US.UTF-8/C/en_US.UTF-8/en_US.UTF-8
+[1] en_US/en_US/en_US/C/en_US/en_US
 
 time zone: America/Detroit
 tzcode source: internal
@@ -2323,12 +2398,12 @@ other attached packages:
  [2] TFBSTools_1.50.0                         
  [3] JASPAR2024_0.99.7                        
  [4] BiocFileCache_3.2.0                      
- [5] dbplyr_2.5.2                             
+ [5] dbplyr_2.6.0                             
  [6] BSgenome.Mmusculus.UCSC.mm10_1.4.3       
  [7] BSgenome_1.80.0                          
  [8] rtracklayer_1.72.0                       
  [9] BiocIO_1.22.0                            
-[10] Biostrings_2.80.0                        
+[10] Biostrings_2.80.1                        
 [11] XVector_0.52.0                           
 [12] org.Mm.eg.db_3.23.0                      
 [13] TxDb.Mmusculus.UCSC.mm10.knownGene_3.10.0
@@ -2357,126 +2432,125 @@ other attached packages:
 loaded via a namespace (and not attached):
   [1] JASPAR2020_0.99.10                      
   [2] RColorBrewer_1.1-3                      
-  [3] rstudioapi_0.18.0                       
-  [4] jsonlite_2.0.0                          
-  [5] tidydr_0.0.6                            
-  [6] magrittr_2.0.5                          
-  [7] ggtangle_0.1.2                          
-  [8] farver_2.1.2                            
-  [9] rmarkdown_2.31                          
- [10] fs_2.1.0                                
- [11] vctrs_0.7.3                             
- [12] memoise_2.0.1                           
- [13] Rsamtools_2.28.0                        
- [14] RCurl_1.98-1.18                         
- [15] ggtree_4.2.0                            
- [16] htmltools_0.5.9                         
- [17] S4Arrays_1.12.0                         
- [18] TxDb.Hsapiens.UCSC.hg19.knownGene_3.22.1
- [19] plotrix_3.8-14                          
- [20] curl_7.1.0                              
- [21] SparseArray_1.12.2                      
- [22] gridGraphics_0.5-1                      
- [23] KernSmooth_2.23-26                      
- [24] htmlwidgets_1.6.4                       
- [25] httr2_1.2.2                             
- [26] plyr_1.8.9                              
- [27] cachem_1.1.0                            
- [28] GenomicAlignments_1.48.0                
- [29] igraph_2.3.1                            
- [30] lifecycle_1.0.5                         
- [31] pkgconfig_2.0.3                         
- [32] Matrix_1.7-5                            
- [33] R6_2.6.1                                
- [34] fastmap_1.2.0                           
- [35] MatrixGenerics_1.24.0                   
- [36] digest_0.6.39                           
- [37] aplot_0.2.9                             
- [38] enrichplot_1.32.0                       
- [39] TFMPvalue_1.0.0                         
- [40] ggnewscale_0.5.2                        
- [41] patchwork_1.3.2                         
- [42] RSQLite_3.53.1                          
- [43] seqLogo_1.78.0                          
- [44] filelock_1.0.3                          
- [45] labeling_0.4.3                          
- [46] timechange_0.4.0                        
- [47] polyclip_1.10-7                         
- [48] abind_1.4-8                             
- [49] compiler_4.6.0                          
- [50] bit64_4.8.2                             
- [51] fontquiver_0.2.1                        
- [52] withr_3.0.2                             
- [53] S7_0.2.2                                
- [54] BiocParallel_1.46.0                     
- [55] DBI_1.3.0                               
- [56] gplots_3.3.0                            
- [57] ggforce_0.5.0                           
- [58] MASS_7.3-65                             
- [59] rappdirs_0.3.4                          
- [60] DelayedArray_0.38.1                     
- [61] rjson_0.2.23                            
- [62] caTools_1.18.3                          
- [63] gtools_3.9.5                            
- [64] tools_4.6.0                             
- [65] otel_0.2.0                              
- [66] scatterpie_0.2.6                        
- [67] ape_5.8-1                               
- [68] glue_1.8.1                              
- [69] restfulr_0.0.16                         
- [70] nlme_3.1-169                            
- [71] GOSemSim_2.38.0                         
- [72] grid_4.6.0                              
- [73] cluster_2.1.8.2                         
- [74] reshape2_1.4.5                          
- [75] gtable_0.3.6                            
- [76] tzdb_0.5.0                              
- [77] hms_1.1.4                               
- [78] pillar_1.11.1                           
- [79] yulab.utils_0.2.4                       
- [80] vroom_1.7.1                             
- [81] tweenr_2.0.3                            
- [82] treeio_1.36.1                           
- [83] lattice_0.22-9                          
- [84] bit_4.6.0                               
- [85] DirichletMultinomial_1.54.0             
- [86] tidyselect_1.2.1                        
- [87] fontLiberation_0.1.0                    
- [88] GO.db_3.23.1                            
- [89] knitr_1.51                              
- [90] fontBitstreamVera_0.1.1                 
- [91] SummarizedExperiment_1.42.0             
- [92] xfun_0.57                               
- [93] matrixStats_1.5.0                       
- [94] stringi_1.8.7                           
- [95] UCSC.utils_1.8.0                        
- [96] lazyeval_0.2.3                          
- [97] ggfun_0.2.0                             
- [98] yaml_2.3.12                             
- [99] boot_1.3-32                             
-[100] evaluate_1.0.5                          
-[101] codetools_0.2-20                        
-[102] cigarillo_1.2.0                         
-[103] gdtools_0.5.1                           
-[104] ggplotify_0.1.3                         
-[105] cli_3.6.6                               
-[106] systemfonts_1.3.2                       
-[107] Rcpp_1.1.1-1.1                          
-[108] GenomeInfoDb_1.48.0                     
-[109] png_0.1-9                               
-[110] XML_3.99-0.23                           
-[111] parallel_4.6.0                          
-[112] blob_1.3.0                              
-[113] DOSE_4.6.0                              
-[114] bitops_1.0-9                            
-[115] pwalign_1.8.0                           
-[116] tidytree_0.4.7                          
-[117] ggiraph_0.9.6                           
-[118] enrichit_0.1.4                          
-[119] scales_1.4.0                            
-[120] crayon_1.5.3                            
-[121] rlang_1.2.0                             
-[122] KEGGREST_1.52.0                         
+  [3] jsonlite_2.0.0                          
+  [4] tidydr_0.0.6                            
+  [5] magrittr_2.0.5                          
+  [6] ggtangle_0.1.2                          
+  [7] farver_2.1.2                            
+  [8] rmarkdown_2.31                          
+  [9] fs_2.1.0                                
+ [10] vctrs_0.7.3                             
+ [11] memoise_2.0.1                           
+ [12] Rsamtools_2.28.0                        
+ [13] RCurl_1.98-1.19                         
+ [14] ggtree_4.2.0                            
+ [15] htmltools_0.5.9                         
+ [16] S4Arrays_1.12.0                         
+ [17] TxDb.Hsapiens.UCSC.hg19.knownGene_3.22.1
+ [18] plotrix_3.8-14                          
+ [19] curl_7.1.0                              
+ [20] SparseArray_1.12.2                      
+ [21] gridGraphics_0.5-1                      
+ [22] KernSmooth_2.23-27                      
+ [23] htmlwidgets_1.6.4                       
+ [24] httr2_1.2.3                             
+ [25] plyr_1.8.9                              
+ [26] cachem_1.1.0                            
+ [27] GenomicAlignments_1.48.0                
+ [28] igraph_2.3.3                            
+ [29] lifecycle_1.0.5                         
+ [30] pkgconfig_2.0.3                         
+ [31] Matrix_1.7-6                            
+ [32] R6_2.6.1                                
+ [33] fastmap_1.2.0                           
+ [34] MatrixGenerics_1.24.0                   
+ [35] digest_0.6.39                           
+ [36] aplot_0.3.0                             
+ [37] enrichplot_1.32.0                       
+ [38] TFMPvalue_1.0.0                         
+ [39] ggnewscale_0.5.2                        
+ [40] patchwork_1.3.2                         
+ [41] RSQLite_3.53.2                          
+ [42] seqLogo_1.78.0                          
+ [43] filelock_1.0.3                          
+ [44] labeling_0.4.3                          
+ [45] timechange_0.4.0                        
+ [46] polyclip_1.10-7                         
+ [47] abind_1.4-8                             
+ [48] compiler_4.6.2                          
+ [49] bit64_4.8.2                             
+ [50] fontquiver_0.2.1                        
+ [51] withr_3.0.3                             
+ [52] S7_0.2.2                                
+ [53] BiocParallel_1.46.0                     
+ [54] DBI_1.3.0                               
+ [55] gplots_3.3.0                            
+ [56] ggforce_0.5.0                           
+ [57] MASS_7.3-66                             
+ [58] rappdirs_0.3.4                          
+ [59] DelayedArray_0.38.2                     
+ [60] rjson_0.2.23                            
+ [61] caTools_1.18.3                          
+ [62] gtools_3.9.5                            
+ [63] tools_4.6.2                             
+ [64] otel_0.2.0                              
+ [65] scatterpie_0.2.6                        
+ [66] ape_5.8-1                               
+ [67] glue_1.8.1                              
+ [68] restfulr_0.0.17                         
+ [69] nlme_3.1-171                            
+ [70] GOSemSim_2.38.0                         
+ [71] grid_4.6.2                              
+ [72] cluster_2.1.8.3                         
+ [73] reshape2_1.4.5                          
+ [74] gtable_0.3.6                            
+ [75] tzdb_0.5.0                              
+ [76] hms_1.1.4                               
+ [77] pillar_1.11.1                           
+ [78] yulab.utils_0.2.4                       
+ [79] vroom_1.7.1                             
+ [80] tweenr_2.0.3                            
+ [81] treeio_1.36.1                           
+ [82] lattice_0.23-1                          
+ [83] bit_4.6.0                               
+ [84] DirichletMultinomial_1.54.0             
+ [85] tidyselect_1.2.1                        
+ [86] fontLiberation_0.1.0                    
+ [87] GO.db_3.23.1                            
+ [88] knitr_1.51                              
+ [89] fontBitstreamVera_0.1.1                 
+ [90] SummarizedExperiment_1.42.0             
+ [91] xfun_0.59                               
+ [92] matrixStats_1.5.0                       
+ [93] stringi_1.8.9                           
+ [94] UCSC.utils_1.8.0                        
+ [95] lazyeval_0.2.3                          
+ [96] ggfun_0.2.0                             
+ [97] yaml_2.3.12                             
+ [98] boot_1.3-32                             
+ [99] evaluate_1.0.5                          
+[100] codetools_0.2-20                        
+[101] cigarillo_1.2.0                         
+[102] gdtools_0.5.1                           
+[103] ggplotify_0.1.3                         
+[104] cli_3.6.6                               
+[105] systemfonts_1.3.2                       
+[106] Rcpp_1.1.1-1.1                          
+[107] GenomeInfoDb_1.48.0                     
+[108] png_0.1-9                               
+[109] XML_3.99-0.23                           
+[110] parallel_4.6.2                          
+[111] blob_1.3.0                              
+[112] DOSE_4.6.0                              
+[113] bitops_1.0-9                            
+[114] pwalign_1.8.0                           
+[115] tidytree_0.4.7                          
+[116] ggiraph_0.9.6                           
+[117] enrichit_0.1.5                          
+[118] scales_1.4.0                            
+[119] crayon_1.5.3                            
+[120] rlang_1.3.0                             
+[121] KEGGREST_1.52.0                         
 ```
 
 

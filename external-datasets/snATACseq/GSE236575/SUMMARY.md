@@ -1,5 +1,26 @@
 # GSE236575 snATAC-seq × TRAP-seq Integration — Results Summary
 
+> ### ⚠️ Three code bugs fixed in `rnaseq-integration.qmd` on 2026-12-14 — re-rendered
+>
+> 1. **Every RNA-seq column was shifted one to the left.** `write.table()` wrote 7 columns
+>    under a 6-name header, so `read_tsv()` put `baseMean` in `log2FoldChange` and glued
+>    `pvalue` and `padj` into one string field, which then compared *lexicographically*.
+>    Anything in this document that used `rna_lfc`/`rna_padj` before that date was wrong.
+> 2. **The ATAC × RNA Fisher test was oriented backwards** — `table()` put `FALSE` first,
+>    so `alternative = "greater"` tested depletion while the heading claimed enrichment.
+>    Corrected, the result is **stronger**: 9.0% of HFD-opened peaks lie near an
+>    HFD-upregulated gene vs 5.5% of other peaks, **OR 1.68, p = 3.2e-27** (was reported
+>    as OR 1.10, p = 1.95e-3 on shifted data in the wrong tail).
+> 3. **The motif-class 2×2 used totals instead of non-hits**, so its "OR" was a ratio of
+>    proportions on nonsense margins.
+>
+> **Still broken, do not cite: the §3 motif-class stratification.** With its table now
+> actually printing, it shows **6,892 of 6,900 HFD-specific peaks with `motif_class = NA`**
+> — the join to the motif scan drops almost everything, leaving classes of n = 5, 2 and 1.
+> The valid composite analysis is §7 (AP-1 + GR, OR 1.28, p 2.3e-8), which reads the motif
+> tables directly and is unaffected.
+
+
 **Dataset:** Hinte et al. 2024 (PMID 39558077). eWAT adipocytes from AdipER-Cre/NuTRAP mice,
 chow diet (CHD) vs high-fat diet (HFD), n=3/group. ATAC-seq (GSE236575) + TRAP-seq (GSE236578).
 **Analysis:** Differential ATAC-seq peaks → motif enrichment → matched TRAP-seq DESeq2 → ATAC×RNA integration.

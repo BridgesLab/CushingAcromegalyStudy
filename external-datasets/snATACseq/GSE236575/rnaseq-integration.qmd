@@ -80,8 +80,16 @@ atac_deseq    <- "results/deseq2/deseq2_results.txt"
 library(readr)
 library(dplyr)
 
-deseq <- read_tsv(deseq_file, show_col_types=FALSE) |>
-  rename(gene = 1)   # col 1 is the row-names field written by write.table; rownames_to_column() inserts integers on tibbles
+# write.table() emitted 7 columns under a 6-name header (the row-names field is unnamed),
+# so read_tsv() silently shifted every column one to the left: log2FoldChange held
+# baseMean, and padj held the pvalue and padj fields glued together as a string, which
+# then compared lexicographically rather than numerically.  Name all seven explicitly.
+# Corrected 2026-12-14; any figure rendered from this document before that date which
+# used rna_lfc or rna_padj was affected.
+deseq <- read_tsv(deseq_file, skip = 1, show_col_types = FALSE,
+                  col_names = c("gene", "baseMean", "log2FoldChange", "lfcSE",
+                                "stat", "pvalue", "padj"))
+stopifnot(is.numeric(deseq$log2FoldChange), is.numeric(deseq$padj))
 
 cat("Total genes tested:", nrow(deseq), "\n")
 cat("HFD-up   (padj<0.05, LFC>0.585):",
@@ -298,8 +306,16 @@ tab <- with(peak_near_hfd_gene,
 cat("Contingency table (ATAC direction × nearest gene HFD-up):\n")
 print(tab)
 
-ft <- fisher.test(tab, alternative="greater")
-cat(sprintf("\nFisher OR=%.2f, p=%.2e\n", ft$estimate, ft$p.value))
+# Orientation matters: table() puts rna_up = FALSE in column 1, so fisher.test() on the
+# table as built returns the odds ratio for the FALSE column and alternative = "greater"
+# then tests DEPLETION of HFD-up genes -- the opposite of the question in the heading.
+# Corrected 2026-12-14: put TRUE first so OR > 1 means enrichment, as intended.
+tab_or <- tab[, c("TRUE", "FALSE")]
+ft <- fisher.test(tab_or, alternative = "greater")
+cat(sprintf("\n%% of HFD-up ATAC peaks near an HFD-up gene: %.1f%%  (other peaks: %.1f%%)\n",
+            100 * tab["HFD_up", "TRUE"] / sum(tab["HFD_up", ]),
+            100 * tab["other", "TRUE"] / sum(tab["other", ])))
+cat(sprintf("Fisher OR=%.2f, p=%.2e\n", ft$estimate, ft$p.value))
 cat(sprintf("95%% CI: [%.2f, %.2f]\n", ft$conf.int[1], ft$conf.int[2]))
 ```
 
@@ -399,8 +415,12 @@ if (file.exists(motif_file)) {
     ) |>
     arrange(desc(pct_near_hfd))
 
-  knitr::kable(strat,
-    caption="HFD-up ATAC peaks: fraction near HFD-upregulated genes, by motif class")
+  # print() needed: a kable in the middle of an if-block is not auto-printed, so this
+  # table never appeared in the rendered document before 2026-12-14.
+  print(knitr::kable(strat,
+    caption="HFD-up ATAC peaks: fraction near HFD-upregulated genes, by motif class"))
+  cat("\nMotif-class composition of HFD-specific peaks:\n")
+  print(table(hfd_peaks_rna$motif_class, useNA = "ifany"))
 
   # Fisher test: each motif class vs GR_only
   gr_only  <- hfd_peaks_rna |> filter(motif_class == "GR_only")
@@ -410,18 +430,21 @@ if (file.exists(motif_file)) {
   fisher_vs_gr <- function(class_label) {
     cl <- hfd_peaks_rna |> filter(motif_class == class_label)
     if (nrow(cl) < 5) return(NULL)
-    tab <- matrix(c(sum(cl$SYMBOL %in% hfd_genes, na.rm=TRUE), nrow(cl),
-                    gr_n_up, gr_n_tot), nrow=2)
+    # Corrected 2026-12-14: the second row held TOTALS, not non-hits, so the statistic
+    # was a ratio of proportions on nonsense margins rather than an odds ratio.
+    cl_up <- sum(cl$SYMBOL %in% hfd_genes, na.rm=TRUE)
+    tab <- matrix(c(cl_up, nrow(cl) - cl_up,
+                    gr_n_up, gr_n_tot - gr_n_up), nrow=2)
     ft  <- fisher.test(tab)
     tibble(motif_class=class_label, n=nrow(cl),
-           pct=round(100*tab[1,1]/nrow(cl),1),
+           pct=round(100*cl_up/nrow(cl),1),
            OR=round(ft$estimate,2), p=signif(ft$p.value,3))
   }
 
   classes <- setdiff(unique(hfd_peaks_rna$motif_class), c("GR_only",NA))
   fisher_res <- bind_rows(lapply(classes, fisher_vs_gr))
-  knitr::kable(fisher_res,
-    caption="Motif class vs GR-only: enrichment near HFD-up genes (Fisher exact)")
+  print(knitr::kable(fisher_res,
+    caption="Motif class vs GR-only: enrichment near HFD-up genes (Fisher exact)"))
 } else {
   cat("Composite motif scan output not found — run ATAC pipeline first.\n")
 }
@@ -768,7 +791,7 @@ hits_df <- bind_rows(hits_list) |>
     dist_to_tss = 28517524L - mm10_pos,
     region = case_when(
       mm10_pos >= 28512524 & mm10_pos <= 28522524 ~ "promoter (+-5 kb)",
-      mm10_pos >= 99946395  & mm10_pos <= 100067558 ~ "gene body",
+      mm10_pos >= 28399094 & mm10_pos <= 28517524 ~ "gene body",
       TRUE                                          ~ "flanking"
     )
   )
@@ -779,10 +802,19 @@ cat("\nHits by TF:\n");     print(sort(table(hits_df$motif_name), decreasing = T
 ```
 
 ```{r fkbp5-motif-plot, fig.width=10, fig.height=4}
-gre_pos <- tibble(
-  label    = c("GRE intron2a", "GRE intron2b", "GRE intron4"),
-  mm10_pos = c(100015000L, 100008000L, 99970000L)
-)
+# The three "known GRE" markers previously drawn here were chr4 coordinates invented for
+# the mis-annotated locus and are dropped rather than relocated by guesswork.  In their
+# place: the peaks at the true locus that actually carry >= 5 GR-class motif hits at
+# p < 1e-4, from scripts/fkbp5-locus-rescan.R.
+gre_src <- "results/fkbp5_locus/fkbp5_locus_peaks.csv"
+gre_pos <- if (file.exists(gre_src)) {
+  readr::read_csv(gre_src, show_col_types = FALSE) |>
+    dplyr::filter(gr >= 5) |>
+    dplyr::mutate(mm10_pos = as.integer((as.numeric(gsub("[^0-9]", "", sub("-.*", "", pos))) +
+                                         as.numeric(gsub("[^0-9]", "", sub(".*-", "", pos)))) / 2),
+                  label = sprintf("%s (%d GR)", peak_id, gr)) |>
+    dplyr::select(label, mm10_pos)
+} else tibble(label = character(), mm10_pos = integer())
 
 hits_plot <- hits_df |>
   filter(region %in% c("promoter (+-5 kb)", "gene body")) |>
