@@ -80,6 +80,58 @@ them (−0.77 to +0.72), but the *difference from shared* is positive in all six
 HFD-specific +0.17. The direction matches the paper's reported global reduction in PPARγ
 binding on HFD, but with one library per diet nothing here is testable.
 
+## AP-1 marks which regions open, not which ones activate
+
+`scripts/04-ap1-vs-activation.R`. AP-1 calls are the same 35 JASPAR 2024 bZIP motifs used
+in section 7 of the integration document (FIMO, 500 bp summit windows), joined to the
+signal table **by overlap**; 61,619/61,619 peaks matched.
+
+**Q1 — AP-1 *is* enriched in HFD-opened chromatin.** 42.5% of HFD-specific peaks carry an
+AP-1 motif against 35.6% of shared: posterior **OR 1.34 [1.27, 1.41]**, width-adjusted
+**1.33 [1.27, 1.40]**, p = 2.9e-28. The control matters: **CHD-specific peaks are flat**
+(35.2%, OR 0.98 [0.87, 1.10], p = 0.74), so this is specific to chromatin that *opens* on
+HFD, not to diet-responsive chromatin in general. This also agrees with the independent
+AME scan (`ame_results/HFD_vs_shared`), where AP-1 family motifs sit at ranks 124–218 with
+adj p 2.4e-111 to 4.5e-55 and TP−FP gaps of 10–13 points — buried under ~120 homeobox and
+other AT-rich motifs with larger raw gaps, but present and strongly significant.
+
+**Q2 — but AP-1 does not predict H3K27ac gain.** Within HFD-specific peaks, 29.7% of
+AP-1-positive peaks gain the mark against 30.0% of AP-1-negative ones: **OR 0.99
+[0.89, 1.10]**, width-adjusted 1.01, p = 0.89; the continuous difference is +0.007 log2
+(p = 0.69). Within shared peaks there is a sliver of signal (4.1% vs 3.7%, OR 1.11,
+p = 0.027; +0.026 log2, p = 1.6e-6) which is significant only because n = 53,397.
+
+**Q3 — and that null is not class-specific.** In a logistic model of P(gained) on
+class × AP-1 with width: class OR **12.04 [11.00, 13.17]**, AP-1 OR 1.11 [1.01, 1.21],
+interaction **0.90 [0.78, 1.03], p = 0.13**. Being HFD-specific is worth twelve-fold;
+carrying an AP-1 motif is worth nothing on top of it.
+
+**Q4 — no dose-response.** Across HFD-specific peaks binned by AP-1 motif count, the
+median log2 gain is flat and so is the gained fraction:
+
+| AP-1 motifs | n | median Δ | % gained | chow → HFD |
+|---|---|---|---|---|
+| 0 | 3,967 | +0.576 | 30.0% | 0.86 → 1.36 |
+| 1 | 765 | +0.580 | 29.2% | 0.87 → 1.35 |
+| 2 | 319 | +0.497 | 27.9% | 0.87 → 1.30 |
+| 3–4 | 254 | +0.667 | 33.5% | 0.85 → 1.44 |
+| 5+ | 1,595 | +0.586 | 29.8% | 0.88 → 1.43 |
+
+Spearman(count, Δ) = +0.003, p = 0.81. The 1,595 peaks carrying five or more AP-1 motifs
+behave exactly like the 3,967 carrying none.
+
+**Reading.** AP-1 content is a property of *which* regions open on HFD; once a region is in
+the HFD-specific class, its chance of acquiring H3K27ac is the same whether it carries five
+AP-1 motifs or none. That is what a pioneer-type opener looks like — AP-1 sets
+accessibility, and something else decides whether the opened element is activated. It is
+also the third independent readout agreeing that the AP-1 + GR composite subset is not
+privileged (no extra acetylation here, no extra paired-gene upregulation in §3 of the
+integration document).
+
+Caveat: at FIMO p < 1e-4 in 500 bp windows the motif is common (35.6% of shared peaks), so
+presence/absence has limited discriminative power; the enrichment is real but modest, and
+the shared-peak table stores presence only, so Q4 is HFD-specific peaks alone.
+
 ## Secondary results
 
 **The AP-1 + GR composite peaks gain no more than the rest of the class.** Of the 1,078
