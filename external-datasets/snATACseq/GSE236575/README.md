@@ -511,9 +511,10 @@ on fixed effects with a Gaussian likelihood from the DESeq2 Wald test.
    - AP-1 lead (Junb vs Fosl2)
    - DMRT family expression status (artifact verification)
    - Coactivator (NCOA1/2/3, MED1) and HSD11B1 expression status
-6. **Fkbp5 AP-1 motif scan** — JASPAR2020 vertebrate PWM scan (746 motifs) across
-   the Fkbp5 locus (chr4:99,936,000–100,078,000 mm10); confirms dense Jun-family
-   occupancy (542 promoter hits; 4,099 Jun-family hits across the locus)
+6. **Fkbp5 AP-1 motif scan** — ⚠️ **RETRACTED**: scanned chr4:99,936,000–100,078,000,
+   which is *Pgm1/Itgb3bp/Ror1*, not Fkbp5 (chr17:28,399,094–28,517,524), at a threshold
+   (85% PWM score ≈ p 4e-4) that returns ~chance-level hit counts with no background.
+   Re-done in `scripts/fkbp5-locus-rescan.R`; see [FKBP5-LOCUS.md](FKBP5-LOCUS.md)
 7. **AP-1 + GR composite peak scan** — classifies every HFD-specific peak and every
    shared (background) peak as AP-1-only / GR-only / both / neither, and tests
    whether the composite AP-1+GR category is enriched in HFD-opened chromatin.
@@ -698,7 +699,8 @@ Significance stars come from the DESeq2 Wald test (padj).
 
 | Locus | Window (mm10) | Key result |
 |-------|--------------|------------|
-| Fkbp5 | chr4:99,900,000–100,100,000 | All peaks CHD > HFD; 2 significant — chromatin silencing in HFD |
+| Fkbp5 | **chr17:28,379,094–28,537,524** | 15/16 peaks close on HFD, 7 significant (LFC −0.67 to −1.16); not AP-1-enriched vs background (OR 2.16, p = 0.20); H3K27ac falls distally but holds at the promoter — see [FKBP5-LOCUS.md](FKBP5-LOCUS.md) |
+| ~~Fkbp5~~ Pgm1 | chr4:99,900,000–100,100,000 | The window previously labelled Fkbp5. Pgm1 promoter and gene-body peaks close on HFD (−0.70, padj 1.9e-5; −0.67, padj 0.019) |
 | Sgk1  | chr10:21,850,000–22,080,000 | 1 HFD-up peak with AP-1+GR motifs (LFC=+1.60) — composite enhancer confirmed |
 | Angptl4 | chr17:33,700,000–33,760,000 | No HFD-up peaks in window — GR enhancer is distal |
 | Lep | chr6:28,970,000–29,050,000 | No significant ATAC changes |

@@ -121,18 +121,33 @@ at HFD-peak TADs too, making the negative H1 result substantially more robust.
 ## Fkbp5 locus — the feedback gene is in the GR-rich compartment
 
 Tested whether the Fkbp5 negative-feedback mechanism has a spatial signature.
-**Fkbp5 sits in a GR-rich TAD** (chr4:99,877,434–100,527,395, 650 kb; 24 measured
-GR ChIP peaks = ~68–71st percentile genome-wide, GR motif ~74–78th pct; GR-rich by
-both callers). That is the GR-competent compartment — the **opposite** side of the
-genome from the HFD AP-1 program (GR-depleted, OR 0.31). The domain is
-**constitutively open** (19 shared peaks; 0 HFD-specific opening, 0 strict
-CHD-specific closing) — so Fkbp5 regulation is *local fine-tuning inside a stable,
-open, GR-rich domain*, not a domain-scale open→closed switch.
 
-The locus does close on HFD but **modestly** (GSE236575 §8a: 13/13 locus peaks
-CHD ≥ HFD; 2 significant but |LFC|≈0.7, below the |LFC|>1 cutoff → they sit in
-"shared"). The transcript falls more than the chromatin (RNA LFC = −1.29, ~2.4×),
-and the dominant closing peak is AP-1-negative — so reduced accessibility is at most
+> **Coordinates corrected 2026-12-14** (`scripts/fkbp5-tad-recheck.R`). This section
+> originally used chr4:99,877,434–100,527,395, which is the *Pgm1/Itgb3bp/Ror1* domain;
+> Fkbp5 is chr17:28,399,094–28,517,524. **The conclusion holds and strengthens.**
+
+**Fkbp5 sits in a GR-rich TAD** — chr17:28,263,056–28,563,055 (300 kb, insulation) or
+chr17:28,213,056–28,588,055 (375 kb, hicexplorer). Measured GR peaks put it at the
+**84th–95th percentile** genome-wide across all three mouse GR sets and both callers
+(eWAT-reproducible 48 peaks / 88.0 pct insulation, 61 / 94.7 pct hicexplorer; eWAT union
+71 / 83.7 and 89 / 91.8; iWAT-reproducible 43 / 85.9 and 53 / 92.8). The chr4 domain
+previously reported sat at only the 70th–76th percentile, so the real locus is *more*
+GR-rich than the mis-annotated one. (The sparse human-dex set puts it at the 35th–39th
+percentile with 0 peaks, but that set has a genome-wide median of 1 peak per TAD and
+cannot rank domains.)
+
+That is the GR-competent compartment — the **opposite** side of the genome from the HFD
+AP-1 program (GR-depleted, OR 0.31). The domain is **constitutively open**: of 25 ATAC
+peaks inside it, 21 are shared and 4 CHD-specific, with **0 HFD-specific opening** — so
+Fkbp5 regulation is *local fine-tuning inside a stable, open, GR-rich domain*, not a
+domain-scale open→closed switch.
+
+The locus does close on HFD (at the true locus, 15/16 peaks CHD ≥ HFD with **7**
+significant, LFC −0.67 to −1.16; see
+[FKBP5-LOCUS.md](../snATACseq/GSE236575/FKBP5-LOCUS.md)) — a stronger closure signal than
+the chr4 window gave, though still mostly below the |LFC| > 1 class cutoff. The transcript falls more than the chromatin (RNA LFC = −1.29, ~2.4×),
+and AP-1 motif content neither exceeds background nor tracks closure at the locus
+(OR 2.16, p = 0.20; Spearman rho = −0.11) — so reduced accessibility is at most
 a *partial* contributor; the bulk of the suppression looks transcriptional/repressor-
 driven. **Verdict:** the user's "open on NCD → closed on HFD at the Fkbp5 TAD"
 premise is spatially supported and directionally correct as a *contributing* layer

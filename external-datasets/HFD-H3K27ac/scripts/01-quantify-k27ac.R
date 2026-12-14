@@ -31,8 +31,11 @@ stopifnot(all(file.exists(samples$path)))
 # --- ATAC classes (mm10, GSE236575) ---------------------------------------
 ad <- "../snATACseq/GSE236575/results/deseq2"
 rbed <- function(f) {
+  # NOTE: these .bed files carry the same 1-based starts as deseq2_results.txt
+  # (verified against the peak table) -- do NOT apply a 0-based BED correction, or the
+  # coordinates stop joining to the DESeq2 results.
   d <- read.table(file.path(ad, f))
-  GRanges(d$V1, IRanges(d$V2 + 1, d$V3))     # BED is 0-based half-open
+  GRanges(d$V1, IRanges(d$V2, d$V3))
 }
 atac <- list(HFD_specific = rbed("HFD_specific_peaks.bed"),
              CHD_specific = rbed("CHD_specific_peaks.bed"),

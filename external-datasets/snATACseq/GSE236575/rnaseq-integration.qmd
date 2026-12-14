@@ -443,7 +443,7 @@ Track ranges below are for mm10.  Visualisation uses pyGenomeTracks or IGV.
 loci <- tribble(
   ~gene,    ~chr,   ~start,     ~end,
   "Hsd11b1","chr1",  4819895,    4920000,
-  "Fkbp5",  "chr4",  99948700,  100065000,
+  "Fkbp5",  "chr17", 28399094,   28517524,
   "Vdr",    "chr15", 97844000,   97908000,
   "Junb",   "chr8",  84786000,   84800000,
   "Fosl2",  "chr5",  32356000,   32400000
@@ -565,15 +565,22 @@ two mechanisms (AP-1 chromatin remodelling + Fkbp5-mediated GR de-repression)
 collapse into one Junb-led cascade: HFD to Junb up to AP-1 chromatin opening at
 GR cooperative sites AND Fkbp5 down to constitutive GR nuclear activity.
 
-Fkbp5 is on the **minus strand**, chr4:99,946,395-100,067,558 (mm10).
-TSS approx chr4:100,067,500. Known GREs reside in introns 2 and 4.
+Fkbp5 is on the **minus strand**, chr17:28,399,094-28,517,524 (mm10), TSS approx
+chr17:28,517,524. Known GREs reside in introns 2 and 4.
+
+> **Corrected 2026-12-14.** This section previously scanned chr4:99,936,000-100,078,000,
+> which is *Pgm1/Itgb3bp/Ror1*, not Fkbp5. The coordinates below are fixed, but the
+> motif scan here still uses `min.score = "85%"` with no background set, which is
+> ~chance-level (p ~ 4e-4 per PWM). **Use `scripts/fkbp5-locus-rescan.R` and
+> [FKBP5-LOCUS.md](FKBP5-LOCUS.md) for the thresholded, background-controlled result;**
+> treat any verdict rendered from this section as superseded. Not yet re-rendered.
 
 ### 6.1 ATAC-seq peaks at the Fkbp5 locus
 
 ```{r fkbp5-atac}
-fkbp5_chr   <- "chr4"
-fkbp5_start <- 99936000L
-fkbp5_end   <- 100078000L
+fkbp5_chr   <- "chr17"          # corrected 2026-12-14: chr4:99.9-100.08 Mb is Pgm1
+fkbp5_start <- 28379094L        # Fkbp5 chr17:28,399,094-28,517,524 (Entrez 14229) +-20 kb
+fkbp5_end   <- 28537524L
 
 fkbp5_peaks <- atac_rna |>
   filter(chr == fkbp5_chr,
@@ -640,7 +647,7 @@ locus_counts <- function(chr_in, s, e) {
            peak_label = sprintf("%.1f kb", mid_kb))
 }
 
-fkbp5_cts <- locus_counts("chr4", 99900000, 100100000) |>
+fkbp5_cts <- locus_counts("chr17", 28379094, 28537524) |>
   mutate(condition = factor(condition, levels = c("CHD", "HFD")),
          peak_label = fct_reorder(peak_label, mid_kb))
 
@@ -669,12 +676,15 @@ ggplot(fkbp5_cts, aes(x = peak_label, y = mean_cnt, fill = condition)) +
         legend.position = "top")
 ```
 
-> **Interpretation:** Every peak across the 200-kb Fkbp5 locus shows CHD ≥ HFD
+> **Interpretation (rewritten for chr17; re-render pending):** 15 of 16 peaks across the
+> Fkbp5 locus show CHD ≥ HFD
 > signal — chromatin is systematically more accessible in chow-diet adipocytes.
-> Two peaks are formally significant (padj < 0.05): chr4:99,929,264 (upstream
-> regulatory region) and chr4:99,968,583 (gene body). This is the chromatin
-> correlate of the Fkbp5 downregulation seen in TRAP-seq (LFC = −1.29,
-> padj = 0.010) and supports AP-1-mediated silencing at this locus in HFD.
+> Seven peaks are formally significant (padj < 0.05), LFC −0.67 to −1.16, and the four
+> CHD-specific peaks among them (−70 to −102 kb from the TSS) are the hardest closers.
+> This is the chromatin correlate of the Fkbp5 downregulation seen in TRAP-seq
+> (LFC = −1.29, padj = 0.010). It does **not** by itself implicate AP-1: at the true locus
+> AP-1 motif content is not enriched over background and does not track closure
+> (see [FKBP5-LOCUS.md](FKBP5-LOCUS.md)).
 
 ### 6.2 AP-1 motif scan
 
@@ -729,7 +739,7 @@ ap1_motifs <- pfm_list_all[
 ]
 cat(sprintf("AP-1 family motifs selected: %d\n", length(ap1_motifs)))
 
-scan_gr  <- GRanges("chr4", IRanges(fkbp5_start, fkbp5_end))
+scan_gr  <- GRanges(fkbp5_chr, IRanges(fkbp5_start, fkbp5_end))
 scan_seq <- getSeq(BSgenome.Mmusculus.UCSC.mm10, scan_gr)
 names(scan_seq) <- "Fkbp5_locus"
 
@@ -755,9 +765,9 @@ hits_list <- lapply(names(pwm_list), function(id) {
 hits_df <- bind_rows(hits_list) |>
   mutate(
     mm10_pos    = fkbp5_start + start - 1L,
-    dist_to_tss = 100067500L - mm10_pos,
+    dist_to_tss = 28517524L - mm10_pos,
     region = case_when(
-      mm10_pos >= 100062500 & mm10_pos <= 100072500 ~ "promoter (+-5 kb)",
+      mm10_pos >= 28512524 & mm10_pos <= 28522524 ~ "promoter (+-5 kb)",
       mm10_pos >= 99946395  & mm10_pos <= 100067558 ~ "gene body",
       TRUE                                          ~ "flanking"
     )
@@ -786,15 +796,15 @@ hits_plot <- hits_df |>
 
 ggplot() +
   annotate("rect",
-           xmin = 99946395, xmax = 100067558, ymin = -0.4, ymax = 0.4,
+           xmin = 28399094, xmax = 28517524, ymin = -0.4, ymax = 0.4,
            fill = "grey85", alpha = 0.5) +
-  annotate("text", x = 100006000, y = 0.55,
+  annotate("text", x = 28458000, y = 0.55,
            label = "Fkbp5 gene body", size = 3, color = "grey40") +
   annotate("segment",
-           x = 100067500, xend = 100062000, y = 0, yend = 0,
+           x = 28517524, xend = 28512000, y = 0, yend = 0,
            arrow = arrow(length = unit(0.15, "cm")),
            color = "black", linewidth = 0.8) +
-  annotate("text", x = 100068500, y = 0.15, label = "TSS", size = 3) +
+  annotate("text", x = 28518500, y = 0.15, label = "TSS", size = 3) +
   geom_vline(data = gre_pos,
              aes(xintercept = mm10_pos),
              lty = 2, color = "#e377c2", linewidth = 0.7) +
@@ -814,8 +824,8 @@ ggplot() +
     labels = function(x) sprintf("%.2f Mb", x / 1e6),
     limits = c(fkbp5_start, fkbp5_end)
   ) +
-  labs(x = "chr4 (mm10)", y = NULL,
-       title = "AP-1 motif hits at the Fkbp5 locus (JASPAR 2024, >=85% score)",
+  labs(x = "chr17 (mm10)", y = NULL,
+       title = "AP-1 motif hits at the Fkbp5 locus (JASPAR 2024, >=85% score -- uncontrolled; see FKBP5-LOCUS.md)",
        subtitle = "Pink dashed = known GRE positions; rug = AP-1 motif hit") +
   theme_classic(base_size = 11) +
   theme(axis.text.y = element_blank(), axis.ticks.y = element_blank(),
@@ -869,7 +879,7 @@ knitr::kable(ca_result,
 
 cat("\nPeak Browser URL for manual inspection:\n")
 cat(sprintf(
-  "https://chip-atlas.dbcls.jp/peakBrowser/?assemblyId=mm10&factor=JunB&chr=chr4&start=%d&end=%d\n",
+  "https://chip-atlas.dbcls.jp/peakBrowser/?assemblyId=mm10&factor=JunB&chr=chr17&start=%d&end=%d\n",
   fkbp5_start, fkbp5_end
 ))
 ```
@@ -1418,7 +1428,7 @@ if (length(bw_atac) == 6 && length(bw_rna) == 6) {
 
   # Loci to visualise
   loci_bw <- list(
-    Fkbp5   = GRanges("chr4",  IRanges(99900000, 100100000)),
+    Fkbp5   = GRanges("chr17", IRanges(28379094,  28537524)),
     Sgk1    = GRanges("chr10", IRanges(21850000,  22080000)),
     Angptl4 = GRanges("chr17", IRanges(33700000,  33760000)),
     Lep     = GRanges("chr6",  IRanges(28970000,  29050000)),

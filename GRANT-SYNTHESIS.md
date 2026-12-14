@@ -19,7 +19,7 @@ Evidence, in order of strength:
 |---|---|---|
 | `Fkbp5` falls in HFD adipocytes | our TRAP-seq (GSE236578) | LFC −1.29, padj 0.0098 |
 | and in an independent HFD adipose dataset, both sexes, never up | GSE317086, purity-adjusted | −0.71 (F −0.82, M −0.65) |
-| `Fkbp5` locus chromatin closes on HFD | our ATAC (GSE236575) | all 13 locus peaks CHD ≥ HFD; dominant peak padj 1.9e-5 |
+| `Fkbp5` locus chromatin closes on HFD | our ATAC (GSE236575) | 15/16 locus peaks CHD ≥ HFD, **7 significant**, LFC −0.67 to −1.16 (chr17:28.40–28.52 Mb; corrected 2026-12-14) |
 | receptor abundance unchanged | our TRAP-seq | `Nr3c1` −0.30, ns |
 | not local ligand regeneration | our TRAP-seq | `Hsd11b1` −0.93, p 0.021 (down) |
 | canonical GR output rises | our TRAP-seq | `Cdkn1a` +4.14, `Lep` +2.01, `Angptl4` +1.95, `Sgk1` +1.77, `Dusp1` +1.13 |
@@ -153,6 +153,8 @@ The core aim, and the one with the best preliminary data.
 **Claim:**
 - `Fkbp5` down on HFD in adipocytes, two independent datasets, same direction, both sexes
 - locus-level chromatin closure at `Fkbp5`, so the transcript change is a cis regulatory event
+  — and the losing elements are distal: the promoter-proximal peak holds its H3K27ac while
+  enhancers at −70 to −105 kb close and deacetylate (GSE153120)
 - receptor abundance and local ligand regeneration unchanged, so the change is brake-specific
 - augmented agonist response after HFD (our dex data)
 - chronic ligand excess is a **distinct, desensitised** state (GSE153934)

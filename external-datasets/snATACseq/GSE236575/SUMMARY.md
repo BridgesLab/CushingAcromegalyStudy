@@ -86,63 +86,35 @@ The odds ratio is statistically significant but essentially null in effect size 
 
 ---
 
-## 6. AP-1 motif scan at the Fkbp5 locus
+## 6. AP-1 motif scan at the Fkbp5 locus — ⚠️ RETRACTED (2026-12-14)
 
-**Hypothesis tested:** Is Fkbp5 a direct Junb-repressed target? If Jun-family AP-1 motifs are present at the Fkbp5 promoter and Junb ChIP signal is detectable there, the two mechanisms (AP-1 chromatin remodelling + Fkbp5-mediated GR de-repression) collapse into a single Junb-led cascade.
+**This section analysed the wrong locus at an uncontrolled threshold. Its verdict is
+withdrawn. See [FKBP5-LOCUS.md](FKBP5-LOCUS.md) for the re-done analysis.**
 
-**Locus:** chr4:99,936,000–100,078,000 (mm10). Fkbp5 minus strand, TSS ≈ chr4:100,067,500. Known GREs in introns 2 and 4.
-**Motif database:** JASPAR2020 CORE vertebrates (746 motifs total; 45 AP-1 family motifs matched by name pattern).
+Two independent errors:
 
-### 6a. Motif scan results (≥85% PWM score threshold)
+1. **Wrong coordinates.** The scanned window, chr4:99,936,000-100,078,000, is *Pgm1 /
+   Itgb3bp / Ror1* in mm10. **Fkbp5 is chr17:28,399,094-28,517,524** (Entrez 14229).
+2. **No background, permissive threshold.** `min.score = "85%"` over 45 name-matched PWMs
+   is p = 4.9e-5 to 1.3e-3 (median 4.1e-4). Scanning 142 kb with 45 such PWMs yields
+   ~5,200 hits by chance; the 6,635 reported below is ~1.3x chance. The result would
+   have replicated on any 142 kb of mouse genome.
 
-| Region | AP-1 hits |
-|--------|----------:|
-| Promoter (±5 kb of TSS) | 542 |
-| Gene body | 5,325 |
-| Flanking | 768 |
-| **Total** | **6,635** |
+**Withdrawn claim:** "Jun-family AP-1 motifs are densely present in the Fkbp5 promoter and
+gene body (542 promoter hits; 4,099 Jun-family hits)" and the cascade it supported,
+**HFD -> Junb up -> AP-1 binding at Fkbp5 -> Fkbp5 down**. There is no motif evidence that
+Junb acts directly at Fkbp5.
 
-**Jun-family hits in promoter + gene body: 4,099** — confirming dense occupancy of canonical bZIP/AP-1 motifs throughout the locus.
+**What replaces it** (`scripts/fkbp5-locus-rescan.R`, canonical AP-1 PWMs at p < 1e-4,
+500 randomly sampled shared peaks as background): at the true locus, 15 of 16 ATAC peaks
+close on HFD and 7 reach padj < 0.05 (LFC -0.67 to -1.16) -- a stronger closure signal
+than the chr4 window gave. But the locus is **not** significantly AP-1-enriched (11/16 vs
+252/500 background, Fisher OR 2.16 [0.68, 8.06], p = 0.20) and AP-1 content does not track
+closure (Spearman rho = -0.11, p = 0.68). GSE153120 H3K27ac falls across the locus while
+the promoter-proximal peak holds its mark, so the silencing looks enhancer-level.
 
-**Top motifs by total hit count (selected):**
-
-| Motif | Hits | Family |
-|-------|-----:|--------|
-| JUND(var.2) | 481 | Jun |
-| FOSL2 | 446 | Fos |
-| JUN | 402 | Jun |
-| FOSL2::JUND | 351 | Fos·Jun heterodimer |
-| JUN(var.2) | 340 | Jun |
-| FOSB::JUNB | 313 | Fos·Jun heterodimer |
-| FOSL1::JUND | 303 | Fos·Jun heterodimer |
-| Atf1 | 301 | ATF/CREB |
-| FOS | 258 | Fos |
-| FOS::JUN | 256 | Fos·Jun heterodimer |
-| ATF3 | 133 | ATF |
-| BATF | 151 | BATF |
-| **JUNB** | **97** | **Jun** |
-| JUN::JUNB(var.2) | 32 | Jun heterodimer |
-
-The highest-scoring individual hit in the gene body is **ATF4** (score 18.1 at chr4:99,990,453), followed by MAFF and ATF7. The **JUN::JUNB(var.2)** dimer motif appears in the gene body at chr4:99,982,435 (score 17.1) — within ~85 kb of the TSS. **JUNB** itself contributes 97 hits distributed across the locus.
-
-### 6b. ChIP-Atlas query
-
-ChIP-Atlas API returned **HTTP 403** (access restricted). Manual inspection URL:
-`https://chip-atlas.dbcls.jp/peakBrowser/?assemblyId=mm10&factor=JunB&chr=chr4&start=99936000&end=100078000`
-
-### 6c. Verdict — POSITIVE
-
-**Jun-family AP-1 motifs are densely present in the Fkbp5 promoter and gene body** (542 promoter hits; 4,099 Jun-family hits across promoter + body). This supports the unified cascade model:
-
-> **HFD → Junb↑ → AP-1 binding at Fkbp5 → Fkbp5↓ → FKBP51 loss → constitutive GR nuclear entry → Sgk1/Angptl4/Lep↑**
-
-The motif evidence is consistent with Junb acting as a transcriptional repressor at Fkbp5 (directly or via a co-repressor complex), while simultaneously opening chromatin at AP-1/GR composite elements genome-wide. The two mechanisms previously framed as independent are likely the same pathway at different steps.
-
-**Key caveat:** Motif presence ≠ binding. Validation requires:
-1. Junb CUT&RUN or ChIP-seq in HFD vs CHD eWAT adipocytes at the Fkbp5 locus
-2. Manual ChIP-Atlas inspection (API blocked; use browser URL above) or ENCODE Junb ChIP-seq in adipocyte-relevant cell lines
-
----
+The TRAP-seq finding that Fkbp5 falls on HFD (LFC = -1.29, padj = 0.010) is symbol-keyed
+and is unaffected by this error.
 
 ## 7. Proposed experimental strategies
 
