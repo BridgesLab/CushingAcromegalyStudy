@@ -80,6 +80,67 @@ them (−0.77 to +0.72), but the *difference from shared* is positive in all six
 HFD-specific +0.17. The direction matches the paper's reported global reduction in PPARγ
 binding on HFD, but with one library per diet nothing here is testable.
 
+## The chain breaks at the gene: the mark predicts output, the motif does not
+
+`scripts/05-dr1-genes-and-ctcf.R`.
+
+**DR1 does not predict gene upregulation.** Among HFD-specific peaks, 8.9% of DR1-positive
+peaks sit near an HFD-upregulated TRAP-seq gene against 9.5% of DR1-negative ones:
+posterior OR **0.92 [0.73, 1.17]**, width-adjusted 0.92, p = 0.50. Restricting to the nine
+DR1 motifs that reached significance in the activation screen gives 0.98. AP-1 1.05, GR
+0.85 — so DR1 joins every other motif class in failing this test, exactly as the repaired
+§3 of the integration document found.
+
+**But the H3K27ac mark itself does predict it**, which no motif class has:
+
+| | n | % near an HFD-up gene |
+|---|---|---|
+| DR1− / K27ac gained | 264 | 13.6% |
+| DR1+ / K27ac gained | 1,797 | 11.8% |
+| DR1− / no gain | 700 | 8.0% |
+| DR1+ / no gain | 4,139 | 7.6% |
+
+Logistic with width: gained **OR 1.76 [1.13, 2.75], p = 0.013**; DR1 0.95, p = 0.71;
+interaction 0.90, p = 0.66. Continuously, nearest-gene RNA log2FC is **+0.252 (p = 4.0e-7)**
+for gained peaks and +0.064 (p = 0.32) for DR1. So the ordering is motif → mark → gene with
+the motif step informative about the mark and uninformative about the gene: measured
+acetylation carries information that its sequence predictor does not.
+
+One reason the broad DR1 family tests weakly: it is present in **86%** of HFD-specific peaks
+(5,936/6,900), so it cannot discriminate much. The nine-motif set is the sharper instrument
+and still gives nothing.
+
+**AP-1 × DR1, the sequential model.** If AP-1 opens and DR1 then activates, AP-1 should
+help only where DR1 is present. Directionally it does — AP-1+/DR1− is the *least* activated
+cell (25.1% gained) and AP-1+/DR1+ the most (30.4%) — but the interaction is
+**OR 1.25 [0.91, 1.72], p = 0.17** with only 390 peaks in the AP-1+/DR1− cell. Suggestive,
+underpowered, not evidence.
+
+## CTCF: the prediction holds at the motif level, but this is not a TAD measurement
+
+CTCF motifs are depleted in the activated subset (script 04 volcano). That is a contrast
+between two sets of peaks in the same animals and cannot by itself mean CTCF binding or TAD
+structure changes. The structural reading does make a separate testable prediction, though
+— that HFD should preferentially close CTCF-motif chromatin — and that prediction holds:
+
+- **CHD-specific peaks (those that close on HFD) are CTCF-motif-rich**: 58.1% vs 41.9% of
+  HFD-specific peaks, posterior **OR 1.92 [1.71, 2.17]**, width-adjusted **2.00**,
+  p = 3.2e-28.
+- Within HFD-specific peaks, CTCF-positive ones **open less** (median ATAC log2FC 1.55 vs
+  1.64, p = 4.0e-10) and **acetylate less** (median Δ 0.527 vs 0.618, p = 3.2e-6; 27.5% vs
+  31.6% gained).
+
+So CTCF-motif chromatin is consistently on the losing side of HFD remodelling on every
+axis measured. Two limits before this becomes a TAD claim:
+
+1. **No shared-peak background.** Only the two diet-specific classes have a full motif
+   scan, so the 58.1% vs 41.9% contrast cannot say whether CHD-specific peaks are
+   CTCF-enriched or HFD-specific peaks CTCF-depleted relative to constitutive chromatin.
+   Running FIMO for CTCF over the 53,397 shared peaks would settle it and is cheap.
+2. **Nothing here measures CTCF occupancy or TAD boundaries.** These are motif counts in
+   ATAC peaks. The claim needs CTCF ChIP or Hi-C in chow versus HFD adipocytes; the
+   project's Hi-C (GSE95533) is 3T3-L1 differentiation, not diet, so it cannot serve.
+
 ## What *does* mark the activated subset: nuclear-receptor DR1 elements
 
 `k27ac-motif-anatomy.qmd` (rendered HTML alongside) visualises every comparison in this
