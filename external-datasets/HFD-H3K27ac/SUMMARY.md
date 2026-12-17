@@ -116,7 +116,7 @@ cell (25.1% gained) and AP-1+/DR1+ the most (30.4%) — but the interaction is
 **OR 1.25 [0.91, 1.72], p = 0.17** with only 390 peaks in the AP-1+/DR1− cell. Suggestive,
 underpowered, not evidence.
 
-## CTCF: the prediction holds at the motif level, but this is not a TAD measurement
+## CTCF: the prediction does NOT hold once the background is anchored
 
 CTCF motifs are depleted in the activated subset (script 04 volcano). That is a contrast
 between two sets of peaks in the same animals and cannot by itself mean CTCF binding or TAD
@@ -130,16 +130,41 @@ structure changes. The structural reading does make a separate testable predicti
   1.64, p = 4.0e-10) and **acetylate less** (median Δ 0.527 vs 0.618, p = 3.2e-6; 27.5% vs
   31.6% gained).
 
-So CTCF-motif chromatin is consistently on the losing side of HFD remodelling on every
-axis measured. Two limits before this becomes a TAD claim:
+**That contrast was unanchored, and anchoring it flips the reading.**
+`scripts/06-ctcf-shared-scan.R` scans all three classes with one FIMO command on identical
+500 bp windows (JASPAR 2024, p < 1e-4), including the 53,397 shared peaks that had no CTCF
+calls. The HFD-specific result reproduces the pipeline's own scan at **100% concordance**
+(37.4% positive both ways), so the method is identical and only the background is new:
 
-1. **No shared-peak background.** Only the two diet-specific classes have a full motif
-   scan, so the 58.1% vs 41.9% contrast cannot say whether CHD-specific peaks are
-   CTCF-enriched or HFD-specific peaks CTCF-depleted relative to constitutive chromatin.
-   Running FIMO for CTCF over the 53,397 shared peaks would settle it and is cheap.
-2. **Nothing here measures CTCF occupancy or TAD boundaries.** These are motif counts in
-   ATAC peaks. The claim needs CTCF ChIP or Hi-C in chow versus HFD adipocytes; the
-   project's Hi-C (GSE95533) is 3T3-L1 differentiation, not diet, so it cannot serve.
+| class | n | % CTCF+ | posterior OR vs shared | width-adjusted | p |
+|---|---|---|---|---|---|
+| shared | 53,397 | **55.4** | — | — | — |
+| CHD-specific (closes on HFD) | 1,322 | 51.9 | **0.87** [0.78, 0.97] | 0.89 | 0.032 |
+| HFD-specific (opens on HFD) | 6,900 | 37.4 | **0.48** [0.46, 0.51] | 0.46 | 4.3e-186 |
+
+CTCF motifs are **depleted in both diet-responsive classes**, overwhelmingly so in the
+opening one. The 58.1% vs 41.9% contrast in the previous section was driven almost entirely
+by HFD-specific peaks being CTCF-poor, not by CHD-specific peaks being CTCF-rich — and
+CHD-specific peaks are, if anything, slightly *below* the constitutive background too.
+
+So the "HFD closes CTCF-anchored chromatin" prediction fails. The picture that replaces it
+is the opposite and is unsurprising in hindsight: **CTCF-motif chromatin is constitutive.**
+It sits in the shared class, it does not move with diet in either direction, and
+diet-responsive remodelling happens at CTCF-poor regions. Structural sites stable,
+regulatory sites moving.
+
+Two notes on what remains true. The within-class result from script 04 is a separate
+contrast and stands: among HFD-specific peaks, CTCF-positive ones still open less (ATAC
+log2FC 1.55 vs 1.64) and acetylate less (median Δ 0.527 vs 0.618, p = 3.2e-6) — consistent
+with CTCF sites simply not being enhancers. And nothing in any of this measures CTCF
+occupancy or TAD boundaries; it is motif content in ATAC peaks. A TAD claim in either
+direction needs CTCF ChIP or Hi-C in chow versus HFD adipocytes, and the project's Hi-C
+(GSE95533) is 3T3-L1 differentiation, not diet, so it cannot serve.
+
+**Correction to script 05:** its `^CTCF` regex pooled CTCFL (MA1102.3, BORIS — a testis
+paralogue with a similar motif) in with the three true CTCF matrices, inflating both class
+percentages (41.9% and 58.1% rather than 37.4% and 51.9%). Script 06 keeps them apart; its
+numbers supersede.
 
 ## What *does* mark the activated subset: nuclear-receptor DR1 elements
 
