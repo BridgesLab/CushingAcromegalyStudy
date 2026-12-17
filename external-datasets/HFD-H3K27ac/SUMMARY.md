@@ -80,6 +80,44 @@ them (−0.77 to +0.72), but the *difference from shared* is positive in all six
 HFD-specific +0.17. The direction matches the paper's reported global reduction in PPARγ
 binding on HFD, but with one library per diet nothing here is testable.
 
+## What *does* mark the activated subset: nuclear-receptor DR1 elements
+
+`k27ac-motif-anatomy.qmd` (rendered HTML alongside) visualises every comparison in this
+write-up and then screens all 775 scanned motifs for presence in activated
+(Δ ≥ 1, n = 2,061) versus non-activated (n = 4,839) HFD-specific peaks.
+
+**16 motifs reach BH < 0.05, and they fall into two coherent groups.** Enriched in the
+activated subset: PPARA::RXRA (OR 1.36), NR2F1 (1.33), Rxra (1.31), HNF4A (1.30), Nr2f6
+(1.28), Pparg::Rxra (1.26), THRB (1.26), RXRG (1.26), RXRB (1.25), NKX2-4 (1.37) — i.e.
+**nuclear-receptor direct-repeat (DR1) elements**. Depleted: three independent **CTCF**
+matrices (0.70, 0.76, 0.78), NFIC (0.77), MAF (0.71), NKX6-3 (0.64). AP-1 and GR are
+nowhere near significance in this contrast.
+
+The DR1 rows are **one family result, not ten independent ones** — PPARA::RXRA, Pparg::Rxra,
+Rxra, RXRB and RXRG recognise near-identical sequence — and the effect sizes are modest.
+What makes it more than a motif-redundancy artefact is that **measured PPARγ occupancy from
+the same series agrees**: at HFD-specific peaks, PPARγ signal is 1.11 at activated vs 0.90
+at non-activated peaks on HFD (Wilcoxon p = 2.4e-57), against 0.90 vs 0.85 in chow
+(p = 4.8e-5). Motif content and an orthogonal ChIP measurement point the same way.
+
+Two things this does and does not support:
+
+- It **separates activated from non-activated peaks inside a single ATAC class**. All 6,900
+  of these regions opened on HFD; DR1 content distinguishes the third that get acetylated,
+  while AP-1 content distinguishes the class from shared chromatin and says nothing about
+  activation. Two motif families, two different jobs, same peak set.
+- It sits in **tension with the source paper**, which reports globally *reduced* PPARγ
+  binding in HFD adipocytes. Global loss with local retention at the newly activated subset
+  is a sharper and testable claim: replicated differential PPARγ ChIP should show gain at
+  these peaks against a falling genome-wide background.
+- It does **not** name PPARγ as the activator. DR1 is read by PPAR, RXR, COUP-TF, HNF4 and
+  THR alike and this analysis cannot separate them. Nor does it revive a GC-centred
+  reading — the GR motif is flat in both contrasts.
+
+Caveat specific to the cross-contrast scatter in the qmd: the opening axis is taken from
+the pre-existing AME run, which reports only motifs passing its own threshold, so that axis
+is significance-selected and almost entirely positive. Read it vertically.
+
 ## AP-1 marks which regions open, not which ones activate
 
 `scripts/04-ap1-vs-activation.R`. AP-1 calls are the same 35 JASPAR 2024 bZIP motifs used
