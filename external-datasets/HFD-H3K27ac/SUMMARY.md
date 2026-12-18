@@ -10,6 +10,30 @@ classes rather than accessibility artefacts.
 
 Run: 2026-12-14, branch `adipocyte-scRNAseq`.
 
+## Where this stands
+
+The dataset validates the HFD-specific ATAC class as genuinely gained enhancers, and then
+separates three things that are easy to run together:
+
+| question | answer | strength |
+|---|---|---|
+| Do HFD-specific peaks gain H3K27ac? | Yes — the defining result | OR 10.6, width-adj 11.6 |
+| Does AP-1 mark which regions open? | Yes, and specifically (CHD-specific flat) | OR 1.33, p 2.9e-28 |
+| Does AP-1 mark which opened regions activate? | **No** | OR 0.99, no dose-response |
+| What does mark the activated subset? | Nuclear-receptor DR1; measured PPARγ agrees | OR 1.25–1.37; PPARγ p 2.4e-57 |
+| Does any motif class predict gene upregulation? | **No**, DR1 included | DR1 OR 0.92, AP-1 1.05, GR 0.85 |
+| Does the H3K27ac mark predict it? | **Yes** — the only thing that does | OR 1.76, RNA log2FC +0.252 |
+| Is GR motif content notable anywhere here? | No, in any contrast | 1.10 opening, 1.01 activation |
+| Is CTCF chromatin diet-responsive? | No — constitutive, depleted in both classes | 0.48 HFD, 0.87 CHD vs shared |
+
+So the working picture is **AP-1 opens → DR1/PPARγ-flavoured elements acetylate → the mark,
+not the motif, tracks transcription**, on a CTCF-poor background that does not itself move.
+The AP-1 → PPARγ *ordering* is untested: the interaction that would show it is
+OR 1.25 [0.91, 1.72], p = 0.17. GSE153120 has no glucocorticoid arm, so none of this
+speaks to GC responsiveness — that is what the ±agonist design is for.
+
+Sections below run in the order the argument builds, not the order the work was done.
+
 ## Datasets
 
 | | GSE236575 (Hinte 2024) | GSE153120 (Roh 2020, PMID 32992037) |
@@ -79,6 +103,96 @@ them (−0.77 to +0.72), but the *difference from shared* is positive in all six
 **PPARγ (n = 1 per diet, exploratory).** Median Δ: shared −0.11, CHD-specific −0.38,
 HFD-specific +0.17. The direction matches the paper's reported global reduction in PPARγ
 binding on HFD, but with one library per diet nothing here is testable.
+
+## AP-1 marks which regions open, not which ones activate
+
+`scripts/04-ap1-vs-activation.R`. AP-1 calls are the same 35 JASPAR 2024 bZIP motifs used
+in section 7 of the integration document (FIMO, 500 bp summit windows), joined to the
+signal table **by overlap**; 61,619/61,619 peaks matched.
+
+**Q1 — AP-1 *is* enriched in HFD-opened chromatin.** 42.5% of HFD-specific peaks carry an
+AP-1 motif against 35.6% of shared: posterior **OR 1.34 [1.27, 1.41]**, width-adjusted
+**1.33 [1.27, 1.40]**, p = 2.9e-28. The control matters: **CHD-specific peaks are flat**
+(35.2%, OR 0.98 [0.87, 1.10], p = 0.74), so this is specific to chromatin that *opens* on
+HFD, not to diet-responsive chromatin in general. This also agrees with the independent
+AME scan (`ame_results/HFD_vs_shared`), where AP-1 family motifs sit at ranks 124–218 with
+adj p 2.4e-111 to 4.5e-55 and TP−FP gaps of 10–13 points — buried under ~120 homeobox and
+other AT-rich motifs with larger raw gaps, but present and strongly significant.
+
+**Q2 — but AP-1 does not predict H3K27ac gain.** Within HFD-specific peaks, 29.7% of
+AP-1-positive peaks gain the mark against 30.0% of AP-1-negative ones: **OR 0.99
+[0.89, 1.10]**, width-adjusted 1.01, p = 0.89; the continuous difference is +0.007 log2
+(p = 0.69). Within shared peaks there is a sliver of signal (4.1% vs 3.7%, OR 1.11,
+p = 0.027; +0.026 log2, p = 1.6e-6) which is significant only because n = 53,397.
+
+**Q3 — and that null is not class-specific.** In a logistic model of P(gained) on
+class × AP-1 with width: class OR **12.04 [11.00, 13.17]**, AP-1 OR 1.11 [1.01, 1.21],
+interaction **0.90 [0.78, 1.03], p = 0.13**. Being HFD-specific is worth twelve-fold;
+carrying an AP-1 motif is worth nothing on top of it.
+
+**Q4 — no dose-response.** Across HFD-specific peaks binned by AP-1 motif count, the
+median log2 gain is flat and so is the gained fraction:
+
+| AP-1 motifs | n | median Δ | % gained | chow → HFD |
+|---|---|---|---|---|
+| 0 | 3,967 | +0.576 | 30.0% | 0.86 → 1.36 |
+| 1 | 765 | +0.580 | 29.2% | 0.87 → 1.35 |
+| 2 | 319 | +0.497 | 27.9% | 0.87 → 1.30 |
+| 3–4 | 254 | +0.667 | 33.5% | 0.85 → 1.44 |
+| 5+ | 1,595 | +0.586 | 29.8% | 0.88 → 1.43 |
+
+Spearman(count, Δ) = +0.003, p = 0.81. The 1,595 peaks carrying five or more AP-1 motifs
+behave exactly like the 3,967 carrying none.
+
+**Reading.** AP-1 content is a property of *which* regions open on HFD; once a region is in
+the HFD-specific class, its chance of acquiring H3K27ac is the same whether it carries five
+AP-1 motifs or none. That is what a pioneer-type opener looks like — AP-1 sets
+accessibility, and something else decides whether the opened element is activated. It is
+also the third independent readout agreeing that the AP-1 + GR composite subset is not
+privileged (no extra acetylation here, no extra paired-gene upregulation in §3 of the
+integration document).
+
+Caveat: at FIMO p < 1e-4 in 500 bp windows the motif is common (35.6% of shared peaks), so
+presence/absence has limited discriminative power; the enrichment is real but modest, and
+the shared-peak table stores presence only, so Q4 is HFD-specific peaks alone.
+
+## What *does* mark the activated subset: nuclear-receptor DR1 elements
+
+`k27ac-motif-anatomy.qmd` (rendered HTML alongside) visualises every comparison in this
+write-up and then screens all 775 scanned motifs for presence in activated
+(Δ ≥ 1, n = 2,061) versus non-activated (n = 4,839) HFD-specific peaks.
+
+**16 motifs reach BH < 0.05, and they fall into two coherent groups.** Enriched in the
+activated subset: PPARA::RXRA (OR 1.36), NR2F1 (1.33), Rxra (1.31), HNF4A (1.30), Nr2f6
+(1.28), Pparg::Rxra (1.26), THRB (1.26), RXRG (1.26), RXRB (1.25), NKX2-4 (1.37) — i.e.
+**nuclear-receptor direct-repeat (DR1) elements**. Depleted: three independent **CTCF**
+matrices (0.70, 0.76, 0.78), NFIC (0.77), MAF (0.71), NKX6-3 (0.64). AP-1 and GR are
+nowhere near significance in this contrast.
+
+The DR1 rows are **one family result, not ten independent ones** — PPARA::RXRA, Pparg::Rxra,
+Rxra, RXRB and RXRG recognise near-identical sequence — and the effect sizes are modest.
+What makes it more than a motif-redundancy artefact is that **measured PPARγ occupancy from
+the same series agrees**: at HFD-specific peaks, PPARγ signal is 1.11 at activated vs 0.90
+at non-activated peaks on HFD (Wilcoxon p = 2.4e-57), against 0.90 vs 0.85 in chow
+(p = 4.8e-5). Motif content and an orthogonal ChIP measurement point the same way.
+
+Two things this does and does not support:
+
+- It **separates activated from non-activated peaks inside a single ATAC class**. All 6,900
+  of these regions opened on HFD; DR1 content distinguishes the third that get acetylated,
+  while AP-1 content distinguishes the class from shared chromatin and says nothing about
+  activation. Two motif families, two different jobs, same peak set.
+- It sits in **tension with the source paper**, which reports globally *reduced* PPARγ
+  binding in HFD adipocytes. Global loss with local retention at the newly activated subset
+  is a sharper and testable claim: replicated differential PPARγ ChIP should show gain at
+  these peaks against a falling genome-wide background.
+- It does **not** name PPARγ as the activator. DR1 is read by PPAR, RXR, COUP-TF, HNF4 and
+  THR alike and this analysis cannot separate them. Nor does it revive a GC-centred
+  reading — the GR motif is flat in both contrasts.
+
+Caveat specific to the cross-contrast scatter in the qmd: the opening axis is taken from
+the pre-existing AME run, which reports only motifs passing its own threshold, so that axis
+is significance-selected and almost entirely positive. Read it vertically.
 
 ## The chain breaks at the gene: the mark predicts output, the motif does not
 
@@ -166,96 +280,6 @@ paralogue with a similar motif) in with the three true CTCF matrices, inflating 
 percentages (41.9% and 58.1% rather than 37.4% and 51.9%). Script 06 keeps them apart; its
 numbers supersede.
 
-## What *does* mark the activated subset: nuclear-receptor DR1 elements
-
-`k27ac-motif-anatomy.qmd` (rendered HTML alongside) visualises every comparison in this
-write-up and then screens all 775 scanned motifs for presence in activated
-(Δ ≥ 1, n = 2,061) versus non-activated (n = 4,839) HFD-specific peaks.
-
-**16 motifs reach BH < 0.05, and they fall into two coherent groups.** Enriched in the
-activated subset: PPARA::RXRA (OR 1.36), NR2F1 (1.33), Rxra (1.31), HNF4A (1.30), Nr2f6
-(1.28), Pparg::Rxra (1.26), THRB (1.26), RXRG (1.26), RXRB (1.25), NKX2-4 (1.37) — i.e.
-**nuclear-receptor direct-repeat (DR1) elements**. Depleted: three independent **CTCF**
-matrices (0.70, 0.76, 0.78), NFIC (0.77), MAF (0.71), NKX6-3 (0.64). AP-1 and GR are
-nowhere near significance in this contrast.
-
-The DR1 rows are **one family result, not ten independent ones** — PPARA::RXRA, Pparg::Rxra,
-Rxra, RXRB and RXRG recognise near-identical sequence — and the effect sizes are modest.
-What makes it more than a motif-redundancy artefact is that **measured PPARγ occupancy from
-the same series agrees**: at HFD-specific peaks, PPARγ signal is 1.11 at activated vs 0.90
-at non-activated peaks on HFD (Wilcoxon p = 2.4e-57), against 0.90 vs 0.85 in chow
-(p = 4.8e-5). Motif content and an orthogonal ChIP measurement point the same way.
-
-Two things this does and does not support:
-
-- It **separates activated from non-activated peaks inside a single ATAC class**. All 6,900
-  of these regions opened on HFD; DR1 content distinguishes the third that get acetylated,
-  while AP-1 content distinguishes the class from shared chromatin and says nothing about
-  activation. Two motif families, two different jobs, same peak set.
-- It sits in **tension with the source paper**, which reports globally *reduced* PPARγ
-  binding in HFD adipocytes. Global loss with local retention at the newly activated subset
-  is a sharper and testable claim: replicated differential PPARγ ChIP should show gain at
-  these peaks against a falling genome-wide background.
-- It does **not** name PPARγ as the activator. DR1 is read by PPAR, RXR, COUP-TF, HNF4 and
-  THR alike and this analysis cannot separate them. Nor does it revive a GC-centred
-  reading — the GR motif is flat in both contrasts.
-
-Caveat specific to the cross-contrast scatter in the qmd: the opening axis is taken from
-the pre-existing AME run, which reports only motifs passing its own threshold, so that axis
-is significance-selected and almost entirely positive. Read it vertically.
-
-## AP-1 marks which regions open, not which ones activate
-
-`scripts/04-ap1-vs-activation.R`. AP-1 calls are the same 35 JASPAR 2024 bZIP motifs used
-in section 7 of the integration document (FIMO, 500 bp summit windows), joined to the
-signal table **by overlap**; 61,619/61,619 peaks matched.
-
-**Q1 — AP-1 *is* enriched in HFD-opened chromatin.** 42.5% of HFD-specific peaks carry an
-AP-1 motif against 35.6% of shared: posterior **OR 1.34 [1.27, 1.41]**, width-adjusted
-**1.33 [1.27, 1.40]**, p = 2.9e-28. The control matters: **CHD-specific peaks are flat**
-(35.2%, OR 0.98 [0.87, 1.10], p = 0.74), so this is specific to chromatin that *opens* on
-HFD, not to diet-responsive chromatin in general. This also agrees with the independent
-AME scan (`ame_results/HFD_vs_shared`), where AP-1 family motifs sit at ranks 124–218 with
-adj p 2.4e-111 to 4.5e-55 and TP−FP gaps of 10–13 points — buried under ~120 homeobox and
-other AT-rich motifs with larger raw gaps, but present and strongly significant.
-
-**Q2 — but AP-1 does not predict H3K27ac gain.** Within HFD-specific peaks, 29.7% of
-AP-1-positive peaks gain the mark against 30.0% of AP-1-negative ones: **OR 0.99
-[0.89, 1.10]**, width-adjusted 1.01, p = 0.89; the continuous difference is +0.007 log2
-(p = 0.69). Within shared peaks there is a sliver of signal (4.1% vs 3.7%, OR 1.11,
-p = 0.027; +0.026 log2, p = 1.6e-6) which is significant only because n = 53,397.
-
-**Q3 — and that null is not class-specific.** In a logistic model of P(gained) on
-class × AP-1 with width: class OR **12.04 [11.00, 13.17]**, AP-1 OR 1.11 [1.01, 1.21],
-interaction **0.90 [0.78, 1.03], p = 0.13**. Being HFD-specific is worth twelve-fold;
-carrying an AP-1 motif is worth nothing on top of it.
-
-**Q4 — no dose-response.** Across HFD-specific peaks binned by AP-1 motif count, the
-median log2 gain is flat and so is the gained fraction:
-
-| AP-1 motifs | n | median Δ | % gained | chow → HFD |
-|---|---|---|---|---|
-| 0 | 3,967 | +0.576 | 30.0% | 0.86 → 1.36 |
-| 1 | 765 | +0.580 | 29.2% | 0.87 → 1.35 |
-| 2 | 319 | +0.497 | 27.9% | 0.87 → 1.30 |
-| 3–4 | 254 | +0.667 | 33.5% | 0.85 → 1.44 |
-| 5+ | 1,595 | +0.586 | 29.8% | 0.88 → 1.43 |
-
-Spearman(count, Δ) = +0.003, p = 0.81. The 1,595 peaks carrying five or more AP-1 motifs
-behave exactly like the 3,967 carrying none.
-
-**Reading.** AP-1 content is a property of *which* regions open on HFD; once a region is in
-the HFD-specific class, its chance of acquiring H3K27ac is the same whether it carries five
-AP-1 motifs or none. That is what a pioneer-type opener looks like — AP-1 sets
-accessibility, and something else decides whether the opened element is activated. It is
-also the third independent readout agreeing that the AP-1 + GR composite subset is not
-privileged (no extra acetylation here, no extra paired-gene upregulation in §3 of the
-integration document).
-
-Caveat: at FIMO p < 1e-4 in 500 bp windows the motif is common (35.6% of shared peaks), so
-presence/absence has limited discriminative power; the enrichment is real but modest, and
-the shared-peak table stores presence only, so Q4 is HFD-specific peaks alone.
-
 ## Secondary results
 
 **The AP-1 + GR composite peaks gain no more than the rest of the class.** Of the 1,078
@@ -311,11 +335,34 @@ which was derived from the chr4 peaks.
 
 ## Files
 
-- `scripts/01-quantify-k27ac.R` — bigwig → per-ATAC-peak signal (`results/k27ac_peak_signal.rds|.tsv.gz`)
-- `scripts/02-class-tests.R` — Q1/Q2, occupancy, posterior + width-adjusted ORs, permutation null
-- `scripts/03-composite-and-robustness.R` — replicate pairs, composite subset, named loci
-- `results/k27ac_occupancy_by_class.csv`, `k27ac_delta_continuous.csv`,
+**Document**
+
+- `k27ac-motif-anatomy.qmd` (+ rendered `.html`, figures in `figures/k27ac/`) — every
+  comparison in this write-up as figures: peak/mark inventory, forest plot of the headline
+  ORs split by contrast, the 775-motif activation volcano, opening-vs-activation scatter,
+  and the PPARγ corroboration.
+
+**Scripts** (run from this directory)
+
+- `00-download.sh` — the 7 GSE153120 bigwigs from GEO
+- `01-quantify-k27ac.R` — bigwig → per-ATAC-peak signal (`results/k27ac_peak_signal.rds|.tsv.gz`)
+- `02-class-tests.R` — Q1/Q2, occupancy, posterior + width-adjusted ORs, permutation null
+- `03-composite-and-robustness.R` — replicate pairs, composite subset, named loci
+- `04-ap1-vs-activation.R` — AP-1 in opening vs activation, interaction, dose-response
+- `05-dr1-genes-and-ctcf.R` — DR1 vs nearest-gene upregulation; first (unanchored) CTCF pass
+- `06-ctcf-shared-scan.R` — FIMO for CTCF over all three classes incl. shared; supersedes
+  05's CTCF result and separates CTCFL from CTCF
+
+**Results**
+
+- Class tests: `k27ac_occupancy_by_class.csv`, `k27ac_delta_continuous.csv`,
   `k27ac_gained_width_adjusted.csv`, `k27ac_replicate_pairs.csv`,
   `k27ac_hfd_specific_peaks.csv`, `k27ac_named_loci.csv`, `pparg_by_class.csv`
+- Motifs: `ap1_presence_by_class.csv`, `ap1_vs_k27ac_gain.csv`, `ap1_dose_response.csv`,
+  `motif_screen_opening_vs_activation.csv` (all 775 motifs, both contrasts),
+  `k27ac_with_ap1.csv.gz`
+- Genes and CTCF: `dr1_vs_gene_upregulation.csv`, `dr1_by_gain_gene_upregulation.csv`,
+  `ctcf_vs_shared.csv` (use this one), `ctcf_by_class.csv` (superseded),
+  `ctcf_counts_all_classes.csv.gz`
 - `data/bigwig/` — 7 GSE153120 bigwigs (gitignored via `*.bw`; re-download with
   `scripts/00-download.sh`)
