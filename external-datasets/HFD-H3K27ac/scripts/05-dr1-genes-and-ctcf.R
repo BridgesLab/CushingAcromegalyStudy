@@ -192,3 +192,20 @@ write_csv(a1, "results/dr1_vs_gene_upregulation.csv")
 write_csv(a2, "results/dr1_by_gain_gene_upregulation.csv")
 write_csv(ctcf_by_class, "results/ctcf_by_class.csv")
 cat("\nWrote results/dr1_*.csv and results/ctcf_by_class.csv\n")
+
+# ---- A4: the sequential model, AP-1 opens then DR1 activates ----
+# If that ordering is right, AP-1 should help only where DR1 is present.
+cat("\n== A4  AP-1 x DR1 on P(H3K27ac gained), HFD-specific peaks ==\n")
+a4 <- hfd |> group_by(has_ap1, has_dr1) |>
+  summarise(n = n(), pct_gained = 100 * mean(gained), median_delta = median(delta),
+            .groups = "drop") |>
+  arrange(desc(pct_gained))
+print(as.data.frame(a4), digits = 3)
+co <- summary(glm(gained ~ has_ap1 * has_dr1 + lw, binomial, hfd))$coefficients
+for (t in c("has_ap1TRUE", "has_dr1TRUE", "has_ap1TRUE:has_dr1TRUE")) {
+  r <- co[t, ]
+  cat(sprintf("  %-26s OR %.2f [%.2f, %.2f]  p = %.3g\n", t, exp(r[1]),
+              exp(r[1] - 1.96 * r[2]), exp(r[1] + 1.96 * r[2]), r[4]))
+}
+cat("  (directionally as the model predicts, but the AP-1+/DR1- cell is small: not evidence)\n")
+write_csv(a4, "results/ap1_by_dr1_activation.csv")
