@@ -390,7 +390,7 @@ which was derived from the chr4 peaks.
 - Motifs: `ap1_presence_by_class.csv`, `ap1_vs_k27ac_gain.csv`, `ap1_dose_response.csv`,
   `motif_screen_opening_vs_activation.csv` (all 775 motifs, both contrasts),
   `k27ac_with_ap1.csv.gz`
-- Genes and CTCF: `dr1_vs_gene_upregulation.csv`, `dr1_by_gain_gene_upregulation.csv`,
+- Genes and CTCF: `dr1_vs_gene_upregulation.csv`, `dr1_by_gain_gene_upregulation.csv`, `ap1_by_dr1_activation.csv`,
   `ctcf_vs_shared.csv` (use this one), `ctcf_by_class.csv` (superseded),
   `ctcf_counts_all_classes.csv.gz`, `ctcf_where.csv`, `ctcf_acetylation.csv`
 - `data/bigwig/` — 7 GSE153120 bigwigs (gitignored via `*.bw`; re-download with
