@@ -24,10 +24,11 @@ separates three things that are easy to run together:
 | Does any motif class predict gene upregulation? | **No**, DR1 included | DR1 OR 0.92, AP-1 1.05, GR 0.85 |
 | Does the H3K27ac mark predict it? | **Yes** — the only thing that does | OR 1.76, RNA log2FC +0.252 |
 | Is GR motif content notable anywhere here? | No, in any contrast | 1.10 opening, 1.01 activation |
-| Is CTCF chromatin diet-responsive? | No — constitutive, depleted in both classes | 0.48 HFD, 0.87 CHD vs shared |
+| Is CTCF-motif chromatin diet-responsive? | No — diet-stable, depleted in both responsive classes | 0.48 HFD, 0.87 CHD vs shared |
 
 So the working picture is **AP-1 opens → DR1/PPARγ-flavoured elements acetylate → the mark,
-not the motif, tracks transcription**, on a CTCF-poor background that does not itself move.
+not the motif, tracks transcription**, on a CTCF-poor background: the chromatin that remodels, in either direction,
+is not the chromatin carrying CTCF motifs.
 The AP-1 → PPARγ *ordering* is untested: the interaction that would show it is
 OR 1.25 [0.91, 1.72], p = 0.17. GSE153120 has no glucocorticoid arm, so none of this
 speaks to GC responsiveness — that is what the ±agonist design is for.
@@ -261,19 +262,47 @@ opening one. The 58.1% vs 41.9% contrast in the previous section was driven almo
 by HFD-specific peaks being CTCF-poor, not by CHD-specific peaks being CTCF-rich — and
 CHD-specific peaks are, if anything, slightly *below* the constitutive background too.
 
-So the "HFD closes CTCF-anchored chromatin" prediction fails. The picture that replaces it
-is the opposite and is unsurprising in hindsight: **CTCF-motif chromatin is constitutive.**
-It sits in the shared class, it does not move with diet in either direction, and
-diet-responsive remodelling happens at CTCF-poor regions. Structural sites stable,
-regulatory sites moving.
+So the "HFD closes CTCF-anchored chromatin" prediction fails.
 
-Two notes on what remains true. The within-class result from script 04 is a separate
-contrast and stands: among HFD-specific peaks, CTCF-positive ones still open less (ATAC
-log2FC 1.55 vs 1.64) and acetylate less (median Δ 0.527 vs 0.618, p = 3.2e-6) — consistent
-with CTCF sites simply not being enhancers. And nothing in any of this measures CTCF
-occupancy or TAD boundaries; it is motif content in ATAC peaks. A TAD claim in either
-direction needs CTCF ChIP or Hi-C in chow versus HFD adipocytes, and the project's Hi-C
-(GSE95533) is 3T3-L1 differentiation, not diet, so it cannot serve.
+### Saying this precisely, because it is easy to garble
+
+**A motif is DNA sequence and does not change with diet.** Every peak carries the same CTCF
+matrices in chow and in HFD animals; nothing here "goes up" in one class and "down" in
+another. What varies is the **sequence composition of each peak class**, and the classes are
+defined by accessibility, not by CTCF. Nor is any of this a measurement of CTCF protein:
+most of the 29,586 CTCF-motif shared peaks are presumably unoccupied.
+
+With that said, there are **two separate statements**, both supported, and running them
+together is what caused the confusion:
+
+**(1) Between classes — CTCF-motif chromatin is diet-stable.** 90.1% of all CTCF-motif
+peaks sit in the shared class. The rate comparison carries the argument rather than that
+90% (shared is 86.7% of all peaks regardless): chromatin that changes with diet, in
+*either* direction, is CTCF-poor, and chromatin that stays put is CTCF-rich. "Diet-stable",
+not "constitutive" in any absolute sense.
+
+**(2) Within a class — CTCF-motif peaks are accessible but poorly acetylated.** This holds
+wherever there is power to see it:
+
+| class | CTCF motif | n | chow | HFD | median Δ | % gained |
+|---|---|---|---|---|---|---|
+| shared | − | 23,807 | 2.33 | 2.26 | −0.12 | 4.3 |
+| shared | **+** | 29,590 | **1.90** | 1.84 | −0.14 | 3.5 |
+| HFD-specific | − | 4,322 | 0.87 | 1.43 | **+0.62** | 31.8 |
+| HFD-specific | **+** | 2,578 | 0.85 | 1.26 | **+0.52** | 26.6 |
+| CHD-specific | − | 636 | 3.26 | 1.43 | −0.92 | 0.2 |
+| CHD-specific | + | 686 | 3.18 | 1.51 | −0.88 | 0.1 |
+
+Shared CTCF-positive peaks are lower-acetylated at baseline (1.90 vs 2.33, p ≈ 0) and
+HFD-specific CTCF-positive peaks gain less (p = 1.1e-7); CHD-specific shows no difference
+(p = 0.21), but that class is collapsing wholesale so there is little left to separate.
+They also open less (ATAC log2FC 1.55 vs 1.64). All of which is the expected signature of
+structural or insulator elements rather than enhancers — a real connection to acetylation,
+consistently negative.
+
+Neither statement is evidence about TADs. A TAD claim in either direction needs CTCF ChIP
+or Hi-C in chow versus HFD adipocytes; the project's Hi-C (GSE95533) is 3T3-L1
+differentiation, not diet, so it cannot serve.
 
 **Correction to script 05:** its `^CTCF` regex pooled CTCFL (MA1102.3, BORIS — a testis
 paralogue with a similar motif) in with the three true CTCF matrices, inflating both class
@@ -363,6 +392,6 @@ which was derived from the chr4 peaks.
   `k27ac_with_ap1.csv.gz`
 - Genes and CTCF: `dr1_vs_gene_upregulation.csv`, `dr1_by_gain_gene_upregulation.csv`,
   `ctcf_vs_shared.csv` (use this one), `ctcf_by_class.csv` (superseded),
-  `ctcf_counts_all_classes.csv.gz`
+  `ctcf_counts_all_classes.csv.gz`, `ctcf_where.csv`, `ctcf_acetylation.csv`
 - `data/bigwig/` — 7 GSE153120 bigwigs (gitignored via `*.bw`; re-download with
   `scripts/00-download.sh`)

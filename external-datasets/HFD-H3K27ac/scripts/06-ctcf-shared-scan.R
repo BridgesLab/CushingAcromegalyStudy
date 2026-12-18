@@ -24,6 +24,7 @@ db  <- file.path(ma, "databases/JASPAR2024_CORE_vertebrates_non-redundant.meme")
 out <- "/private/tmp/claude-503/s/032148929098/scratchpad/ctcf_scan"
 dir.create(out, showWarnings = FALSE, recursive = TRUE)
 genome <- BSgenome.Mmusculus.UCSC.mm10
+eps <- 0.05            # pseudo-count, fold-over-genome units (as scripts 01-05)
 
 ctcf_ids  <- c("MA0139.2", "MA1929.2", "MA1930.2")   # CTCF
 ctcfl_ids <- c("MA1102.3")                            # CTCFL / BORIS, reported apart
@@ -134,3 +135,34 @@ for (i in seq_len(nrow(res))) with(res[i, ], cat(sprintf(
   class, pct_fg, pct_bg, or_post, cri_lo, cri_hi, or_adj, p_adj)))
 write_csv(res, "results/ctcf_vs_shared.csv")
 cat("\nWrote results/ctcf_vs_shared.csv and results/ctcf_counts_all_classes.csv.gz\n")
+
+# ---- 7. where CTCF-motif peaks sit, and how acetylated they are ----
+# Two distinct statements that are easy to run together:
+#   between classes -- CTCF-motif chromatin does not move with diet;
+#   within a class  -- CTCF-motif peaks are accessible but poorly acetylated.
+cat("\n== Where CTCF-motif peaks sit ==\n")
+where <- counts |> mutate(ctcf = ctcf_n > 0) |> group_by(class) |>
+  summarise(peaks = n(), ctcf_pos = sum(ctcf), .groups = "drop") |>
+  mutate(pct_of_class = 100 * ctcf_pos / peaks,
+         pct_of_all_ctcf_peaks = 100 * ctcf_pos / sum(ctcf_pos),
+         pct_of_all_peaks = 100 * peaks / sum(peaks))
+print(as.data.frame(where), digits = 3)
+
+cat("\n== H3K27ac by class and CTCF-motif status ==\n")
+ac <- sig |>
+  mutate(chow = (NCD_001 + NCD_002 + NCD_003) / 3, hfd = (HFD_001 + HFD_002) / 2,
+         delta = log2(hfd + eps) - log2(chow + eps), gained = delta >= 1) |>
+  group_by(class, has_ctcf) |>
+  summarise(n = n(), median_chow = median(chow), median_hfd = median(hfd),
+            median_delta = median(delta), pct_gained = 100 * mean(gained), .groups = "drop")
+print(as.data.frame(ac), digits = 3)
+for (cl in classes) {
+  d <- sig |> filter(class == cl) |>
+    mutate(chow = (NCD_001 + NCD_002 + NCD_003) / 3,
+           delta = log2((HFD_001 + HFD_002) / 2 + eps) - log2(chow + eps))
+  cat(sprintf("  %-13s chow level CTCF+ vs CTCF-: p = %.3g ; delta: p = %.3g\n", cl,
+              wilcox.test(chow ~ has_ctcf, d)$p.value,
+              wilcox.test(delta ~ has_ctcf, d)$p.value))
+}
+write_csv(where, "results/ctcf_where.csv")
+write_csv(ac, "results/ctcf_acetylation.csv")
