@@ -326,6 +326,18 @@ one.row.per.patient <- function(data) {
 normalise.emmean <- function(x) {
   x <- as.data.frame(x)
   names(x)[names(x) %in% c("response", "rate")] <- "emmean"
+
+  # emmeans names its confidence limits for the kind of inference it used:
+  # lower.CL/upper.CL when the test has finite degrees of freedom, and
+  # asymp.LCL/asymp.UCL when it is asymptotic.  A GLM, and especially a contrast
+  # of contrasts on one, gives the asymptotic form, so the names are normalised
+  # here rather than assumed -- referring to lower.CL directly failed with
+  # "object 'lower.CL' not found".
+  lo <- intersect(c("lower.CL", "asymp.LCL", "LCL", "lower"), names(x))[1]
+  hi <- intersect(c("upper.CL", "asymp.UCL", "UCL", "upper"), names(x))[1]
+  if (!is.na(lo)) names(x)[names(x) == lo] <- "lower.CL"
+  if (!is.na(hi)) names(x)[names(x) == hi] <- "upper.CL"
+
   x
 }
 
@@ -341,7 +353,7 @@ stratum.contrasts <- function(model, outcome) {
   contrast(emmeans(model, ~ Cushings | Obesity, regrid = "response"),
            method = "revpairwise") |>
     summary(infer = TRUE) |>
-    as.data.frame() |>
+    normalise.emmean() |>
     mutate(Outcome = outcome,
            Diff_CI = sprintf("%.2f (%.2f–%.2f)", estimate, lower.CL, upper.CL)) |>
     select(Outcome, Obesity, contrast, Diff_CI, p.value)
@@ -355,7 +367,7 @@ interaction.row <- function(model, outcome) {
 
   contrast(within.stratum, method = "revpairwise", by = NULL) |>
     summary(infer = TRUE) |>
-    as.data.frame() |>
+    normalise.emmean() |>
     mutate(Outcome        = outcome,
            term           = "Cushings:ObesityObese",
            std.error      = SE,
@@ -375,9 +387,19 @@ interaction.row <- function(model, outcome) {
 #
 # Dropping it changes the adjustment set for that outcome, so it is reported in
 # the document rather than done quietly.
+#
+# Levels are counted on the complete cases, because those are the rows lm() and
+# glm() actually fit.  Counting on the whole data frame let a covariate through
+# that had two levels overall but only one among rows with a usable outcome.
+#
+# family = NULL fits an ordinary linear model.  The blood pressure outcomes use
+# that: they are approximately normal and were always modelled linearly, so only
+# the covariate handling is shared with the lab outcomes, not the Gamma family.
 fit.outcome.model <- function(data, response, covariates, label,
                               family = Gamma(link = "log")) {
-  informative <- function(v) length(unique(data[[v]][!is.na(data[[v]])])) > 1
+  data <- data[complete.cases(data[, c(response, covariates, "Cushings", "Obesity")]), ,
+               drop = FALSE]
+  informative <- function(v) length(unique(data[[v]])) > 1
 
   for (v in c("Cushings", "Obesity")) {
     if (!informative(v)) {
@@ -394,8 +416,9 @@ fit.outcome.model <- function(data, response, covariates, label,
                 label, paste(dropped, collapse = ", "), format(nrow(data), big.mark = ",")))
   }
 
-  glm(reformulate(c(usable, "Cushings * Obesity"), response = response),
-      family = family, data = data)
+  model.formula <- reformulate(c(usable, "Cushings * Obesity"), response = response)
+  if (is.null(family)) return(lm(model.formula, data = data))
+  glm(model.formula, family = family, data = data)
 }
 
 # Gamma requires strictly positive outcomes.  A recorded value of zero for these
@@ -548,8 +571,8 @@ gc()
 
 ```
              used    (Mb) gc trigger    (Mb)   max used    (Mb)
-Ncells  215387734 11503.0  431151885 23026.0  215941109 11532.5
-Vcells 4647141398 35454.9 8282945382 63193.9 8272576277 63114.8
+Ncells  215388005 11503.0  431152317 23026.1  215937395 11532.4
+Vcells 4647137957 35454.9 8282949134 63193.9 8272572836 63114.8
 ```
 
 
@@ -566,16 +589,28 @@ lab.results <- bind_rows(control.labs |> mutate(Cushings=0),
                          case.labs |> mutate(Cushings=1)) |>  #combined, new column indicating cushings
   mutate(cushings_procedure = ymd(cushings_procedure),
          DeID_AdmitDate = mdy_hm(DeID_AdmitDate)) |> 
-  mutate(TimePoint = case_when(cushings_procedure<= DeID_AdmitDate ~ "Before",
-                               cushings_procedure > DeID_AdmitDate ~ "After",
-                               .default="Unknown")) %>% # defined each encounter as before or after
-  mutate(ProcedureFollowUp = cushings_procedure - DeID_AdmitDate) #used to define point between the lab result and the procedure.
+  # TimePoint describes the LAB relative to the procedure.  The previous coding
+  # was inverted: it assigned "Before" when cushings_procedure <= DeID_AdmitDate,
+  # i.e. when the lab came AFTER the procedure, and the filter below then kept
+  # exactly those rows.  The analysis therefore ran on post-treatment labs while
+  # the methods described pre-procedure ones, and ProcedureFollowUp was always
+  # negative so the 365-day window never excluded anything.
+  mutate(TimePoint = case_when(DeID_AdmitDate <  cushings_procedure ~ "Before",
+                               DeID_AdmitDate >= cushings_procedure ~ "After",
+                               .default="Unknown")) %>% # lab before or after the procedure
+  # positive = this many days BEFORE the procedure
+  mutate(ProcedureFollowUp = as.numeric(difftime(cushings_procedure,
+                                                 as_date(DeID_AdmitDate),
+                                                 units = "days")))
 
 #filtered out lab results outside of our interval
 lab.results.filtered <-
   lab.results |>
-  filter(ProcedureFollowUp<procedure.result.interval | is.na(ProcedureFollowUp)) |>
-  filter(TimePoint!="After")
+  # keep pre-procedure labs within the window; controls have no procedure date
+  # (TimePoint "Unknown", ProcedureFollowUp NA) and are all retained
+  filter(TimePoint != "After") |>
+  filter(is.na(ProcedureFollowUp) |
+           (ProcedureFollowUp > 0 & ProcedureFollowUp <= procedure.result.interval))
   
 #filtered out if the age, gender, race, ethnicity was NA for a patient.
 complete.data.race.ethnicity.age <-
@@ -668,14 +703,14 @@ Table: How raw laboratory VALUE strings were interpreted, by analyte
 
 |RESULT_CODE | censored above (kept at limit)| censored below (kept at limit)| not a result (dropped)|   numeric|
 |:-----------|------------------------------:|------------------------------:|----------------------:|---------:|
-|A1C         |                              1|                             64|                  1,546| 1,030,283|
+|A1C         |                              1|                             64|                  1,546| 1,030,266|
 |A1C EX      |                              0|                              0|                      1|        63|
-|ALT         |                            232|                         39,417|                    837| 4,726,112|
-|AST         |                            273|                          3,078|                    854| 4,754,305|
-|DLDL        |                              0|                              0|                     18|    56,593|
-|GLUC        |                              0|                             17|                  2,839| 8,654,512|
+|ALT         |                            232|                         39,413|                    837| 4,725,827|
+|AST         |                            273|                          3,078|                    854| 4,754,014|
+|DLDL        |                              0|                              0|                     18|    56,590|
+|GLUC        |                              0|                             17|                  2,837| 8,650,578|
 |GLUC_WB     |                              0|                              0|                      0|    19,329|
-|LDLC        |                              0|                              0|                 29,377| 1,252,021|
+|LDLC        |                              0|                              0|                 29,375| 1,252,013|
 |XXA1C       |                              5|                             38|                     28|    24,908|
 
 
@@ -689,9 +724,9 @@ Note the controls dont have ages or BMIs because it depends on when the lab resu
 
 We began with 669436 controls who had lab data, and **504** cases with Cushing's Disease.
 
-* **Had Laboratory Results**: We also removed 607 lab results from Cushing's patients because they were outside of our acceptable window of 365 days before their procedure.  This eliminated a total of **1** Cushings patients from our dataset.
+* **Had Laboratory Results**: We also removed 10343 lab results from Cushing's patients because they were outside of our acceptable window of 365 days before their procedure.  This eliminated a total of **186** Cushings patients from our dataset.
 
-* **Missing Demographic Data** After filtering out missing demographic data we had 394 cases and 572594 controls with lab results.  The specific pieces of missing information are found here:
+* **Missing Demographic Data** After filtering out missing demographic data we had 46 cases and 572594 controls with lab results.  The specific pieces of missing information are found here:
 
 
 ::: {.cell}
@@ -724,10 +759,10 @@ Table: Summary of exclusions from Cushing's patient pool due to missing demograp
 
 |field        | n_patients_with_NA|
 |:------------|------------------:|
-|Any_na       |                115|
-|Ethnicity_na |                107|
-|Race_na      |                 41|
-|Gender_na    |                 40|
+|Any_na       |                276|
+|Ethnicity_na |                270|
+|Gender_na    |                265|
+|Race_na      |                265|
 |Age_na       |                 16|
 
 
@@ -748,8 +783,8 @@ gc()
 
 ```
              used    (Mb)  gc trigger     (Mb)    max used     (Mb)
-Ncells  215472134 11507.5   431151885  23026.0   217302892  11605.3
-Vcells 6429795206 49055.5 14313220818 109201.3 14294075404 109055.2
+Ncells  215456534 11506.7   431152317  23026.1   217288313  11604.5
+Vcells 6429253872 49051.4 14313227302 109201.3 14291535138 109035.8
 ```
 
 
@@ -757,7 +792,7 @@ Vcells 6429795206 49055.5 14313220818 109201.3 14294075404 109055.2
 :::
 
 
-Our final dataset therefore included **394** Cushing's patients, and we had the ability to draw from **572594** Cushing's patients control patients.
+Our final dataset therefore included **46** Cushing's patients, and we had the ability to draw from **572594** Cushing's patients control patients.
 
 ## Propensity Mapping
 
@@ -790,40 +825,40 @@ matchit(formula = Cushings ~ AgeInYears + GenderCode + RaceEthnicity,
 
 Summary of Balance for All Data:
                                 Means Treated Means Control Std. Mean Diff.
-distance                               0.0002        0.0001          1.0751
-AgeInYears                            47.4727       49.7703         -0.1377
-GenderCodeF                            0.8545        0.5220          0.9433
-GenderCodeM                            0.1455        0.4780         -0.9433
+distance                               0.0000        0.0000          1.4476
+AgeInYears                            41.5000       49.7703         -0.4421
+GenderCodeF                            1.0000        0.5220          0.9570
+GenderCodeM                            0.0000        0.4780         -0.9570
 RaceEthnicityAsian                     0.0000        0.0504         -0.2303
-RaceEthnicityBlack                     0.0727        0.0951         -0.0861
-RaceEthnicityHispanic or Latino        0.0364        0.0364         -0.0001
+RaceEthnicityBlack                     0.1667        0.0951          0.1921
+RaceEthnicityHispanic or Latino        0.0000        0.0364         -0.1943
 RaceEthnicityOther                     0.0000        0.0353         -0.1914
-RaceEthnicityWhite                     0.8909        0.7828          0.3467
+RaceEthnicityWhite                     0.8333        0.7828          0.1355
                                 Var. Ratio eCDF Mean eCDF Max
-distance                            0.5319    0.1619   0.4075
-AgeInYears                          0.5545    0.0620   0.1828
-GenderCodeF                              .    0.3326   0.3326
-GenderCodeM                              .    0.3326   0.3326
+distance                            0.7182    0.3739   0.6497
+AgeInYears                          0.6965    0.1180   0.2957
+GenderCodeF                              .    0.4780   0.4780
+GenderCodeM                              .    0.4780   0.4780
 RaceEthnicityAsian                       .    0.0504   0.0504
-RaceEthnicityBlack                       .    0.0224   0.0224
-RaceEthnicityHispanic or Latino          .    0.0000   0.0000
+RaceEthnicityBlack                       .    0.0716   0.0716
+RaceEthnicityHispanic or Latino          .    0.0364   0.0364
 RaceEthnicityOther                       .    0.0353   0.0353
-RaceEthnicityWhite                       .    0.1081   0.1081
+RaceEthnicityWhite                       .    0.0505   0.0505
 
 Summary of Balance for Matched Data:
                                 Means Treated Means Control Std. Mean Diff.
-distance                               0.0002        0.0002               0
-AgeInYears                            47.4727       47.4727               0
-GenderCodeF                            0.8545        0.8545               0
-GenderCodeM                            0.1455        0.1455               0
+distance                               0.0000        0.0000               0
+AgeInYears                            41.5000       41.5000               0
+GenderCodeF                            1.0000        1.0000               0
+GenderCodeM                            0.0000        0.0000               0
 RaceEthnicityAsian                     0.0000        0.0000               0
-RaceEthnicityBlack                     0.0727        0.0727               0
-RaceEthnicityHispanic or Latino        0.0364        0.0364               0
+RaceEthnicityBlack                     0.1667        0.1667               0
+RaceEthnicityHispanic or Latino        0.0000        0.0000               0
 RaceEthnicityOther                     0.0000        0.0000               0
-RaceEthnicityWhite                     0.8909        0.8909               0
+RaceEthnicityWhite                     0.8333        0.8333               0
                                 Var. Ratio eCDF Mean eCDF Max Std. Pair Dist.
-distance                            1.0167         0        0               0
-AgeInYears                          1.0167         0        0               0
+distance                              1.18         0        0               0
+AgeInYears                            1.18         0        0               0
 GenderCodeF                              .         0        0               0
 GenderCodeM                              .         0        0               0
 RaceEthnicityAsian                       .         0        0               0
@@ -834,9 +869,9 @@ RaceEthnicityWhite                       .         0        0               0
 
 Sample Sizes:
           Control Treated
-All        542062      55
-Matched       550      55
-Unmatched  541512       0
+All        542062       6
+Matched        60       6
+Unmatched  542002       0
 Discarded       0       0
 ```
 
@@ -957,38 +992,28 @@ master.summary.table |>
 <tbody>
   <tr>
    <td style="text-align:left;"> Age </td>
-   <td style="text-align:left;"> 47.47 ± 16.55 </td>
-   <td style="text-align:left;"> 47.47 ± 16.69 </td>
+   <td style="text-align:left;"> 41.50 ± 17.22 </td>
+   <td style="text-align:left;"> 41.50 ± 18.71 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> BMI </td>
-   <td style="text-align:left;"> 29.83 ± 7.73 </td>
-   <td style="text-align:left;"> 35.16 ± 9.49 </td>
+   <td style="text-align:left;"> 29.92 ± 8.27 </td>
+   <td style="text-align:left;"> 35.26 ± 7.09 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Female </td>
-   <td style="text-align:left;"> 470 (85.45%) </td>
-   <td style="text-align:left;"> 47 (85.45%) </td>
-  </tr>
-  <tr>
-   <td style="text-align:left;"> Male </td>
-   <td style="text-align:left;"> 80 (14.55%) </td>
-   <td style="text-align:left;"> 8 (14.55%) </td>
+   <td style="text-align:left;"> 60 (100.00%) </td>
+   <td style="text-align:left;"> 6 (100.00%) </td>
   </tr>
   <tr>
    <td style="text-align:left;"> White </td>
-   <td style="text-align:left;"> 490 (89.09%) </td>
-   <td style="text-align:left;"> 49 (89.09%) </td>
+   <td style="text-align:left;"> 50 (83.33%) </td>
+   <td style="text-align:left;"> 5 (83.33%) </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Black </td>
-   <td style="text-align:left;"> 40  (7.27%) </td>
-   <td style="text-align:left;"> 4  (7.27%) </td>
-  </tr>
-  <tr>
-   <td style="text-align:left;"> Hispanic or Latino </td>
-   <td style="text-align:left;"> 20  (3.64%) </td>
-   <td style="text-align:left;"> 2  (3.64%) </td>
+   <td style="text-align:left;"> 10 (16.67%) </td>
+   <td style="text-align:left;"> 1 (16.67%) </td>
   </tr>
 </tbody>
 </table>
@@ -1020,11 +1045,11 @@ master.data |>
 <tbody>
   <tr>
    <td style="text-align:right;"> 0 </td>
-   <td style="text-align:right;"> 9.281442e-30 </td>
+   <td style="text-align:right;"> 1.250753e-28 </td>
   </tr>
   <tr>
    <td style="text-align:right;"> 1 </td>
-   <td style="text-align:right;"> 2.232954e-30 </td>
+   <td style="text-align:right;"> 1.716739e-55 </td>
   </tr>
 </tbody>
 </table>
@@ -1055,8 +1080,8 @@ wilcox.test(BMI~Cushings,master.data) |>
  </thead>
 <tbody>
   <tr>
-   <td style="text-align:right;"> 9896 </td>
-   <td style="text-align:right;"> 2.334043e-05 </td>
+   <td style="text-align:right;"> 107 </td>
+   <td style="text-align:right;"> 0.1058542 </td>
    <td style="text-align:left;"> Wilcoxon rank sum test with continuity correction </td>
    <td style="text-align:left;"> two.sided </td>
   </tr>
@@ -1074,21 +1099,21 @@ gender.chisq(master.summary.gender,
 ::: {.cell-output-display}
 `````{=html}
 <table class="table" style="width: auto !important; margin-left: auto; margin-right: auto;">
-<caption>Chi-squared test for equal proportions of males and females in the master sample</caption>
+<caption>Chi-squared test for equal proportions of males and females in the master sample -- NOT RUN: fewer than two of Male/Female present with parseable counts.</caption>
  <thead>
   <tr>
-   <th style="text-align:right;"> statistic </th>
-   <th style="text-align:right;"> p.value </th>
-   <th style="text-align:right;"> parameter </th>
-   <th style="text-align:left;"> method </th>
+   <th style="text-align:left;"> Group </th>
+   <th style="text-align:left;"> Controls </th>
+   <th style="text-align:left;"> Cushing's </th>
+   <th style="text-align:right;"> n </th>
   </tr>
  </thead>
 <tbody>
   <tr>
-   <td style="text-align:right;"> 27.7 </td>
-   <td style="text-align:right;"> 1.450309e-07 </td>
-   <td style="text-align:right;"> 1 </td>
-   <td style="text-align:left;"> Chi-squared test for given probabilities </td>
+   <td style="text-align:left;"> Female </td>
+   <td style="text-align:left;"> 60 (100.00%) </td>
+   <td style="text-align:left;"> 6 (100.00%) </td>
+   <td style="text-align:right;"> 6 </td>
   </tr>
 </tbody>
 </table>
@@ -1171,9 +1196,9 @@ Table: Gender distribution before matching, by gender code
 
 |GenderCode | Total Population| Cushing's Disease|
 |:----------|----------------:|-----------------:|
-|F          |           299135|                48|
-|M          |           273459|                 8|
-|Total      |           572594|                56|
+|F          |           299135|                 6|
+|M          |           273459|                 1|
+|Total      |           572594|                 7|
 
 
 :::
@@ -1192,7 +1217,7 @@ female.totals<-
 :::
 
 
-- Prior to matching by Gender, we noted that participants with Cushing's disease were more likely to identify as Female (**85.7142857%** than the overall Michigan Medicine participant population (**52.2420773%** **p=1.0570827\times 10^{-6}**)
+- Prior to matching by Gender, we noted that participants with Cushing's disease were more likely to identify as Female (**85.7142857%** than the overall Michigan Medicine participant population (**52.2420773%** **p=0.1631339**)
 
 
 ::: {.cell}
@@ -1299,8 +1324,8 @@ gender.unmatched.summary |>
 :::
 
 
-- Prior to matching for Race and Ethnicity, we noted that participants with Cushing’s disease were more likely to identify as Non-Hispanic White (**89.2857143%** than the overall Michigan Medicine participant population (**78.1625375%** Non-Hispanic White, **p=0.0638883**)
-- Correspondingly, participants with Cushing’s disease were less likely to identify as Asian (**p=0.1541646**) or Black. (**p=0.7017074**).
+- Prior to matching for Race and Ethnicity, we noted that participants with Cushing’s disease were more likely to identify as Non-Hispanic White (**85.7142857%** than the overall Michigan Medicine participant population (**78.1625375%** Non-Hispanic White, **p=0.9791142**)
+- Correspondingly, participants with Cushing’s disease were less likely to identify as Asian (**p=1**) or Black. (**p=1**).
 
 
 ::: {.cell}
@@ -1354,7 +1379,7 @@ race.matching |>
 :::
 
 
-- As we expected, participants with Cushing’s disease had a higher BMI than the controls, with **67.2727273**% of participants with Cushing’s disease having a BMI above 30 kg/m2, compared to only **43.4545455%** controls (p=**0.0011977**).  
+- As we expected, participants with Cushing’s disease had a higher BMI than the controls, with **83.3333333**% of participants with Cushing’s disease having a BMI above 30 kg/m2, compared to only **48.3333333%** controls (p=**0.2273444**).  
 
 
 ::: {.cell}
@@ -1445,30 +1470,30 @@ master.data.dist |>
   <tr>
    <td style="text-align:left;"> Non-Obese </td>
    <td style="text-align:right;"> 0 </td>
-   <td style="text-align:right;"> 1.653449e-24 </td>
-   <td style="text-align:right;"> 2.847779e-25 </td>
-   <td style="text-align:right;"> 311 </td>
+   <td style="text-align:right;"> 4.341934e-49 </td>
+   <td style="text-align:right;"> 3.615606e-27 </td>
+   <td style="text-align:right;"> 31 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Non-Obese </td>
    <td style="text-align:right;"> 1 </td>
-   <td style="text-align:right;"> 8.786049e-43 </td>
-   <td style="text-align:right;"> 1.561448e-37 </td>
-   <td style="text-align:right;"> 18 </td>
+   <td style="text-align:right;"> 3.768616e-30 </td>
+   <td style="text-align:right;"> 3.533034e-31 </td>
+   <td style="text-align:right;"> 1 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Obese </td>
    <td style="text-align:right;"> 0 </td>
-   <td style="text-align:right;"> 3.851480e-28 </td>
-   <td style="text-align:right;"> 2.335575e-43 </td>
-   <td style="text-align:right;"> 239 </td>
+   <td style="text-align:right;"> 4.355541e-49 </td>
+   <td style="text-align:right;"> 4.069106e-44 </td>
+   <td style="text-align:right;"> 29 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Obese </td>
    <td style="text-align:right;"> 1 </td>
-   <td style="text-align:right;"> 3.459634e-23 </td>
-   <td style="text-align:right;"> 1.461437e-40 </td>
-   <td style="text-align:right;"> 37 </td>
+   <td style="text-align:right;"> 1.558324e-53 </td>
+   <td style="text-align:right;"> 7.870317e-59 </td>
+   <td style="text-align:right;"> 5 </td>
   </tr>
 </tbody>
 </table>
@@ -1541,27 +1566,36 @@ for (var in cat_vars) {
     ) %>%
     rename(Variable = !!sym(var))
 
+  # pivot_wider only creates a column for groups actually present in the data.
+  # With the matched samples now small, a whole group can be absent (no obese
+  # cases, say), which would make the across() below fail on a missing column.
+  group.cols <- c("Non_Obese_0", "Non_Obese_1", "Obese_0", "Obese_1")
+  for (gc in setdiff(group.cols, names(counts_df))) counts_df[[gc]] <- 0L
+
+  # Total for sorting, taken from the numeric counts BEFORE they are formatted.
+  # This previously formatted first and then parsed the numbers back out of the
+  # strings via sapply(); sapply() collapses to a plain vector when the table
+  # has a single row, and rowSums() then fails with "'x' must be an array of at
+  # least two dimensions".  One row occurs whenever GenderName or RaceEthnicity
+  # has only one level in the matched sample, which now happens.
+  counts_df <- counts_df %>%
+    mutate(total_count = rowSums(across(all_of(group.cols)), na.rm = TRUE))
+
   # Calculate group-wise (column-wise) percentages
   counts_df <- counts_df %>%
-    mutate(across(c(Non_Obese_0, Non_Obese_1, Obese_0, Obese_1),
+    mutate(across(all_of(group.cols),
                   ~ sprintf("%d (%.1f%%)", .x, .x / sum(.x, na.rm = TRUE) * 100),
-                  .names = "{.col}"))
-
-  # Calculate total count for sorting (sum of numeric part of formatted strings)
-  counts_df <- counts_df %>%
-    mutate(total_count = rowSums(
-      sapply(select(., Non_Obese_0, Non_Obese_1, Obese_0, Obese_1),
-             function(x) as.numeric(gsub(" .*", "", x)))
-    )) %>%
+                  .names = "{.col}")) %>%
     # Sort by total count in descending order
     arrange(desc(total_count)) %>%
     # Select desired columns
-    select(Variable, Non_Obese_0, Non_Obese_1, Obese_0, Obese_1)
+    select(Variable, all_of(group.cols))
 
-  # Compute chi-squared test p-value
+  # Compute chi-squared test p-value.  A degenerate contingency table (a single
+  # level in either dimension) is possible at these sample sizes, so a failure
+  # yields NA rather than stopping the render.
   cont_table <- table(master.data[[var]], master.data$group)
-  chi_test <- chisq.test(cont_table)
-  p_val <- chi_test$p.value
+  p_val <- tryCatch(chisq.test(cont_table)$p.value, error = function(e) NA_real_)
 
   # Add p-value to the first row
   counts_df <- counts_df %>%
@@ -1605,66 +1639,50 @@ kable(master.2x2.table,
 <tbody>
   <tr>
    <td style="text-align:left;"> n </td>
-   <td style="text-align:left;"> 311 </td>
-   <td style="text-align:left;"> 18 </td>
-   <td style="text-align:left;"> 239 </td>
-   <td style="text-align:left;"> 37 </td>
+   <td style="text-align:left;"> 31 </td>
+   <td style="text-align:left;"> 1 </td>
+   <td style="text-align:left;"> 29 </td>
+   <td style="text-align:left;"> 5 </td>
    <td style="text-align:right;"> NA </td>
   </tr>
   <tr>
    <td style="text-align:left;"> BMI </td>
-   <td style="text-align:left;"> 24.49 +/- 3.29 </td>
-   <td style="text-align:left;"> 25.76 +/- 2.91 </td>
-   <td style="text-align:left;"> 36.77 +/- 6.17 </td>
-   <td style="text-align:left;"> 39.73 +/- 8.09 </td>
+   <td style="text-align:left;"> 23.58 +/- 3.53 </td>
+   <td style="text-align:left;"> 22.83 +/- NA </td>
+   <td style="text-align:left;"> 36.69 +/- 6.23 </td>
+   <td style="text-align:left;"> 37.75 +/- 4.05 </td>
    <td style="text-align:right;"> 0.0000000 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Age </td>
-   <td style="text-align:left;"> 46.1 +/- 17.22 </td>
-   <td style="text-align:left;"> 52.11 +/- 15.26 </td>
-   <td style="text-align:left;"> 49.26 +/- 15.5 </td>
-   <td style="text-align:left;"> 45.22 +/- 17.09 </td>
-   <td style="text-align:right;"> 0.0599098 </td>
+   <td style="text-align:left;"> 38.9 +/- 15.52 </td>
+   <td style="text-align:left;"> 67 +/- NA </td>
+   <td style="text-align:left;"> 44.28 +/- 18.74 </td>
+   <td style="text-align:left;"> 36.4 +/- 15.57 </td>
+   <td style="text-align:right;"> 0.2711383 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Female </td>
-   <td style="text-align:left;"> 258 (83.0%) </td>
-   <td style="text-align:left;"> 13 (72.2%) </td>
-   <td style="text-align:left;"> 212 (88.7%) </td>
-   <td style="text-align:left;"> 34 (91.9%) </td>
-   <td style="text-align:right;"> 0.0613403 </td>
-  </tr>
-  <tr>
-   <td style="text-align:left;"> Male </td>
-   <td style="text-align:left;"> 53 (17.0%) </td>
-   <td style="text-align:left;"> 5 (27.8%) </td>
-   <td style="text-align:left;"> 27 (11.3%) </td>
-   <td style="text-align:left;"> 3 (8.1%) </td>
-   <td style="text-align:right;"> NA </td>
+   <td style="text-align:left;"> 31 (100.0%) </td>
+   <td style="text-align:left;"> 1 (100.0%) </td>
+   <td style="text-align:left;"> 29 (100.0%) </td>
+   <td style="text-align:left;"> 5 (100.0%) </td>
+   <td style="text-align:right;"> 0.0000000 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> White </td>
-   <td style="text-align:left;"> 280 (90.0%) </td>
-   <td style="text-align:left;"> 17 (94.4%) </td>
-   <td style="text-align:left;"> 210 (87.9%) </td>
-   <td style="text-align:left;"> 32 (86.5%) </td>
-   <td style="text-align:right;"> 0.9326381 </td>
+   <td style="text-align:left;"> 26 (83.9%) </td>
+   <td style="text-align:left;"> 1 (100.0%) </td>
+   <td style="text-align:left;"> 24 (82.8%) </td>
+   <td style="text-align:left;"> 4 (80.0%) </td>
+   <td style="text-align:right;"> 0.9685495 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Black </td>
-   <td style="text-align:left;"> 21 (6.8%) </td>
-   <td style="text-align:left;"> 1 (5.6%) </td>
-   <td style="text-align:left;"> 19 (7.9%) </td>
-   <td style="text-align:left;"> 3 (8.1%) </td>
-   <td style="text-align:right;"> NA </td>
-  </tr>
-  <tr>
-   <td style="text-align:left;"> Hispanic or Latino </td>
-   <td style="text-align:left;"> 10 (3.2%) </td>
+   <td style="text-align:left;"> 5 (16.1%) </td>
    <td style="text-align:left;"> 0 (0.0%) </td>
-   <td style="text-align:left;"> 10 (4.2%) </td>
-   <td style="text-align:left;"> 2 (5.4%) </td>
+   <td style="text-align:left;"> 5 (17.2%) </td>
+   <td style="text-align:left;"> 1 (20.0%) </td>
    <td style="text-align:right;"> NA </td>
   </tr>
 </tbody>
@@ -1722,6 +1740,18 @@ Note: no matched Cushing's patients in the 'Asian' race/ethnicity category.
 
 ```{.r .cell-code}
 matched.hl.cushings    <- stratum.counts(matched.table.raceethnicity.cushings, "Hispanic or Latino")
+```
+
+::: {.cell-output .cell-output-stdout}
+
+```
+Note: no matched Cushing's patients in the 'Hispanic or Latino' race/ethnicity category.
+```
+
+
+:::
+
+```{.r .cell-code}
 matched.total.cushings <- stratum.counts(matched.table.raceethnicity.cushings, "Total")
 
 matched.nonasian.cushings <- matched.total.cushings - matched.asian.cushings
@@ -1740,7 +1770,7 @@ safe.fisher.p <- function(a, b) {
 
 Details specified in the manuscript:
 
-- For example, among participants with a $BMI > 30 mg/m^2$, participants with Cushing’s disease had a higher BMI than controls (p=0.0246685).
+- For example, among participants with a $BMI > 30 mg/m^2$, participants with Cushing’s disease had a higher BMI than controls (p=0.5076189).
 
 
 ::: {.cell}
@@ -1791,7 +1821,7 @@ matched.bmi.summary |>
 :::
 
 
-- Females with Cushing’s disease were more likely to have a BMI over 30 kg/m2 (72.3404255% of females with Cushing's disease had a $BMI>30$) than males (37.5%), p=0.1250598).  
+- Females with Cushing’s disease were more likely to have a BMI over 30 kg/m2 (83.3333333% of females with Cushing's disease had a $BMI>30$) than males (%), p=0.1024704).  
 
 
 ::: {.cell}
@@ -1832,7 +1862,7 @@ matched.table.gender[[2]] |>
 :::
 
 
-- Among participants with Cushing’s disease, Asian (%) and Hispanic or Latino (0%) participants were more likely have a BMI  under 30 kg/m2 compared to the overall average (32.7272727%, p=NA and 1 respectively).
+- Among participants with Cushing’s disease, Asian (%) and Hispanic or Latino (%) participants were more likely have a BMI  under 30 kg/m2 compared to the overall average (16.6666667%, p=NA and NA respectively).
 - The average age of participants with Cushing’s disease with or without obesity was similar.
 
 
@@ -1863,18 +1893,18 @@ matchit(formula = Cushings ~ AgeInYears + GenderCode + RaceEthnicity,
 
 Summary of Balance for All Data:
                                 Means Treated Means Control Std. Mean Diff.
-distance                               0.0000        0.0000         11.7590
-AgeInYears                            57.3333       53.7865          0.5211
-GenderCodeF                            1.0000        0.5167          0.9671
-GenderCodeM                            0.0000        0.4833         -0.9671
-RaceEthnicityAsian                     0.0000        0.0665         -0.2669
-RaceEthnicityBlack                     0.0000        0.1076         -0.3472
-RaceEthnicityHispanic or Latino        0.0000        0.0394         -0.2024
-RaceEthnicityOther                     0.0000        0.0353         -0.1914
-RaceEthnicityWhite                     1.0000        0.7512          0.5755
+distance                                    0        0.0000          1.7491
+AgeInYears                                 28       53.7865         -1.3247
+GenderCodeF                                 1        0.5167          0.9671
+GenderCodeM                                 0        0.4833         -0.9671
+RaceEthnicityAsian                          0        0.0665         -0.2669
+RaceEthnicityBlack                          0        0.1076         -0.3472
+RaceEthnicityHispanic or Latino             0        0.0394         -0.2024
+RaceEthnicityOther                          0        0.0353         -0.1914
+RaceEthnicityWhite                          1        0.7512          0.5755
                                 Var. Ratio eCDF Mean eCDF Max
-distance                            0.0118    0.4740   0.7741
-AgeInYears                          0.1223    0.1317   0.4162
+distance                                 .    0.4349   0.9559
+AgeInYears                               .    0.3136   0.8754
 GenderCodeF                              .    0.4833   0.4833
 GenderCodeM                              .    0.4833   0.4833
 RaceEthnicityAsian                       .    0.0665   0.0665
@@ -1885,18 +1915,18 @@ RaceEthnicityWhite                       .    0.2488   0.2488
 
 Summary of Balance for Matched Data:
                                 Means Treated Means Control Std. Mean Diff.
-distance                               0.0000        0.0000               0
-AgeInYears                            57.3333       57.3333               0
-GenderCodeF                            1.0000        1.0000               0
-GenderCodeM                            0.0000        0.0000               0
-RaceEthnicityAsian                     0.0000        0.0000               0
-RaceEthnicityBlack                     0.0000        0.0000               0
-RaceEthnicityHispanic or Latino        0.0000        0.0000               0
-RaceEthnicityOther                     0.0000        0.0000               0
-RaceEthnicityWhite                     1.0000        1.0000               0
+distance                                    0             0               0
+AgeInYears                                 28            28               0
+GenderCodeF                                 1             1               0
+GenderCodeM                                 0             0               0
+RaceEthnicityAsian                          0             0               0
+RaceEthnicityBlack                          0             0               0
+RaceEthnicityHispanic or Latino             0             0               0
+RaceEthnicityOther                          0             0               0
+RaceEthnicityWhite                          1             1               0
                                 Var. Ratio eCDF Mean eCDF Max Std. Pair Dist.
-distance                              1.45         0        0               0
-AgeInYears                            1.45         0        0               0
+distance                                 .         0        0               0
+AgeInYears                               .         0        0               0
 GenderCodeF                              .         0        0               0
 GenderCodeM                              .         0        0               0
 RaceEthnicityAsian                       .         0        0               0
@@ -1907,9 +1937,9 @@ RaceEthnicityWhite                       .         0        0               0
 
 Sample Sizes:
           Control Treated
-All        256887       3
-Matched        30       3
-Unmatched  256857       0
+All        256887       1
+Matched        10       1
+Unmatched  256877       0
 Discarded       0       0
 ```
 
@@ -2029,23 +2059,23 @@ hba1c.summary.table |>
 <tbody>
   <tr>
    <td style="text-align:left;"> Age </td>
-   <td style="text-align:left;"> 57.33 ± 5.65 </td>
-   <td style="text-align:left;"> 57.33 ± 6.81 </td>
+   <td style="text-align:left;"> 28.00 ± 0.00 </td>
+   <td style="text-align:left;"> 28.00 ± NA </td>
   </tr>
   <tr>
    <td style="text-align:left;"> BMI </td>
-   <td style="text-align:left;"> 29.37 ± 8.24 </td>
-   <td style="text-align:left;"> 37.32 ± 10.49 </td>
+   <td style="text-align:left;"> 32.27 ± 6.02 </td>
+   <td style="text-align:left;"> 30.78 ± NA </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Female </td>
-   <td style="text-align:left;"> 30 (100.00%) </td>
-   <td style="text-align:left;"> 3 (100.00%) </td>
+   <td style="text-align:left;"> 10 (100.00%) </td>
+   <td style="text-align:left;"> 1 (100.00%) </td>
   </tr>
   <tr>
    <td style="text-align:left;"> White </td>
-   <td style="text-align:left;"> 30 (100.00%) </td>
-   <td style="text-align:left;"> 3 (100.00%) </td>
+   <td style="text-align:left;"> 10 (100.00%) </td>
+   <td style="text-align:left;"> 1 (100.00%) </td>
   </tr>
 </tbody>
 </table>
@@ -2077,11 +2107,11 @@ hba1c.data |>
 <tbody>
   <tr>
    <td style="text-align:right;"> 0 </td>
-   <td style="text-align:right;"> 1.476009e-45 </td>
+   <td style="text-align:right;"> 5.181325e-39 </td>
   </tr>
   <tr>
    <td style="text-align:right;"> 1 </td>
-   <td style="text-align:right;"> 2.714517e-52 </td>
+   <td style="text-align:right;"> 9.792949e-31 </td>
   </tr>
 </tbody>
 </table>
@@ -2111,8 +2141,8 @@ wilcox.test(BMI~Cushings,hba1c.data) |>
  </thead>
 <tbody>
   <tr>
-   <td style="text-align:right;"> 20 </td>
-   <td style="text-align:right;"> 0.1312317 </td>
+   <td style="text-align:right;"> 4 </td>
+   <td style="text-align:right;"> 0.9090909 </td>
    <td style="text-align:left;"> Wilcoxon rank sum exact test </td>
    <td style="text-align:left;"> two.sided </td>
   </tr>
@@ -2142,9 +2172,9 @@ gender.chisq(hba1c.summary.gender,
 <tbody>
   <tr>
    <td style="text-align:left;"> Female </td>
-   <td style="text-align:left;"> 30 (100.00%) </td>
-   <td style="text-align:left;"> 3 (100.00%) </td>
-   <td style="text-align:right;"> 3 </td>
+   <td style="text-align:left;"> 10 (100.00%) </td>
+   <td style="text-align:left;"> 1 (100.00%) </td>
+   <td style="text-align:right;"> 1 </td>
   </tr>
 </tbody>
 </table>
@@ -2306,12 +2336,11 @@ hba1c.summary %>% kable(caption="Summary of Hb1ac levels by obesity and pre-exis
 
 Table: Summary of Hb1ac levels by obesity and pre-existing Cushing's
 
-| Cushings|Obesity   |     mean|        se|        sd|  n|
-|--------:|:---------|--------:|---------:|---------:|--:|
-|        0|Non-Obese | 5.738889| 0.1972257| 0.8367577| 18|
-|        0|Obese     | 6.400000| 0.4931347| 1.7082687| 12|
-|        1|Non-Obese | 5.900000|        NA|        NA|  1|
-|        1|Obese     | 7.450000| 1.2500000| 1.7677670|  2|
+| Cushings|Obesity   | mean|        se|        sd|  n|
+|--------:|:---------|----:|---------:|---------:|--:|
+|        0|Non-Obese | 5.12| 0.1356466| 0.3033150|  5|
+|        0|Obese     | 5.42| 0.1984943| 0.4438468|  5|
+|        1|Obese     | 5.70|        NA|        NA|  1|
 
 
 :::
@@ -2328,12 +2357,12 @@ lm(value ~ Cushings + Obesity + Cushings:Obesity,data=hba1c.data) |>
 
 Table: 2x2 ANOVA with Interaction for effects of Obesity and Cushings on Hba1c
 
-|term                  |  estimate| std.error|  statistic|   p.value|
-|:---------------------|---------:|---------:|----------:|---------:|
-|(Intercept)           | 5.7388889| 0.3004715| 19.0996139| 0.0000000|
-|Cushings              | 0.1611111| 1.3097247|  0.1230114| 0.9029466|
-|ObesityObese          | 0.6611111| 0.4750871|  1.3915577| 0.1746394|
-|Cushings:ObesityObese | 0.8888889| 1.6319778|  0.5446697| 0.5901449|
+|term                  | estimate| std.error|  statistic|   p.value|
+|:---------------------|--------:|---------:|----------:|---------:|
+|(Intercept)           |     5.12| 0.1700000| 30.1176471| 0.0000000|
+|Cushings              |     0.28| 0.4164133|  0.6724089| 0.5202676|
+|ObesityObese          |     0.30| 0.2404163|  1.2478355| 0.2473769|
+|Cushings:ObesityObese |       NA|        NA|         NA|        NA|
 
 
 :::
@@ -2355,12 +2384,12 @@ if (n_distinct(hba1c.data$ObesityIII) > 1) {
 
 Table: 2x2 ANOVA with Interaction for effects of Class III Obesity and Cushings on Hba1c
 
-|term                               |   estimate| std.error|  statistic|   p.value|
-|:----------------------------------|----------:|---------:|----------:|---------:|
-|(Intercept)                        |  6.0296296| 0.2450219| 24.6085374| 0.0000000|
-|Cushings                           |  0.0203704| 0.9330155|  0.0218328| 0.9827308|
-|ObesityIIIClass III Obese          | -0.2629630| 0.7748272| -0.3393827| 0.7367670|
-|Cushings:ObesityIIIClass III Obese |  2.9129630| 1.7412075|  1.6729557| 0.1050917|
+|term                               |  estimate| std.error| statistic|   p.value|
+|:----------------------------------|---------:|---------:|---------:|---------:|
+|(Intercept)                        | 5.1666667| 0.0763763| 67.647546| 0.0000000|
+|Cushings                           | 0.5333333| 0.2415229|  2.208210| 0.0582434|
+|ObesityIIIClass III Obese          | 1.0333333| 0.2415229|  4.278407| 0.0026933|
+|Cushings:ObesityIIIClass III Obese |        NA|        NA|        NA|        NA|
 
 
 :::
@@ -2376,12 +2405,12 @@ lm(value ~ Cushings + BMI + Cushings:Obesity,data=hba1c.data) |>
 
 Table: 2x2 ANOVA with Interaction for effects of Obesity and BMI on Hba1c
 
-|term                  |   estimate| std.error|  statistic|   p.value|
-|:---------------------|----------:|---------:|----------:|---------:|
-|(Intercept)           |  5.2161740| 0.8809963|  5.9207671| 0.0000020|
-|Cushings              | -0.0289772| 1.3214368| -0.0219286| 0.9826551|
-|BMI                   |  0.0268025| 0.0288927|  0.9276550| 0.3612435|
-|Cushings:ObesityObese |  1.1186283| 1.6558110|  0.6755773| 0.5046609|
+|term                  |  estimate| std.error| statistic|   p.value|
+|:---------------------|---------:|---------:|---------:|---------:|
+|(Intercept)           | 3.8406203| 0.5521759|  6.955429| 0.0001178|
+|Cushings              | 0.4961102| 0.3201728|  1.549508| 0.1598539|
+|BMI                   | 0.0442891| 0.0168472|  2.628866| 0.0302313|
+|Cushings:ObesityObese |        NA|        NA|        NA|        NA|
 
 
 :::
@@ -2407,7 +2436,7 @@ model.hba1c <- fit.outcome.model(hba1c.data, "value",
 ::: {.cell-output .cell-output-stdout}
 
 ```
-HbA1c: RaceEthnicity, GenderName constant within this matched sample and dropped from the adjusted model (n = 33)
+HbA1c: RaceEthnicity, AgeInYears, GenderName constant within this matched sample and dropped from the adjusted model (n = 11)
 ```
 
 
@@ -2441,12 +2470,11 @@ hba1c.summary %>% kable(caption="Summary of HbA1c levels by obesity and pre-exis
 
 Table: Summary of HbA1c levels by obesity and pre-existing Cushing's
 
-| Cushings|Obesity   |     mean|        se|        sd|  n|
-|--------:|:---------|--------:|---------:|---------:|--:|
-|        0|Non-Obese | 5.738889| 0.1972257| 0.8367577| 18|
-|        0|Obese     | 6.400000| 0.4931347| 1.7082687| 12|
-|        1|Non-Obese | 5.900000|        NA|        NA|  1|
-|        1|Obese     | 7.450000| 1.2500000| 1.7677670|  2|
+| Cushings|Obesity   | mean|        se|        sd|  n|
+|--------:|:---------|----:|---------:|---------:|--:|
+|        0|Non-Obese | 5.12| 0.1356466| 0.3033150|  5|
+|        0|Obese     | 5.42| 0.1984943| 0.4438468|  5|
+|        1|Obese     | 5.70|        NA|        NA|  1|
 
 
 :::
@@ -2462,12 +2490,12 @@ lm(value ~ Cushings + Obesity + Cushings:Obesity,data=hba1c.data) |>
 
 Table: 2x2 ANOVA with Interaction for effects of Obesity and Cushings on HbA1c
 
-|term                  |  estimate| std.error|  statistic|   p.value|
-|:---------------------|---------:|---------:|----------:|---------:|
-|(Intercept)           | 5.7388889| 0.3004715| 19.0996139| 0.0000000|
-|Cushings              | 0.1611111| 1.3097247|  0.1230114| 0.9029466|
-|ObesityObese          | 0.6611111| 0.4750871|  1.3915577| 0.1746394|
-|Cushings:ObesityObese | 0.8888889| 1.6319778|  0.5446697| 0.5901449|
+|term                  | estimate| std.error|  statistic|   p.value|
+|:---------------------|--------:|---------:|----------:|---------:|
+|(Intercept)           |     5.12| 0.1700000| 30.1176471| 0.0000000|
+|Cushings              |     0.28| 0.4164133|  0.6724089| 0.5202676|
+|ObesityObese          |     0.30| 0.2404163|  1.2478355| 0.2473769|
+|Cushings:ObesityObese |       NA|        NA|         NA|        NA|
 
 
 :::
@@ -2483,12 +2511,12 @@ lm(value ~ Cushings + BMI + Cushings:Obesity,data=hba1c.data) |>
 
 Table: 2x2 ANOVA with Interaction for effects of Obesity and BMI on HbA1c
 
-|term                  |   estimate| std.error|  statistic|   p.value|
-|:---------------------|----------:|---------:|----------:|---------:|
-|(Intercept)           |  5.2161740| 0.8809963|  5.9207671| 0.0000020|
-|Cushings              | -0.0289772| 1.3214368| -0.0219286| 0.9826551|
-|BMI                   |  0.0268025| 0.0288927|  0.9276550| 0.3612435|
-|Cushings:ObesityObese |  1.1186283| 1.6558110|  0.6755773| 0.5046609|
+|term                  |  estimate| std.error| statistic|   p.value|
+|:---------------------|---------:|---------:|---------:|---------:|
+|(Intercept)           | 3.8406203| 0.5521759|  6.955429| 0.0001178|
+|Cushings              | 0.4961102| 0.3201728|  1.549508| 0.1598539|
+|BMI                   | 0.0442891| 0.0168472|  2.628866| 0.0302313|
+|Cushings:ObesityObese |        NA|        NA|        NA|        NA|
 
 
 :::
@@ -2522,40 +2550,40 @@ matchit(formula = Cushings ~ AgeInYears + GenderCode + RaceEthnicity,
 
 Summary of Balance for All Data:
                                 Means Treated Means Control Std. Mean Diff.
-distance                               0.0002        0.0001          1.0750
-AgeInYears                            47.4727       50.1111         -0.1581
-GenderCodeF                            0.8545        0.5189          0.9521
-GenderCodeM                            0.1455        0.4811         -0.9521
-RaceEthnicityAsian                     0.0000        0.0491         -0.2271
-RaceEthnicityBlack                     0.0727        0.0951         -0.0863
-RaceEthnicityHispanic or Latino        0.0364        0.0359          0.0024
-RaceEthnicityOther                     0.0000        0.0349         -0.1903
-RaceEthnicityWhite                     0.8909        0.7849          0.3399
+distance                                  0.0        0.0000          1.0829
+AgeInYears                               39.6       50.1111         -0.5189
+GenderCodeF                               1.0        0.5189          0.9629
+GenderCodeM                               0.0        0.4811         -0.9629
+RaceEthnicityAsian                        0.0        0.0491         -0.2271
+RaceEthnicityBlack                        0.2        0.0951          0.2622
+RaceEthnicityHispanic or Latino           0.0        0.0359         -0.1930
+RaceEthnicityOther                        0.0        0.0349         -0.1903
+RaceEthnicityWhite                        0.8        0.7849          0.0376
                                 Var. Ratio eCDF Mean eCDF Max
-distance                            0.5390    0.1618   0.4084
-AgeInYears                          0.5591    0.0626   0.1857
-GenderCodeF                              .    0.3357   0.3357
-GenderCodeM                              .    0.3357   0.3357
+distance                            1.6063    0.3762   0.6508
+AgeInYears                          0.8234    0.1411   0.3934
+GenderCodeF                              .    0.4811   0.4811
+GenderCodeM                              .    0.4811   0.4811
 RaceEthnicityAsian                       .    0.0491   0.0491
-RaceEthnicityBlack                       .    0.0224   0.0224
-RaceEthnicityHispanic or Latino          .    0.0005   0.0005
+RaceEthnicityBlack                       .    0.1049   0.1049
+RaceEthnicityHispanic or Latino          .    0.0359   0.0359
 RaceEthnicityOther                       .    0.0349   0.0349
-RaceEthnicityWhite                       .    0.1060   0.1060
+RaceEthnicityWhite                       .    0.0151   0.0151
 
 Summary of Balance for Matched Data:
                                 Means Treated Means Control Std. Mean Diff.
-distance                               0.0002        0.0002               0
-AgeInYears                            47.4727       47.4727               0
-GenderCodeF                            0.8545        0.8545               0
-GenderCodeM                            0.1455        0.1455               0
-RaceEthnicityAsian                     0.0000        0.0000               0
-RaceEthnicityBlack                     0.0727        0.0727               0
-RaceEthnicityHispanic or Latino        0.0364        0.0364               0
-RaceEthnicityOther                     0.0000        0.0000               0
-RaceEthnicityWhite                     0.8909        0.8909               0
+distance                                  0.0           0.0              -0
+AgeInYears                               39.6          39.6               0
+GenderCodeF                               1.0           1.0               0
+GenderCodeM                               0.0           0.0               0
+RaceEthnicityAsian                        0.0           0.0               0
+RaceEthnicityBlack                        0.2           0.2               0
+RaceEthnicityHispanic or Latino           0.0           0.0               0
+RaceEthnicityOther                        0.0           0.0               0
+RaceEthnicityWhite                        0.8           0.8               0
                                 Var. Ratio eCDF Mean eCDF Max Std. Pair Dist.
-distance                            1.0167         0        0               0
-AgeInYears                          1.0167         0        0               0
+distance                             1.225         0        0               0
+AgeInYears                           1.225         0        0               0
 GenderCodeF                              .         0        0               0
 GenderCodeM                              .         0        0               0
 RaceEthnicityAsian                       .         0        0               0
@@ -2566,9 +2594,9 @@ RaceEthnicityWhite                       .         0        0               0
 
 Sample Sizes:
           Control Treated
-All        513168      55
-Matched       550      55
-Unmatched  512618       0
+All        513168       5
+Matched        50       5
+Unmatched  513118       0
 Discarded       0       0
 ```
 
@@ -2688,38 +2716,28 @@ glucose.summary.table |>
 <tbody>
   <tr>
    <td style="text-align:left;"> Age </td>
-   <td style="text-align:left;"> 47.47 ± 16.55 </td>
-   <td style="text-align:left;"> 47.47 ± 16.69 </td>
+   <td style="text-align:left;"> 39.60 ± 18.30 </td>
+   <td style="text-align:left;"> 39.60 ± 20.26 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> BMI </td>
-   <td style="text-align:left;"> 29.24 ± 7.05 </td>
-   <td style="text-align:left;"> 35.16 ± 9.49 </td>
+   <td style="text-align:left;"> 29.43 ± 8.34 </td>
+   <td style="text-align:left;"> 34.04 ± 7.18 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Female </td>
-   <td style="text-align:left;"> 470 (85.45%) </td>
-   <td style="text-align:left;"> 47 (85.45%) </td>
-  </tr>
-  <tr>
-   <td style="text-align:left;"> Male </td>
-   <td style="text-align:left;"> 80 (14.55%) </td>
-   <td style="text-align:left;"> 8 (14.55%) </td>
+   <td style="text-align:left;"> 50 (100.00%) </td>
+   <td style="text-align:left;"> 5 (100.00%) </td>
   </tr>
   <tr>
    <td style="text-align:left;"> White </td>
-   <td style="text-align:left;"> 490 (89.09%) </td>
-   <td style="text-align:left;"> 49 (89.09%) </td>
+   <td style="text-align:left;"> 40 (80.00%) </td>
+   <td style="text-align:left;"> 4 (80.00%) </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Black </td>
-   <td style="text-align:left;"> 40  (7.27%) </td>
-   <td style="text-align:left;"> 4  (7.27%) </td>
-  </tr>
-  <tr>
-   <td style="text-align:left;"> Hispanic or Latino </td>
-   <td style="text-align:left;"> 20  (3.64%) </td>
-   <td style="text-align:left;"> 2  (3.64%) </td>
+   <td style="text-align:left;"> 10 (20.00%) </td>
+   <td style="text-align:left;"> 1 (20.00%) </td>
   </tr>
 </tbody>
 </table>
@@ -2751,11 +2769,11 @@ glucose.data |>
 <tbody>
   <tr>
    <td style="text-align:right;"> 0 </td>
-   <td style="text-align:right;"> 1.023066e-30 </td>
+   <td style="text-align:right;"> 7.578734e-36 </td>
   </tr>
   <tr>
    <td style="text-align:right;"> 1 </td>
-   <td style="text-align:right;"> 3.498040e-31 </td>
+   <td style="text-align:right;"> 5.971673e-58 </td>
   </tr>
 </tbody>
 </table>
@@ -2785,8 +2803,8 @@ wilcox.test(BMI~Cushings,glucose.data) |>
  </thead>
 <tbody>
   <tr>
-   <td style="text-align:right;"> 9281 </td>
-   <td style="text-align:right;"> 2.268975e-06 </td>
+   <td style="text-align:right;"> 80 </td>
+   <td style="text-align:right;"> 0.192634 </td>
    <td style="text-align:left;"> Wilcoxon rank sum test with continuity correction </td>
    <td style="text-align:left;"> two.sided </td>
   </tr>
@@ -2804,21 +2822,21 @@ gender.chisq(glucose.summary.gender,
 ::: {.cell-output-display}
 `````{=html}
 <table class="table" style="width: auto !important; margin-left: auto; margin-right: auto;">
-<caption>Chi-squared test for equal proportions of males and females in the Glucose sample</caption>
+<caption>Chi-squared test for equal proportions of males and females in the Glucose sample -- NOT RUN: fewer than two of Male/Female present with parseable counts.</caption>
  <thead>
   <tr>
-   <th style="text-align:right;"> statistic </th>
-   <th style="text-align:right;"> p.value </th>
-   <th style="text-align:right;"> parameter </th>
-   <th style="text-align:left;"> method </th>
+   <th style="text-align:left;"> Group </th>
+   <th style="text-align:left;"> Controls </th>
+   <th style="text-align:left;"> Cushing's </th>
+   <th style="text-align:right;"> n </th>
   </tr>
  </thead>
 <tbody>
   <tr>
-   <td style="text-align:right;"> 27.7 </td>
-   <td style="text-align:right;"> 1.450309e-07 </td>
-   <td style="text-align:right;"> 1 </td>
-   <td style="text-align:left;"> Chi-squared test for given probabilities </td>
+   <td style="text-align:left;"> Female </td>
+   <td style="text-align:left;"> 50 (100.00%) </td>
+   <td style="text-align:left;"> 5 (100.00%) </td>
+   <td style="text-align:right;"> 5 </td>
   </tr>
 </tbody>
 </table>
@@ -2932,7 +2950,18 @@ glucose.data <- positive.values(glucose.data, "Glucose")
 model.glucose <- fit.outcome.model(glucose.data, "value",
                                  c("RaceEthnicity", "AgeInYears", "GenderName"),
                                  "Glucose")
+```
 
+::: {.cell-output .cell-output-stdout}
+
+```
+Glucose: GenderName constant within this matched sample and dropped from the adjusted model (n = 55)
+```
+
+
+:::
+
+```{.r .cell-code}
 ## 1. Adjusted means
 emm.glucose <- adjusted.means(model.glucose, "Glucose")
 
@@ -2960,12 +2989,12 @@ glucose.summary %>% kable(caption="Summary of glucose levels by obesity and pre-
 
 Table: Summary of glucose levels by obesity and pre-existing Cushing's
 
-| Cushings|Obesity   |     mean|       se|       sd|   n|
-|--------:|:---------|--------:|--------:|--------:|---:|
-|        0|Non-Obese | 102.8297| 1.875168| 33.70090| 323|
-|        0|Obese     | 116.0793| 3.662187| 55.17641| 227|
-|        1|Non-Obese | 120.5556| 6.430738| 27.28331|  18|
-|        1|Obese     | 140.2703| 7.003286| 42.59933|  37|
+| Cushings|Obesity   |     mean|        se|        sd|  n|
+|--------:|:---------|--------:|---------:|---------:|--:|
+|        0|Non-Obese | 101.8571|  5.702203|  30.17322| 28|
+|        0|Obese     | 111.1364|  8.586281|  40.27323| 22|
+|        1|Non-Obese | 105.0000|        NA|        NA|  1|
+|        1|Obese     | 139.7500| 51.891513| 103.78303|  4|
 
 
 :::
@@ -2983,10 +3012,10 @@ Table: 2x2 ANOVA with Interaction for effects of Obesity and Cushings on Glucose
 
 |term                  |   estimate| std.error|  statistic|   p.value|
 |:---------------------|----------:|---------:|----------:|---------:|
-|(Intercept)           | 102.829721|  2.414540| 42.5877030| 0.0000000|
-|Cushings              |  17.725834| 10.509339|  1.6866746| 0.0921849|
-|ObesityObese          |  13.249574|  3.758399|  3.5253241| 0.0004552|
-|Cushings:ObesityObese |   6.465141| 13.024443|  0.4963852| 0.6198041|
+|(Intercept)           | 101.857143|  7.980841| 12.7627086| 0.0000000|
+|Cushings              |   3.142857| 42.978142|  0.0731269| 0.9419912|
+|ObesityObese          |   9.279221| 12.031570|  0.7712394| 0.4441237|
+|Cushings:ObesityObese |  25.470779| 48.724144|  0.5227548| 0.6034086|
 
 
 :::
@@ -3002,12 +3031,12 @@ lm(value ~ Cushings + BMI + Cushings:Obesity,data=glucose.data) |>
 
 Table: 2x2 ANOVA with Interaction for effects of Obesity and BMI on Glucose
 
-|term                  |  estimate|  std.error|  statistic|   p.value|
-|:---------------------|---------:|----------:|----------:|---------:|
-|(Intercept)           | 78.512059|  7.5526977| 10.3952339| 0.0000000|
-|Cushings              | 15.787993| 10.3958808|  1.5186778| 0.1293695|
-|BMI                   |  1.018847|  0.2505236|  4.0668724| 0.0000540|
-|Cushings:ObesityObese |  5.492908| 12.9113943|  0.4254311| 0.6706748|
+|term                  |   estimate|  std.error| statistic|   p.value|
+|:---------------------|----------:|----------:|---------:|---------:|
+|(Intercept)           | 98.6939730| 22.0749982| 4.4708485| 0.0000437|
+|Cushings              |  0.6835881| 43.1135800| 0.0158555| 0.9874115|
+|BMI                   |  0.2462390|  0.7219232| 0.3410875| 0.7344390|
+|Cushings:ObesityObese | 31.3009260| 48.5015768| 0.6453589| 0.5215876|
 
 
 :::
@@ -3043,40 +3072,40 @@ matchit(formula = Cushings ~ AgeInYears + GenderCode + RaceEthnicity,
 
 Summary of Balance for All Data:
                                 Means Treated Means Control Std. Mean Diff.
-distance                               0.0001        0.0000          1.2354
-AgeInYears                            47.0833       50.3569         -0.1710
-GenderCodeF                            0.9167        0.5229          1.4249
-GenderCodeM                            0.0833        0.4771         -1.4249
-RaceEthnicityAsian                     0.0000        0.0504         -0.2303
-RaceEthnicityBlack                     0.1667        0.0973          0.1862
-RaceEthnicityHispanic or Latino        0.0000        0.0365         -0.1946
-RaceEthnicityOther                     0.0000        0.0346         -0.1894
-RaceEthnicityWhite                     0.8333        0.7812          0.1398
+distance                                  0.0        0.0000          1.0934
+AgeInYears                               39.6       50.3569         -0.5311
+GenderCodeF                               1.0        0.5229          0.9553
+GenderCodeM                               0.0        0.4771         -0.9553
+RaceEthnicityAsian                        0.0        0.0504         -0.2303
+RaceEthnicityBlack                        0.2        0.0973          0.2568
+RaceEthnicityHispanic or Latino           0.0        0.0365         -0.1946
+RaceEthnicityOther                        0.0        0.0346         -0.1894
+RaceEthnicityWhite                        0.8        0.7812          0.0469
                                 Var. Ratio eCDF Mean eCDF Max
-distance                            0.6521    0.1424   0.5120
-AgeInYears                          0.7530    0.0628   0.2042
-GenderCodeF                              .    0.3938   0.3938
-GenderCodeM                              .    0.3938   0.3938
+distance                            1.5640    0.3743   0.6479
+AgeInYears                          0.8427    0.1418   0.3991
+GenderCodeF                              .    0.4771   0.4771
+GenderCodeM                              .    0.4771   0.4771
 RaceEthnicityAsian                       .    0.0504   0.0504
-RaceEthnicityBlack                       .    0.0694   0.0694
+RaceEthnicityBlack                       .    0.1027   0.1027
 RaceEthnicityHispanic or Latino          .    0.0365   0.0365
 RaceEthnicityOther                       .    0.0346   0.0346
-RaceEthnicityWhite                       .    0.0521   0.0521
+RaceEthnicityWhite                       .    0.0188   0.0188
 
 Summary of Balance for Matched Data:
                                 Means Treated Means Control Std. Mean Diff.
-distance                               0.0001        0.0001               0
-AgeInYears                            47.0833       47.0833               0
-GenderCodeF                            0.9167        0.9167               0
-GenderCodeM                            0.0833        0.0833               0
-RaceEthnicityAsian                     0.0000        0.0000               0
-RaceEthnicityBlack                     0.1667        0.1667               0
-RaceEthnicityHispanic or Latino        0.0000        0.0000               0
-RaceEthnicityOther                     0.0000        0.0000               0
-RaceEthnicityWhite                     0.8333        0.8333               0
+distance                                  0.0           0.0               0
+AgeInYears                               39.6          39.6               0
+GenderCodeF                               1.0           1.0               0
+GenderCodeM                               0.0           0.0               0
+RaceEthnicityAsian                        0.0           0.0               0
+RaceEthnicityBlack                        0.2           0.2               0
+RaceEthnicityHispanic or Latino           0.0           0.0               0
+RaceEthnicityOther                        0.0           0.0               0
+RaceEthnicityWhite                        0.8           0.8               0
                                 Var. Ratio eCDF Mean eCDF Max Std. Pair Dist.
-distance                            1.0818         0        0               0
-AgeInYears                          1.0818         0        0               0
+distance                             1.225         0        0               0
+AgeInYears                           1.225         0        0               0
 GenderCodeF                              .         0        0               0
 GenderCodeM                              .         0        0               0
 RaceEthnicityAsian                       .         0        0               0
@@ -3087,9 +3116,9 @@ RaceEthnicityWhite                       .         0        0               0
 
 Sample Sizes:
           Control Treated
-All        441598      12
-Matched       120      12
-Unmatched  441478       0
+All        441598       5
+Matched        50       5
+Unmatched  441548       0
 Discarded       0       0
 ```
 
@@ -3208,33 +3237,28 @@ alt.summary.table |>
 <tbody>
   <tr>
    <td style="text-align:left;"> Age </td>
-   <td style="text-align:left;"> 47.08 ± 18.41 </td>
-   <td style="text-align:left;"> 47.08 ± 19.15 </td>
+   <td style="text-align:left;"> 39.60 ± 18.30 </td>
+   <td style="text-align:left;"> 39.60 ± 20.26 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> BMI </td>
-   <td style="text-align:left;"> 30.37 ± 7.88 </td>
-   <td style="text-align:left;"> 33.87 ± 8.34 </td>
+   <td style="text-align:left;"> 29.72 ± 7.18 </td>
+   <td style="text-align:left;"> 34.04 ± 7.18 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Female </td>
-   <td style="text-align:left;"> 110 (91.67%) </td>
-   <td style="text-align:left;"> 11 (91.67%) </td>
-  </tr>
-  <tr>
-   <td style="text-align:left;"> Male </td>
-   <td style="text-align:left;"> 10  (8.33%) </td>
-   <td style="text-align:left;"> 1  (8.33%) </td>
+   <td style="text-align:left;"> 50 (100.00%) </td>
+   <td style="text-align:left;"> 5 (100.00%) </td>
   </tr>
   <tr>
    <td style="text-align:left;"> White </td>
-   <td style="text-align:left;"> 100 (83.33%) </td>
-   <td style="text-align:left;"> 10 (83.33%) </td>
+   <td style="text-align:left;"> 40 (80.00%) </td>
+   <td style="text-align:left;"> 4 (80.00%) </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Black </td>
-   <td style="text-align:left;"> 20 (16.67%) </td>
-   <td style="text-align:left;"> 2 (16.67%) </td>
+   <td style="text-align:left;"> 10 (20.00%) </td>
+   <td style="text-align:left;"> 1 (20.00%) </td>
   </tr>
 </tbody>
 </table>
@@ -3266,11 +3290,11 @@ alt.data |>
 <tbody>
   <tr>
    <td style="text-align:right;"> 0 </td>
-   <td style="text-align:right;"> 6.476980e-35 </td>
+   <td style="text-align:right;"> 9.817083e-23 </td>
   </tr>
   <tr>
    <td style="text-align:right;"> 1 </td>
-   <td style="text-align:right;"> 1.528529e-31 </td>
+   <td style="text-align:right;"> 8.846699e-58 </td>
   </tr>
 </tbody>
 </table>
@@ -3300,8 +3324,8 @@ wilcox.test(BMI~Cushings,alt.data) |>
  </thead>
 <tbody>
   <tr>
-   <td style="text-align:right;"> 533 </td>
-   <td style="text-align:right;"> 0.1398745 </td>
+   <td style="text-align:right;"> 82 </td>
+   <td style="text-align:right;"> 0.2133993 </td>
    <td style="text-align:left;"> Wilcoxon rank sum test with continuity correction </td>
    <td style="text-align:left;"> two.sided </td>
   </tr>
@@ -3319,21 +3343,21 @@ gender.chisq(alt.summary.gender,
 ::: {.cell-output-display}
 `````{=html}
 <table class="table" style="width: auto !important; margin-left: auto; margin-right: auto;">
-<caption>Chi-squared test for equal proportions of males and females in the ALT sample</caption>
+<caption>Chi-squared test for equal proportions of males and females in the ALT sample -- NOT RUN: fewer than two of Male/Female present with parseable counts.</caption>
  <thead>
   <tr>
-   <th style="text-align:right;"> statistic </th>
-   <th style="text-align:right;"> p.value </th>
-   <th style="text-align:right;"> parameter </th>
-   <th style="text-align:left;"> method </th>
+   <th style="text-align:left;"> Group </th>
+   <th style="text-align:left;"> Controls </th>
+   <th style="text-align:left;"> Cushing's </th>
+   <th style="text-align:right;"> n </th>
   </tr>
  </thead>
 <tbody>
   <tr>
-   <td style="text-align:right;"> 8.3 </td>
-   <td style="text-align:right;"> 0.003892417 </td>
-   <td style="text-align:right;"> 1 </td>
-   <td style="text-align:left;"> Chi-squared test for given probabilities </td>
+   <td style="text-align:left;"> Female </td>
+   <td style="text-align:left;"> 50 (100.00%) </td>
+   <td style="text-align:left;"> 5 (100.00%) </td>
+   <td style="text-align:right;"> 5 </td>
   </tr>
 </tbody>
 </table>
@@ -3443,12 +3467,12 @@ alt.summary %>% kable(caption="Summary of ALT levels by obesity and pre-existing
 
 Table: Summary of ALT levels by obesity and pre-existing Cushing's
 
-| Cushings|Obesity   |      mean|        se|        sd|  n|
-|--------:|:---------|---------:|---------:|---------:|--:|
-|        0|Non-Obese |  22.01639|  2.195934|  17.15079| 61|
-|        0|Obese     |  44.62712| 11.414303|  87.67493| 59|
-|        1|Non-Obese | 104.80000| 27.592390|  61.69846|  5|
-|        1|Obese     | 115.85714| 70.949489| 187.71470|  7|
+| Cushings|Obesity   |     mean|        se|       sd|  n|
+|--------:|:---------|--------:|---------:|--------:|--:|
+|        0|Non-Obese | 33.04167|  7.355733| 36.03559| 24|
+|        0|Obese     | 22.38462|  2.305229| 11.75441| 26|
+|        1|Non-Obese | 28.00000|        NA|       NA|  1|
+|        1|Obese     | 39.50000| 11.863810| 23.72762|  4|
 
 
 :::
@@ -3465,12 +3489,12 @@ lm(value ~ Cushings + Obesity + Cushings:Obesity,data=alt.data) |>
 
 Table: 2x2 ANOVA with Interaction for effects of Obesity and Cushings on ALT
 
-|term                  |  estimate| std.error| statistic|   p.value|
-|:---------------------|---------:|---------:|---------:|---------:|
-|(Intercept)           |  22.01639|  9.401509|  2.341794| 0.0207352|
-|Cushings              |  82.78361| 34.157379|  2.423594| 0.0167659|
-|ObesityObese          |  22.61073| 13.407944|  1.686368| 0.0941609|
-|Cushings:ObesityObese | -11.55358| 45.037237| -0.256534| 0.7979504|
+|term                  |   estimate| std.error|  statistic|   p.value|
+|:---------------------|----------:|---------:|----------:|---------:|
+|(Intercept)           |  33.041667|  5.348180|  6.1781138| 0.0000001|
+|Cushings              |  -5.041667| 26.740902| -0.1885376| 0.8512034|
+|ObesityObese          | -10.657051|  7.416592| -1.4369203| 0.1568475|
+|Cushings:ObesityObese |  22.157051| 30.217492|  0.7332525| 0.4667617|
 
 
 :::
@@ -3490,7 +3514,18 @@ alt.data <- positive.values(alt.data, "ALT")
 model.alt <- fit.outcome.model(alt.data, "value",
                                  c("RaceEthnicity", "AgeInYears", "GenderName"),
                                  "ALT")
+```
 
+::: {.cell-output .cell-output-stdout}
+
+```
+ALT: GenderName constant within this matched sample and dropped from the adjusted model (n = 55)
+```
+
+
+:::
+
+```{.r .cell-code}
 ## 1. Adjusted means
 emm.alt <- adjusted.means(model.alt, "ALT")
 
@@ -3518,12 +3553,12 @@ alt.summary %>% kable(caption="Summary of ALT levels by obesity and pre-existing
 
 Table: Summary of ALT levels by obesity and pre-existing Cushing's
 
-| Cushings|Obesity   |      mean|        se|        sd|  n|
-|--------:|:---------|---------:|---------:|---------:|--:|
-|        0|Non-Obese |  22.01639|  2.195934|  17.15079| 61|
-|        0|Obese     |  44.62712| 11.414303|  87.67493| 59|
-|        1|Non-Obese | 104.80000| 27.592390|  61.69846|  5|
-|        1|Obese     | 115.85714| 70.949489| 187.71470|  7|
+| Cushings|Obesity   |     mean|        se|       sd|  n|
+|--------:|:---------|--------:|---------:|--------:|--:|
+|        0|Non-Obese | 33.04167|  7.355733| 36.03559| 24|
+|        0|Obese     | 22.38462|  2.305229| 11.75441| 26|
+|        1|Non-Obese | 28.00000|        NA|       NA|  1|
+|        1|Obese     | 39.50000| 11.863810| 23.72762|  4|
 
 
 :::
@@ -3539,12 +3574,12 @@ lm(value ~ Cushings + Obesity + Cushings:Obesity,data=alt.data) |>
 
 Table: 2x2 ANOVA with Interaction for effects of Obesity and Cushings on ALT
 
-|term                  |  estimate| std.error| statistic|   p.value|
-|:---------------------|---------:|---------:|---------:|---------:|
-|(Intercept)           |  22.01639|  9.401509|  2.341794| 0.0207352|
-|Cushings              |  82.78361| 34.157379|  2.423594| 0.0167659|
-|ObesityObese          |  22.61073| 13.407944|  1.686368| 0.0941609|
-|Cushings:ObesityObese | -11.55358| 45.037237| -0.256534| 0.7979504|
+|term                  |   estimate| std.error|  statistic|   p.value|
+|:---------------------|----------:|---------:|----------:|---------:|
+|(Intercept)           |  33.041667|  5.348180|  6.1781138| 0.0000001|
+|Cushings              |  -5.041667| 26.740902| -0.1885376| 0.8512034|
+|ObesityObese          | -10.657051|  7.416592| -1.4369203| 0.1568475|
+|Cushings:ObesityObese |  22.157051| 30.217492|  0.7332525| 0.4667617|
 
 
 :::
@@ -3562,10 +3597,10 @@ Table: 2x2 ANOVA with Interaction for effects of Obesity and BMI on ALT
 
 |term                  |   estimate|  std.error|  statistic|   p.value|
 |:---------------------|----------:|----------:|----------:|---------:|
-|(Intercept)           |  8.9689553| 26.6712213|  0.3362784| 0.7372116|
-|Cushings              | 75.3603088| 33.9994906|  2.2165129| 0.0284225|
-|BMI                   |  0.7957429|  0.8496669|  0.9365351| 0.3507614|
-|Cushings:ObesityObese | -0.0562399| 44.9177433| -0.0012521| 0.9990029|
+|(Intercept)           | 37.5843164| 16.0265323|  2.3451309| 0.0229495|
+|Cushings              | -1.8366628| 27.1227277| -0.0677167| 0.9462759|
+|BMI                   | -0.3393144|  0.5241717| -0.6473344| 0.5203188|
+|Cushings:ObesityObese | 16.2527828| 30.6506263|  0.5302594| 0.5982334|
 
 
 :::
@@ -3599,40 +3634,40 @@ matchit(formula = Cushings ~ AgeInYears + GenderCode + RaceEthnicity,
 
 Summary of Balance for All Data:
                                 Means Treated Means Control Std. Mean Diff.
-distance                               0.0001        0.0000          1.2354
-AgeInYears                            47.0833       50.3635         -0.1713
-GenderCodeF                            0.9167        0.5230          1.4245
-GenderCodeM                            0.0833        0.4770         -1.4245
-RaceEthnicityAsian                     0.0000        0.0504         -0.2303
-RaceEthnicityBlack                     0.1667        0.0973          0.1861
-RaceEthnicityHispanic or Latino        0.0000        0.0365         -0.1946
-RaceEthnicityOther                     0.0000        0.0346         -0.1894
-RaceEthnicityWhite                     0.8333        0.7812          0.1399
+distance                                  0.0        0.0000          1.0934
+AgeInYears                               39.6       50.3635         -0.5314
+GenderCodeF                               1.0        0.5230          0.9551
+GenderCodeM                               0.0        0.4770         -0.9551
+RaceEthnicityAsian                        0.0        0.0504         -0.2303
+RaceEthnicityBlack                        0.2        0.0973          0.2567
+RaceEthnicityHispanic or Latino           0.0        0.0365         -0.1946
+RaceEthnicityOther                        0.0        0.0346         -0.1894
+RaceEthnicityWhite                        0.8        0.7812          0.0470
                                 Var. Ratio eCDF Mean eCDF Max
-distance                            0.6519    0.1424   0.5120
-AgeInYears                          0.7533    0.0628   0.2042
-GenderCodeF                              .    0.3937   0.3937
-GenderCodeM                              .    0.3937   0.3937
+distance                            1.5638    0.3738   0.6478
+AgeInYears                          0.8430    0.1419   0.3994
+GenderCodeF                              .    0.4770   0.4770
+GenderCodeM                              .    0.4770   0.4770
 RaceEthnicityAsian                       .    0.0504   0.0504
-RaceEthnicityBlack                       .    0.0693   0.0693
+RaceEthnicityBlack                       .    0.1027   0.1027
 RaceEthnicityHispanic or Latino          .    0.0365   0.0365
 RaceEthnicityOther                       .    0.0346   0.0346
-RaceEthnicityWhite                       .    0.0521   0.0521
+RaceEthnicityWhite                       .    0.0188   0.0188
 
 Summary of Balance for Matched Data:
                                 Means Treated Means Control Std. Mean Diff.
-distance                               0.0001        0.0001              -0
-AgeInYears                            47.0833       47.0833               0
-GenderCodeF                            0.9167        0.9167               0
-GenderCodeM                            0.0833        0.0833               0
-RaceEthnicityAsian                     0.0000        0.0000               0
-RaceEthnicityBlack                     0.1667        0.1667               0
-RaceEthnicityHispanic or Latino        0.0000        0.0000               0
-RaceEthnicityOther                     0.0000        0.0000               0
-RaceEthnicityWhite                     0.8333        0.8333               0
+distance                                  0.0           0.0               0
+AgeInYears                               39.6          39.6               0
+GenderCodeF                               1.0           1.0               0
+GenderCodeM                               0.0           0.0               0
+RaceEthnicityAsian                        0.0           0.0               0
+RaceEthnicityBlack                        0.2           0.2               0
+RaceEthnicityHispanic or Latino           0.0           0.0               0
+RaceEthnicityOther                        0.0           0.0               0
+RaceEthnicityWhite                        0.8           0.8               0
                                 Var. Ratio eCDF Mean eCDF Max Std. Pair Dist.
-distance                            1.0818         0        0               0
-AgeInYears                          1.0818         0        0               0
+distance                             1.225         0        0               0
+AgeInYears                           1.225         0        0               0
 GenderCodeF                              .         0        0               0
 GenderCodeM                              .         0        0               0
 RaceEthnicityAsian                       .         0        0               0
@@ -3643,9 +3678,9 @@ RaceEthnicityWhite                       .         0        0               0
 
 Sample Sizes:
           Control Treated
-All        440923      12
-Matched       120      12
-Unmatched  440803       0
+All        440923       5
+Matched        50       5
+Unmatched  440873       0
 Discarded       0       0
 ```
 
@@ -3764,33 +3799,28 @@ ast.summary.table |>
 <tbody>
   <tr>
    <td style="text-align:left;"> Age </td>
-   <td style="text-align:left;"> 47.08 ± 18.41 </td>
-   <td style="text-align:left;"> 47.08 ± 19.15 </td>
+   <td style="text-align:left;"> 39.60 ± 18.30 </td>
+   <td style="text-align:left;"> 39.60 ± 20.26 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> BMI </td>
-   <td style="text-align:left;"> 30.42 ± 7.88 </td>
-   <td style="text-align:left;"> 33.87 ± 8.34 </td>
+   <td style="text-align:left;"> 29.72 ± 7.18 </td>
+   <td style="text-align:left;"> 34.04 ± 7.18 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Female </td>
-   <td style="text-align:left;"> 110 (91.67%) </td>
-   <td style="text-align:left;"> 11 (91.67%) </td>
-  </tr>
-  <tr>
-   <td style="text-align:left;"> Male </td>
-   <td style="text-align:left;"> 10  (8.33%) </td>
-   <td style="text-align:left;"> 1  (8.33%) </td>
+   <td style="text-align:left;"> 50 (100.00%) </td>
+   <td style="text-align:left;"> 5 (100.00%) </td>
   </tr>
   <tr>
    <td style="text-align:left;"> White </td>
-   <td style="text-align:left;"> 100 (83.33%) </td>
-   <td style="text-align:left;"> 10 (83.33%) </td>
+   <td style="text-align:left;"> 40 (80.00%) </td>
+   <td style="text-align:left;"> 4 (80.00%) </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Black </td>
-   <td style="text-align:left;"> 20 (16.67%) </td>
-   <td style="text-align:left;"> 2 (16.67%) </td>
+   <td style="text-align:left;"> 10 (20.00%) </td>
+   <td style="text-align:left;"> 1 (20.00%) </td>
   </tr>
 </tbody>
 </table>
@@ -3822,11 +3852,11 @@ ast.data |>
 <tbody>
   <tr>
    <td style="text-align:right;"> 0 </td>
-   <td style="text-align:right;"> 1.196159e-34 </td>
+   <td style="text-align:right;"> 6.564662e-26 </td>
   </tr>
   <tr>
    <td style="text-align:right;"> 1 </td>
-   <td style="text-align:right;"> 5.118437e-31 </td>
+   <td style="text-align:right;"> 9.023465e-58 </td>
   </tr>
 </tbody>
 </table>
@@ -3856,8 +3886,8 @@ wilcox.test(BMI~Cushings,ast.data) |>
  </thead>
 <tbody>
   <tr>
-   <td style="text-align:right;"> 535 </td>
-   <td style="text-align:right;"> 0.1441727 </td>
+   <td style="text-align:right;"> 82 </td>
+   <td style="text-align:right;"> 0.2133993 </td>
    <td style="text-align:left;"> Wilcoxon rank sum test with continuity correction </td>
    <td style="text-align:left;"> two.sided </td>
   </tr>
@@ -3875,21 +3905,21 @@ gender.chisq(ast.summary.gender,
 ::: {.cell-output-display}
 `````{=html}
 <table class="table" style="width: auto !important; margin-left: auto; margin-right: auto;">
-<caption>Chi-squared test for equal proportions of males and females in the AST sample</caption>
+<caption>Chi-squared test for equal proportions of males and females in the AST sample -- NOT RUN: fewer than two of Male/Female present with parseable counts.</caption>
  <thead>
   <tr>
-   <th style="text-align:right;"> statistic </th>
-   <th style="text-align:right;"> p.value </th>
-   <th style="text-align:right;"> parameter </th>
-   <th style="text-align:left;"> method </th>
+   <th style="text-align:left;"> Group </th>
+   <th style="text-align:left;"> Controls </th>
+   <th style="text-align:left;"> Cushing's </th>
+   <th style="text-align:right;"> n </th>
   </tr>
  </thead>
 <tbody>
   <tr>
-   <td style="text-align:right;"> 8.3 </td>
-   <td style="text-align:right;"> 0.003892417 </td>
-   <td style="text-align:right;"> 1 </td>
-   <td style="text-align:left;"> Chi-squared test for given probabilities </td>
+   <td style="text-align:left;"> Female </td>
+   <td style="text-align:left;"> 50 (100.00%) </td>
+   <td style="text-align:left;"> 5 (100.00%) </td>
+   <td style="text-align:right;"> 5 </td>
   </tr>
 </tbody>
 </table>
@@ -3999,12 +4029,12 @@ ast.summary %>% kable(caption="Summary of AST levels by obesity and pre-existing
 
 Table: Summary of AST levels by obesity and pre-existing Cushing's
 
-| Cushings|Obesity   |     mean|        se|        sd|  n|
-|--------:|:---------|--------:|---------:|---------:|--:|
-|        0|Non-Obese | 31.35000|  5.674446|  43.95407| 60|
-|        0|Obese     | 32.28333|  5.361828|  41.53254| 60|
-|        1|Non-Obese | 36.20000|  9.494209|  21.22970|  5|
-|        1|Obese     | 86.00000| 57.047182| 150.93266|  7|
+| Cushings|Obesity   |     mean|       se|        sd|  n|
+|--------:|:---------|--------:|--------:|---------:|--:|
+|        0|Non-Obese | 32.83333| 5.756429| 28.200627| 24|
+|        0|Obese     | 22.23077| 1.405820|  7.168306| 26|
+|        1|Non-Obese | 29.00000|       NA|        NA|  1|
+|        1|Obese     | 26.50000| 5.330729| 10.661457|  4|
 
 
 :::
@@ -4021,12 +4051,12 @@ lm(value ~ Cushings + Obesity + Cushings:Obesity,data=ast.data) |>
 
 Table: 2x2 ANOVA with Interaction for effects of Obesity and Cushings on AST
 
-|term                  |   estimate| std.error| statistic|   p.value|
-|:---------------------|----------:|---------:|---------:|---------:|
-|(Intercept)           | 31.3500000|  6.791583| 4.6160076| 0.0000094|
-|Cushings              |  4.8500000| 24.487402| 0.1980610| 0.8433115|
-|ObesityObese          |  0.9333333|  9.604749| 0.0971741| 0.9227401|
-|Cushings:ObesityObese | 48.8666667| 32.266403| 1.5144752| 0.1323708|
+|term                  |   estimate| std.error|  statistic|   p.value|
+|:---------------------|----------:|---------:|----------:|---------:|
+|(Intercept)           |  32.833333|  4.033859|  8.1394354| 0.0000000|
+|Cushings              |  -3.833333| 20.169294| -0.1900579| 0.8500182|
+|ObesityObese          | -10.602564|  5.593956| -1.8953608| 0.0637189|
+|Cushings:ObesityObese |   8.102564| 22.791508|  0.3555080| 0.7236753|
 
 
 :::
@@ -4046,7 +4076,18 @@ ast.data <- positive.values(ast.data, "AST")
 model.ast <- fit.outcome.model(ast.data, "value",
                                  c("RaceEthnicity", "AgeInYears", "GenderName"),
                                  "AST")
+```
 
+::: {.cell-output .cell-output-stdout}
+
+```
+AST: GenderName constant within this matched sample and dropped from the adjusted model (n = 55)
+```
+
+
+:::
+
+```{.r .cell-code}
 ## 1. Adjusted means
 emm.ast <- adjusted.means(model.ast, "AST")
 
@@ -4074,12 +4115,12 @@ ast.summary %>% kable(caption="Summary of AST levels by obesity and pre-existing
 
 Table: Summary of AST levels by obesity and pre-existing Cushing's
 
-| Cushings|Obesity   |     mean|        se|        sd|  n|
-|--------:|:---------|--------:|---------:|---------:|--:|
-|        0|Non-Obese | 31.35000|  5.674446|  43.95407| 60|
-|        0|Obese     | 32.28333|  5.361828|  41.53254| 60|
-|        1|Non-Obese | 36.20000|  9.494209|  21.22970|  5|
-|        1|Obese     | 86.00000| 57.047182| 150.93266|  7|
+| Cushings|Obesity   |     mean|       se|        sd|  n|
+|--------:|:---------|--------:|--------:|---------:|--:|
+|        0|Non-Obese | 32.83333| 5.756429| 28.200627| 24|
+|        0|Obese     | 22.23077| 1.405820|  7.168306| 26|
+|        1|Non-Obese | 29.00000|       NA|        NA|  1|
+|        1|Obese     | 26.50000| 5.330729| 10.661457|  4|
 
 
 :::
@@ -4095,12 +4136,12 @@ lm(value ~ Cushings + Obesity + Cushings:Obesity,data=ast.data) |>
 
 Table: 2x2 ANOVA with Interaction for effects of Obesity and Cushings on AST
 
-|term                  |   estimate| std.error| statistic|   p.value|
-|:---------------------|----------:|---------:|---------:|---------:|
-|(Intercept)           | 31.3500000|  6.791583| 4.6160076| 0.0000094|
-|Cushings              |  4.8500000| 24.487402| 0.1980610| 0.8433115|
-|ObesityObese          |  0.9333333|  9.604749| 0.0971741| 0.9227401|
-|Cushings:ObesityObese | 48.8666667| 32.266403| 1.5144752| 0.1323708|
+|term                  |   estimate| std.error|  statistic|   p.value|
+|:---------------------|----------:|---------:|----------:|---------:|
+|(Intercept)           |  32.833333|  4.033859|  8.1394354| 0.0000000|
+|Cushings              |  -3.833333| 20.169294| -0.1900579| 0.8500182|
+|ObesityObese          | -10.602564|  5.593956| -1.8953608| 0.0637189|
+|Cushings:ObesityObese |   8.102564| 22.791508|  0.3555080| 0.7236753|
 
 
 :::
@@ -4118,10 +4159,10 @@ Table: 2x2 ANOVA with Interaction for effects of Obesity and BMI on AST
 
 |term                  |   estimate|  std.error|  statistic|   p.value|
 |:---------------------|----------:|----------:|----------:|---------:|
-|(Intercept)           | 34.1419328| 18.9862521|  1.7982450| 0.0744950|
-|Cushings              |  4.0243444| 24.1781460|  0.1664455| 0.8680690|
-|BMI                   | -0.0764336|  0.6038017| -0.1265872| 0.8994658|
-|Cushings:ObesityObese | 50.8674746| 31.9363678|  1.5927758| 0.1136770|
+|(Intercept)           | 42.1962739| 12.1230634|  3.4806610| 0.0010340|
+|Cushings              | -1.7670195| 20.5166371| -0.0861262| 0.9317034|
+|BMI                   | -0.5005529|  0.3965029| -1.2624192| 0.2125402|
+|Cushings:ObesityObese |  4.5112535| 23.1852705|  0.1945741| 0.8464994|
 
 
 :::
@@ -4390,10 +4431,19 @@ bp.results <- bind_rows(harmonise.numeric(bp.data.controls, bp.data.cases) |> mu
           bp.data.cases |> mutate(Cushings=1)) |>  #combined, new column indicating cushings
   mutate(cushings_procedure = ymd(cushings_procedure),
          DeID_AdmitDate = mdy_hm(DeID_AdmitDate)) |>
-  mutate(TimePoint = case_when(cushings_procedure<= DeID_AdmitDate ~ "Before",
-                               cushings_procedure > DeID_AdmitDate ~ "After",
-                               .default="Unknown")) %>% # defined each encounter as before or after
-  mutate(ProcedureFollowUp = cushings_procedure - DeID_AdmitDate) #used to define point between the lab result and the procedure.
+  # TimePoint describes the LAB relative to the procedure.  The previous coding
+  # was inverted: it assigned "Before" when cushings_procedure <= DeID_AdmitDate,
+  # i.e. when the lab came AFTER the procedure, and the filter below then kept
+  # exactly those rows.  The analysis therefore ran on post-treatment labs while
+  # the methods described pre-procedure ones, and ProcedureFollowUp was always
+  # negative so the 365-day window never excluded anything.
+  mutate(TimePoint = case_when(DeID_AdmitDate <  cushings_procedure ~ "Before",
+                               DeID_AdmitDate >= cushings_procedure ~ "After",
+                               .default="Unknown")) %>% # lab before or after the procedure
+  # positive = this many days BEFORE the procedure
+  mutate(ProcedureFollowUp = as.numeric(difftime(cushings_procedure,
+                                                 as_date(DeID_AdmitDate),
+                                                 units = "days")))
 ```
 
 ::: {.cell-output .cell-output-stdout}
@@ -4419,8 +4469,8 @@ gc()
 
 ```
              used    (Mb)  gc trigger     (Mb)    max used     (Mb)
-Ncells   27933785  1491.9   344921508  18420.8   270769283  14460.7
-Vcells 5783783397 44126.8 14313220818 109201.3 14313083175 109200.2
+Ncells   27926565  1491.5   344921854  18420.9   270792551  14461.9
+Vcells 5783114742 44121.7 14313227302 109201.3 14311729131 109189.9
 ```
 
 
@@ -4430,8 +4480,11 @@ Vcells 5783783397 44126.8 14313220818 109201.3 14313083175 109200.2
 #filtered out lab results outside of our interval
 bp.results.filtered <-
   bp.results |>
-  filter(ProcedureFollowUp<procedure.result.interval | is.na(ProcedureFollowUp)) |>
-  filter(TimePoint!="After")
+  # keep pre-procedure labs within the window; controls have no procedure date
+  # (TimePoint "Unknown", ProcedureFollowUp NA) and are all retained
+  filter(TimePoint != "After") |>
+  filter(is.na(ProcedureFollowUp) |
+           (ProcedureFollowUp > 0 & ProcedureFollowUp <= procedure.result.interval))
   
 #filtered out if the age, gender, race, ethnicity was NA for a patient.
 bp.data.race.ethnicity.age <-
@@ -4460,9 +4513,9 @@ bp.data  <-
 
 We began with 856348 controls who had lab data, and **391** cases with Cushing's Disease.
 
-* **Had Laboratory Results**: We also removed 173 lab results from Cushing's patients because they were outside of our acceptable window of 365 days before their procedure.  This eliminated a total of **1** Cushings patients from our dataset.
+* **Had Laboratory Results**: We also removed 12425 lab results from Cushing's patients because they were outside of our acceptable window of 365 days before their procedure.  This eliminated a total of **159** Cushings patients from our dataset.
 
-* **Missing Demographic Data** After filtering out missing demographic data we had 340 cases and 772733 controls with lab results.  The specific pieces of missing information are found here:
+* **Missing Demographic Data** After filtering out missing demographic data we had 29 cases and 772733 controls with lab results.  The specific pieces of missing information are found here:
 
 
 ::: {.cell}
@@ -4495,10 +4548,10 @@ Table: Summary of exclusions from Cushing's patient pool due to missing demograp
 
 |field        | n_patients_with_NA|
 |:------------|------------------:|
-|Any_na       |                 57|
-|Ethnicity_na |                 47|
-|Race_na      |                 38|
-|Gender_na    |                 37|
+|Any_na       |                204|
+|Ethnicity_na |                200|
+|Gender_na    |                199|
+|Race_na      |                199|
 |Age_na       |                 12|
 
 
@@ -4506,7 +4559,7 @@ Table: Summary of exclusions from Cushing's patient pool due to missing demograp
 :::
 
 
-Our final dataset for blood pressure therefore included **394** Cushing's patients, and we had the ability to draw from **572594** control patients.
+Our final dataset for blood pressure therefore included **46** Cushing's patients, and we had the ability to draw from **572594** control patients.
 
 
 #### Blood Pressure Propensity Mapping
@@ -4515,6 +4568,17 @@ Our final dataset for blood pressure therefore included **394** Cushing's patien
 ::: {.cell}
 
 ```{.r .cell-code}
+# Keep only vital-signs rows that carry a usable blood pressure before choosing
+# each patient's row.  one.row.per.patient() picks the most recent row with a
+# BMI, and a vital-signs row need not record a blood pressure, so without this
+# a patient could be matched on a row with no BP outcome at all.  Such patients
+# fall out of every BP model, which shrinks the fitted sample and is the likely
+# reason a covariate was constant in it.  "Usable" means MAP can be obtained: measured
+# directly, or from SBP and DBP, matching the MAP_imputed rule below.
+bp.data <- bp.data |>
+  filter(!is.na(BPMeanNonInvasive) |
+           (!is.na(BPSysNonInvasive) & !is.na(BPDiaNonInvasive)))
+
 m.out.bp <- matchit(Cushings ~ AgeInYears + GenderCode + RaceEthnicity, 
                  data = bp.data |> one.row.per.patient(), 
                  method = "nearest", 
@@ -4535,40 +4599,40 @@ matchit(formula = Cushings ~ AgeInYears + GenderCode + RaceEthnicity,
 
 Summary of Balance for All Data:
                                 Means Treated Means Control Std. Mean Diff.
-distance                               0.0001        0.0001          1.1005
-AgeInYears                            47.6545       44.9873          0.1590
-GenderCodeF                            0.8545        0.5156          0.9614
-GenderCodeM                            0.1455        0.4844         -0.9614
-RaceEthnicityAsian                     0.0000        0.0538         -0.2384
-RaceEthnicityBlack                     0.0727        0.0944         -0.0836
-RaceEthnicityHispanic or Latino        0.0364        0.0395         -0.0165
+distance                               0.0000        0.0000          1.9341
+AgeInYears                            41.5000       45.0178         -0.1881
+GenderCodeF                            1.0000        0.5157          0.9691
+GenderCodeM                            0.0000        0.4843         -0.9691
+RaceEthnicityAsian                     0.0000        0.0538         -0.2385
+RaceEthnicityBlack                     0.1667        0.0944          0.1938
+RaceEthnicityHispanic or Latino        0.0000        0.0394         -0.2026
 RaceEthnicityOther                     0.0000        0.0380         -0.1988
-RaceEthnicityWhite                     0.8909        0.7743          0.3740
+RaceEthnicityWhite                     0.8333        0.7743          0.1584
                                 Var. Ratio eCDF Mean eCDF Max
-distance                            0.5228    0.1684   0.4125
-AgeInYears                          0.4613    0.0861   0.1853
-GenderCodeF                              .    0.3390   0.3390
-GenderCodeM                              .    0.3390   0.3390
+distance                            0.3694    0.3782   0.6487
+AgeInYears                          0.5745    0.1036   0.2385
+GenderCodeF                              .    0.4843   0.4843
+GenderCodeM                              .    0.4843   0.4843
 RaceEthnicityAsian                       .    0.0538   0.0538
-RaceEthnicityBlack                       .    0.0217   0.0217
-RaceEthnicityHispanic or Latino          .    0.0031   0.0031
+RaceEthnicityBlack                       .    0.0722   0.0722
+RaceEthnicityHispanic or Latino          .    0.0394   0.0394
 RaceEthnicityOther                       .    0.0380   0.0380
-RaceEthnicityWhite                       .    0.1166   0.1166
+RaceEthnicityWhite                       .    0.0590   0.0590
 
 Summary of Balance for Matched Data:
                                 Means Treated Means Control Std. Mean Diff.
-distance                               0.0001        0.0001               0
-AgeInYears                            47.6545       47.6545               0
-GenderCodeF                            0.8545        0.8545               0
-GenderCodeM                            0.1455        0.1455               0
+distance                               0.0000        0.0000               0
+AgeInYears                            41.5000       41.5000               0
+GenderCodeF                            1.0000        1.0000               0
+GenderCodeM                            0.0000        0.0000               0
 RaceEthnicityAsian                     0.0000        0.0000               0
-RaceEthnicityBlack                     0.0727        0.0727               0
-RaceEthnicityHispanic or Latino        0.0364        0.0364               0
+RaceEthnicityBlack                     0.1667        0.1667               0
+RaceEthnicityHispanic or Latino        0.0000        0.0000               0
 RaceEthnicityOther                     0.0000        0.0000               0
-RaceEthnicityWhite                     0.8909        0.8909               0
+RaceEthnicityWhite                     0.8333        0.8333               0
                                 Var. Ratio eCDF Mean eCDF Max Std. Pair Dist.
-distance                            1.0167         0        0               0
-AgeInYears                          1.0167         0        0               0
+distance                              1.18         0        0               0
+AgeInYears                            1.18         0        0               0
 GenderCodeF                              .         0        0               0
 GenderCodeM                              .         0        0               0
 RaceEthnicityAsian                       .         0        0               0
@@ -4579,9 +4643,9 @@ RaceEthnicityWhite                       .         0        0               0
 
 Sample Sizes:
           Control Treated
-All        756871      55
-Matched       550      55
-Unmatched  756321       0
+All        755514       6
+Matched        60       6
+Unmatched  755454       0
 Discarded       0       0
 ```
 
@@ -4636,11 +4700,39 @@ map_agreement <- bp.data %>%
 n_imputed <- bp.data %>%
   filter(is.na(BPMeanNonInvasive) & !is.na(BPSysNonInvasive) & !is.na(BPDiaNonInvasive)) %>%
   nrow()
+
+# Diagnostic: how many matched patients actually have each BP outcome.
+# one.row.per.patient() picks each patient's row on BMI alone, not on whether
+# that vital-signs row carries a blood pressure, so a matched patient can enter
+# with no BP outcome.  If these counts are far below `matched`, that explains a
+# covariate being constant among the rows the BP models fit.
+bp.data |>
+  group_by(Cushings) |>
+  summarise(matched    = n(),
+            MAP        = sum(!is.na(MAP_imputed)),
+            SBP        = sum(!is.na(BPSysNonInvasive)),
+            DBP        = sum(!is.na(BPDiaNonInvasive)),
+            Race.MAP   = n_distinct(RaceEthnicity[!is.na(MAP_imputed)]),
+            Gender.MAP = n_distinct(GenderName[!is.na(MAP_imputed)])) |>
+  knitr::kable(caption = "Matched blood pressure sample: patients with a usable outcome, and covariate levels among them")
 ```
+
+::: {.cell-output-display}
+
+
+Table: Matched blood pressure sample: patients with a usable outcome, and covariate levels among them
+
+| Cushings| matched| MAP| SBP| DBP| Race.MAP| Gender.MAP|
+|--------:|-------:|---:|---:|---:|--------:|----------:|
+|        0|      60|  60|  60|  60|        2|          1|
+|        1|       6|   6|   6|   6|        2|          1|
+
+
+:::
 :::
 
 
-Mean arterial pressure was directly measured in the majority of cases. When MAP was missing but systolic and diastolic BP were available (n=549), MAP was calculated as (SBP + 2×DBP)/3. The calculated values showed high agreement with measured MAP (r=0.956, mean difference=1.21 ± 4.01 mmHg) in cases where both were available.
+Mean arterial pressure was directly measured in the majority of cases. When MAP was missing but systolic and diastolic BP were available (n=63), MAP was calculated as (SBP + 2×DBP)/3. The calculated values showed high agreement with measured MAP (r=0.96, mean difference=-1.44 ± 3.83 mmHg) in cases where both were available.
 
 
 #### Demographics of Participants with Blood Pressure Values
@@ -4724,38 +4816,28 @@ bp.summary.table |>
 <tbody>
   <tr>
    <td style="text-align:left;"> Age </td>
-   <td style="text-align:left;"> 47.65 ± 16.64 </td>
-   <td style="text-align:left;"> 47.65 ± 16.77 </td>
+   <td style="text-align:left;"> 41.50 ± 17.22 </td>
+   <td style="text-align:left;"> 41.50 ± 18.71 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> BMI </td>
-   <td style="text-align:left;"> 29.20 ± 7.19 </td>
-   <td style="text-align:left;"> 35.16 ± 9.33 </td>
+   <td style="text-align:left;"> 28.47 ± 7.53 </td>
+   <td style="text-align:left;"> 35.26 ± 7.09 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Female </td>
-   <td style="text-align:left;"> 470 (85.45%) </td>
-   <td style="text-align:left;"> 47 (85.45%) </td>
-  </tr>
-  <tr>
-   <td style="text-align:left;"> Male </td>
-   <td style="text-align:left;"> 80 (14.55%) </td>
-   <td style="text-align:left;"> 8 (14.55%) </td>
+   <td style="text-align:left;"> 60 (100.00%) </td>
+   <td style="text-align:left;"> 6 (100.00%) </td>
   </tr>
   <tr>
    <td style="text-align:left;"> White </td>
-   <td style="text-align:left;"> 490 (89.09%) </td>
-   <td style="text-align:left;"> 49 (89.09%) </td>
+   <td style="text-align:left;"> 50 (83.33%) </td>
+   <td style="text-align:left;"> 5 (83.33%) </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Black </td>
-   <td style="text-align:left;"> 40  (7.27%) </td>
-   <td style="text-align:left;"> 4  (7.27%) </td>
-  </tr>
-  <tr>
-   <td style="text-align:left;"> Hispanic or Latino </td>
-   <td style="text-align:left;"> 20  (3.64%) </td>
-   <td style="text-align:left;"> 2  (3.64%) </td>
+   <td style="text-align:left;"> 10 (16.67%) </td>
+   <td style="text-align:left;"> 1 (16.67%) </td>
   </tr>
 </tbody>
 </table>
@@ -4787,11 +4869,11 @@ bp.data |>
 <tbody>
   <tr>
    <td style="text-align:right;"> 0 </td>
-   <td style="text-align:right;"> 3.644585e-30 </td>
+   <td style="text-align:right;"> 6.011009e-36 </td>
   </tr>
   <tr>
    <td style="text-align:right;"> 1 </td>
-   <td style="text-align:right;"> 3.026419e-30 </td>
+   <td style="text-align:right;"> 2.103406e-55 </td>
   </tr>
 </tbody>
 </table>
@@ -4821,8 +4903,8 @@ wilcox.test(BMI~Cushings,bp.data) |>
  </thead>
 <tbody>
   <tr>
-   <td style="text-align:right;"> 9265.5 </td>
-   <td style="text-align:right;"> 2.132947e-06 </td>
+   <td style="text-align:right;"> 87 </td>
+   <td style="text-align:right;"> 0.03909256 </td>
    <td style="text-align:left;"> Wilcoxon rank sum test with continuity correction </td>
    <td style="text-align:left;"> two.sided </td>
   </tr>
@@ -4840,21 +4922,21 @@ gender.chisq(bp.summary.gender,
 ::: {.cell-output-display}
 `````{=html}
 <table class="table" style="width: auto !important; margin-left: auto; margin-right: auto;">
-<caption>Chi-squared test for equal proportions of males and females in the Blood Pressure sample</caption>
+<caption>Chi-squared test for equal proportions of males and females in the Blood Pressure sample -- NOT RUN: fewer than two of Male/Female present with parseable counts.</caption>
  <thead>
   <tr>
-   <th style="text-align:right;"> statistic </th>
-   <th style="text-align:right;"> p.value </th>
-   <th style="text-align:right;"> parameter </th>
-   <th style="text-align:left;"> method </th>
+   <th style="text-align:left;"> Group </th>
+   <th style="text-align:left;"> Controls </th>
+   <th style="text-align:left;"> Cushing's </th>
+   <th style="text-align:right;"> n </th>
   </tr>
  </thead>
 <tbody>
   <tr>
-   <td style="text-align:right;"> 27.7 </td>
-   <td style="text-align:right;"> 1.450309e-07 </td>
-   <td style="text-align:right;"> 1 </td>
-   <td style="text-align:left;"> Chi-squared test for given probabilities </td>
+   <td style="text-align:left;"> Female </td>
+   <td style="text-align:left;"> 60 (100.00%) </td>
+   <td style="text-align:left;"> 6 (100.00%) </td>
+   <td style="text-align:right;"> 6 </td>
   </tr>
 </tbody>
 </table>
@@ -4973,12 +5055,12 @@ bp.summary.map %>% kable(caption="Summary of blood pressure levels by obesity an
 
 Table: Summary of blood pressure levels by obesity and pre-existing Cushing's (Mean)
 
-| Cushings|Obesity   |     mean|        se|       sd|   n|
-|--------:|:---------|--------:|---------:|--------:|---:|
-|        0|Non-Obese | 87.53457| 0.7198601| 12.97746| 325|
-|        0|Obese     | 90.07025| 0.8400141| 12.60021| 225|
-|        1|Non-Obese | 88.54545| 3.1486635| 12.98227|  17|
-|        1|Obese     | 91.22667| 2.2808274| 14.05996|  38|
+| Cushings|Obesity   |      mean|       se|        sd|  n|
+|--------:|:---------|---------:|--------:|---------:|--:|
+|        0|Non-Obese |  84.71795| 1.790812| 11.183619| 39|
+|        0|Obese     |  90.42857| 2.460067| 11.273441| 21|
+|        1|Non-Obese | 113.66667|       NA|        NA|  1|
+|        1|Obese     | 100.33333| 2.433562|  5.441609|  5|
 
 
 :::
@@ -4994,12 +5076,12 @@ lm(MAP_imputed ~ Cushings + Obesity + Cushings:Obesity,data=bp.data) |>
 
 Table: 2x2 ANOVA with Interaction for effects of Obesity and Cushings on Blood Pressure (Mean)
 
-|term                  |   estimate| std.error|   statistic|   p.value|
-|:---------------------|----------:|---------:|-----------:|---------:|
-|(Intercept)           | 87.5345717| 0.7167303| 122.1304130| 0.0000000|
-|Cushings              |  1.0108828| 3.9494141|   0.2559577| 0.7980746|
-|ObesityObese          |  2.5356824| 1.1215010|   2.2609720| 0.0241320|
-|Cushings:ObesityObese |  0.1455297| 4.7936384|   0.0303589| 0.9757913|
+|term                  |   estimate| std.error| statistic|   p.value|
+|:---------------------|----------:|---------:|---------:|---------:|
+|(Intercept)           |  84.717949|  1.750935| 48.384404| 0.0000000|
+|Cushings              |  28.948718| 11.073885|  2.614143| 0.0112140|
+|ObesityObese          |   5.710623|  2.959620|  1.929512| 0.0582466|
+|Cushings:ObesityObese | -19.043956| 12.338458| -1.543463| 0.1278076|
 
 
 :::
@@ -5015,12 +5097,12 @@ lm(MAP_imputed ~ Cushings + BMI + Cushings:Obesity,data=bp.data) |>
 
 Table: 2x2 ANOVA with Interaction for effects of Obesity and BMI on Blood Pressure (Mean)
 
-|term                  |   estimate| std.error|  statistic|   p.value|
-|:---------------------|----------:|---------:|----------:|---------:|
-|(Intercept)           | 80.7633654|  2.228879| 36.2349707| 0.0000000|
-|Cushings              |  0.7349658|  3.901980|  0.1883571| 0.8506628|
-|BMI                   |  0.2675119|  0.074035|  3.6133137| 0.0003286|
-|Cushings:ObesityObese | -1.0033773|  4.740158| -0.2116759| 0.8324345|
+|term                  |  estimate|  std.error| statistic|   p.value|
+|:---------------------|---------:|----------:|---------:|---------:|
+|(Intercept)           |  74.15352|  5.4349963| 13.643711| 0.0000000|
+|Cushings              |  29.43820| 10.9114841|  2.697910| 0.0089768|
+|BMI                   |   0.44124|  0.1845318|  2.391132| 0.0198454|
+|Cushings:ObesityObese | -19.91448| 12.1172414| -1.643483| 0.1053453|
 
 
 :::
@@ -5036,39 +5118,30 @@ Used the fully adjusted model to test the interaction between Cushings's diagnos
 
 ```{.r .cell-code}
 #used fully adjusted model
-lm.map <- lm(MAP_imputed ~ RaceEthnicity + AgeInYears + GenderName +                     Cushings * Obesity, data = bp.data)
+# linear model (family = NULL); see fit.outcome.model() for why covariates may be dropped
+lm.map <- fit.outcome.model(bp.data, "MAP_imputed",
+                              c("RaceEthnicity", "AgeInYears", "GenderName"),
+                              "Mean Arterial Pressure", family = NULL)
+```
 
+::: {.cell-output .cell-output-stdout}
+
+```
+Mean Arterial Pressure: GenderName constant within this matched sample and dropped from the adjusted model (n = 66)
+```
+
+
+:::
+
+```{.r .cell-code}
 ## 1. Adjusted means
-emm.map <- emmeans(lm.map, ~ Cushings | Obesity) %>%
-  as.data.frame() %>%
-  mutate(
-    Outcome = "Mean Arterial Pressure",
-    Mean_CI = sprintf("%.2f (%.2f–%.2f)", emmean, lower.CL, upper.CL)
-  ) %>%
-  select(Outcome, Obesity, Cushings, Mean_CI)
+emm.map <- adjusted.means(lm.map, "Mean Arterial Pressure")
 
 ## 2. Within-stratum Cushing–Control difference
-contrast.map <- contrast(emmeans(lm.map, ~ Cushings | Obesity),
-                             method = "revpairwise") %>%
-  summary(infer = TRUE) %>%
-  as.data.frame() %>%
-  mutate(
-    Outcome = "Mean Arterial Pressure",
-    Diff_CI = sprintf("%.2f (%.2f–%.2f)", estimate, lower.CL, upper.CL)
-  ) %>%
-  select(Outcome, Obesity, contrast, Diff_CI, p.value)
+contrast.map <- stratum.contrasts(lm.map, "Mean Arterial Pressure")
 
 ## 3. Interaction term
-interaction_row.map <- tidy(lm.map) %>%
-  filter(term == "Cushings:ObesityObese") %>%
-  mutate(
-    Outcome = "Mean Arterial Pressure",
-    Interaction_CI = sprintf("%.2f (%.2f–%.2f)",
-                             estimate,
-                             estimate - 1.96 * std.error,
-                             estimate + 1.96 * std.error)
-  ) %>%
-  select(Outcome, term, estimate, std.error, statistic, p.value, Interaction_CI)
+interaction_row.map <- interaction.row(lm.map, "Mean Arterial Pressure")
 
 ## 4. Combine into one publication-style table:
 # Pivot adjusted means to wide format (Control vs Cushing side by side)
@@ -5193,12 +5266,12 @@ bp.summary.sys %>% kable(caption="Summary of blood pressure levels by obesity an
 
 Table: Summary of blood pressure levels by obesity and pre-existing Cushing's (Systolic)
 
-| Cushings|Obesity   |     mean|       se|       sd|   n|
-|--------:|:---------|--------:|--------:|--------:|---:|
-|        0|Non-Obese | 123.6966| 1.106288| 19.94389| 325|
-|        0|Obese     | 128.8475| 1.396097| 20.94145| 225|
-|        1|Non-Obese | 127.9091| 5.613486| 23.14500|  17|
-|        1|Obese     | 130.1600| 2.856080| 17.60606|  38|
+| Cushings|Obesity   |     mean|       se|       sd|  n|
+|--------:|:---------|--------:|--------:|--------:|--:|
+|        0|Non-Obese | 117.8462| 2.456515| 15.34093| 39|
+|        0|Obese     | 128.8095| 4.280976| 19.61790| 21|
+|        1|Non-Obese | 189.0000|       NA|       NA|  1|
+|        1|Obese     | 135.2000| 7.116179| 15.91226|  5|
 
 
 :::
@@ -5214,12 +5287,12 @@ lm(BPSysNonInvasive ~ Cushings + Obesity + Cushings:Obesity,data=bp.data) |>
 
 Table: 2x2 ANOVA with Interaction for effects of Obesity and Cushings on Blood Pressure (Systolic)
 
-|term                  |   estimate| std.error|   statistic|   p.value|
-|:---------------------|----------:|---------:|-----------:|---------:|
-|(Intercept)           | 123.696594|  1.129625| 109.5023567| 0.0000000|
-|Cushings              |   4.212497|  6.224596|   0.6767502| 0.4988352|
-|ObesityObese          |   5.150939|  1.767576|   2.9141255| 0.0037049|
-|Cushings:ObesityObese |  -2.900030|  7.555162|  -0.3838475| 0.7012326|
+|term                  |  estimate| std.error| statistic|   p.value|
+|:---------------------|---------:|---------:|---------:|---------:|
+|(Intercept)           | 117.84615|  2.701983| 43.614700| 0.0000000|
+|Cushings              |  71.15385| 17.088838|  4.163762| 0.0000984|
+|ObesityObese          |  10.96337|  4.567184|  2.400466| 0.0193893|
+|Cushings:ObesityObese | -64.76337| 19.040283| -3.401387| 0.0011784|
 
 
 :::
@@ -5235,12 +5308,12 @@ lm(BPSysNonInvasive ~ Cushings + BMI + Cushings:Obesity,data=bp.data) |>
 
 Table: 2x2 ANOVA with Interaction for effects of Obesity and BMI on Blood Pressure (Systolic)
 
-|term                  |    estimate| std.error|  statistic|   p.value|
-|:---------------------|-----------:|---------:|----------:|---------:|
-|(Intercept)           | 109.3195946| 3.4917353| 31.3080994| 0.0000000|
-|Cushings              |   3.7125424| 6.1127954|  0.6073395| 0.5438641|
-|BMI                   |   0.5647356| 0.1159824|  4.8691483| 0.0000014|
-|Cushings:ObesityObese |  -5.5275084| 7.4258758| -0.7443578| 0.4569626|
+|term                  |    estimate|  std.error| statistic|   p.value|
+|:---------------------|-----------:|----------:|---------:|---------:|
+|(Intercept)           |  96.8759320|  8.2820805| 11.697053| 0.0000000|
+|Cushings              |  72.2299077| 16.6273874|  4.344032| 0.0000528|
+|BMI                   |   0.8712798|  0.2811975|  3.098462| 0.0029226|
+|Cushings:ObesityObese | -66.7952434| 18.4647721| -3.617442| 0.0005990|
 
 
 :::
@@ -5256,39 +5329,30 @@ Used the fully adjusted model to test the interaction between Cushings's diagnos
 
 ```{.r .cell-code}
 #used fully adjusted model
-lm.sbp <- lm(BPSysNonInvasive ~ RaceEthnicity + AgeInYears + GenderName +                     Cushings * Obesity, data = bp.data)
+# linear model (family = NULL); see fit.outcome.model() for why covariates may be dropped
+lm.sbp <- fit.outcome.model(bp.data, "BPSysNonInvasive",
+                              c("RaceEthnicity", "AgeInYears", "GenderName"),
+                              "Systolic Blood Pressure", family = NULL)
+```
 
+::: {.cell-output .cell-output-stdout}
+
+```
+Systolic Blood Pressure: GenderName constant within this matched sample and dropped from the adjusted model (n = 66)
+```
+
+
+:::
+
+```{.r .cell-code}
 ## 1. Adjusted means
-emm.sbp <- emmeans(lm.sbp, ~ Cushings | Obesity) %>%
-  as.data.frame() %>%
-  mutate(
-    Outcome = "Systolic Blood Pressure",
-    Mean_CI = sprintf("%.2f (%.2f–%.2f)", emmean, lower.CL, upper.CL)
-  ) %>%
-  select(Outcome, Obesity, Cushings, Mean_CI)
+emm.sbp <- adjusted.means(lm.sbp, "Systolic Blood Pressure")
 
 ## 2. Within-stratum Cushing–Control difference
-contrast.sbp <- contrast(emmeans(lm.sbp, ~ Cushings | Obesity),
-                             method = "revpairwise") %>%
-  summary(infer = TRUE) %>%
-  as.data.frame() %>%
-  mutate(
-    Outcome = "Systolic Blood Pressure",
-    Diff_CI = sprintf("%.2f (%.2f–%.2f)", estimate, lower.CL, upper.CL)
-  ) %>%
-  select(Outcome, Obesity, contrast, Diff_CI, p.value)
+contrast.sbp <- stratum.contrasts(lm.sbp, "Systolic Blood Pressure")
 
 ## 3. Interaction term
-interaction_row.sbp <- tidy(lm.sbp) %>%
-  filter(term == "Cushings:ObesityObese") %>%
-  mutate(
-    Outcome = "Systolic Blood Pressure",
-    Interaction_CI = sprintf("%.2f (%.2f–%.2f)",
-                             estimate,
-                             estimate - 1.96 * std.error,
-                             estimate + 1.96 * std.error)
-  ) %>%
-  select(Outcome, term, estimate, std.error, statistic, p.value, Interaction_CI)
+interaction_row.sbp <- interaction.row(lm.sbp, "Systolic Blood Pressure")
 
 ## 4. Combine into one publication-style table:
 # Pivot adjusted means to wide format (Control vs Cushing side by side)
@@ -5412,12 +5476,12 @@ bp.summary.dia %>% kable(caption="Summary of blood pressure levels by obesity an
 
 Table: Summary of blood pressure levels by obesity and pre-existing Cushing's (Diastoic)
 
-| Cushings|Obesity   |     mean|        se|        sd|   n|
-|--------:|:---------|--------:|---------:|---------:|---:|
-|        0|Non-Obese | 69.32817| 0.6263921| 11.292444| 325|
-|        0|Obese     | 70.65919| 0.7249051| 10.873577| 225|
-|        1|Non-Obese | 68.00000| 2.1693046|  8.944272|  17|
-|        1|Obese     | 71.56000| 2.1526605| 13.269891|  38|
+| Cushings|Obesity   |     mean|       se|        sd|  n|
+|--------:|:---------|--------:|--------:|---------:|--:|
+|        0|Non-Obese | 68.20513| 1.645826| 10.278182| 39|
+|        0|Obese     | 71.61905| 2.115111|  9.692658| 21|
+|        1|Non-Obese | 76.00000|       NA|        NA|  1|
+|        1|Obese     | 82.20000| 3.261901|  7.293833|  5|
 
 
 :::
@@ -5433,12 +5497,12 @@ lm(BPDiaNonInvasive ~ Cushings + Obesity + Cushings:Obesity,data=bp.data) |>
 
 Table: 2x2 ANOVA with Interaction for effects of Obesity and Cushings on Blood Pressure (Diastolic)
 
-|term                  |  estimate| std.error|   statistic|   p.value|
-|:---------------------|---------:|---------:|-----------:|---------:|
-|(Intercept)           | 69.328173| 0.6224586| 111.3779647| 0.0000000|
-|Cushings              | -1.328173| 3.4299467|  -0.3872286| 0.6987295|
-|ObesityObese          |  1.331020| 0.9739897|   1.3665642| 0.1722933|
-|Cushings:ObesityObese |  2.228981| 4.1631299|   0.5354098| 0.5925725|
+|term                  |  estimate| std.error|  statistic|   p.value|
+|:---------------------|---------:|---------:|----------:|---------:|
+|(Intercept)           | 68.205128|  1.589111| 42.9203068| 0.0000000|
+|Cushings              |  7.794872| 10.050420|  0.7755767| 0.4409473|
+|ObesityObese          |  3.413919|  2.686088|  1.2709635| 0.2084896|
+|Cushings:ObesityObese |  2.786081| 11.198119|  0.2487990| 0.8043386|
 
 
 :::
@@ -5454,12 +5518,12 @@ lm(BPDiaNonInvasive ~ Cushings + BMI + Cushings:Obesity,data=bp.data) |>
 
 Table: 2x2 ANOVA with Interaction for effects of Obesity and BMI on Blood Pressure (Diastolic)
 
-|term                  |   estimate| std.error|  statistic|   p.value|
-|:---------------------|----------:|---------:|----------:|---------:|
-|(Intercept)           | 66.1999198| 1.9456317| 34.0248983| 0.0000000|
-|Cushings              | -1.5144682| 3.4061140| -0.4446323| 0.6567520|
-|BMI                   |  0.1258217| 0.0646266|  1.9469017| 0.0520305|
-|Cushings:ObesityObese |  1.8269879| 4.1377762|  0.4415386| 0.6589883|
+|term                  |   estimate|  std.error|  statistic|   p.value|
+|:---------------------|----------:|----------:|----------:|---------:|
+|(Intercept)           | 62.2570726|  4.9842110| 12.4908583| 0.0000000|
+|Cushings              |  8.0146957| 10.0064720|  0.8009512| 0.4262187|
+|BMI                   |  0.2508722|  0.1692265|  1.4824642| 0.1432822|
+|Cushings:ObesityObese |  2.4582102| 11.1122223|  0.2212168| 0.8256506|
 
 
 :::
@@ -5475,39 +5539,30 @@ Used the fully adjusted model to test the interaction between Cushings's diagnos
 
 ```{.r .cell-code}
 #used fully adjusted model
-lm.dbp <- lm(BPDiaNonInvasive ~ RaceEthnicity + AgeInYears + GenderName +                     Cushings * Obesity, data = bp.data)
+# linear model (family = NULL); see fit.outcome.model() for why covariates may be dropped
+lm.dbp <- fit.outcome.model(bp.data, "BPDiaNonInvasive",
+                              c("RaceEthnicity", "AgeInYears", "GenderName"),
+                              "Diastolic Blood Pressure", family = NULL)
+```
 
+::: {.cell-output .cell-output-stdout}
+
+```
+Diastolic Blood Pressure: GenderName constant within this matched sample and dropped from the adjusted model (n = 66)
+```
+
+
+:::
+
+```{.r .cell-code}
 ## 1. Adjusted means
-emm.dbp <- emmeans(lm.dbp, ~ Cushings | Obesity) %>%
-  as.data.frame() %>%
-  mutate(
-    Outcome = "Diastolic Blood Pressure",
-    Mean_CI = sprintf("%.2f (%.2f–%.2f)", emmean, lower.CL, upper.CL)
-  ) %>%
-  select(Outcome, Obesity, Cushings, Mean_CI)
+emm.dbp <- adjusted.means(lm.dbp, "Diastolic Blood Pressure")
 
 ## 2. Within-stratum Cushing–Control difference
-contrast.dbp <- contrast(emmeans(lm.dbp, ~ Cushings | Obesity),
-                             method = "revpairwise") %>%
-  summary(infer = TRUE) %>%
-  as.data.frame() %>%
-  mutate(
-    Outcome = "Diastolic Blood Pressure",
-    Diff_CI = sprintf("%.2f (%.2f–%.2f)", estimate, lower.CL, upper.CL)
-  ) %>%
-  select(Outcome, Obesity, contrast, Diff_CI, p.value)
+contrast.dbp <- stratum.contrasts(lm.dbp, "Diastolic Blood Pressure")
 
 ## 3. Interaction term
-interaction_row.dbp <- tidy(lm.dbp) %>%
-  filter(term == "Cushings:ObesityObese") %>%
-  mutate(
-    Outcome = "Diastolic Blood Pressure",
-    Interaction_CI = sprintf("%.2f (%.2f–%.2f)",
-                             estimate,
-                             estimate - 1.96 * std.error,
-                             estimate + 1.96 * std.error)
-  ) %>%
-  select(Outcome, term, estimate, std.error, statistic, p.value, Interaction_CI)
+interaction_row.dbp <- interaction.row(lm.dbp, "Diastolic Blood Pressure")
 
 ## 4. Combine into one publication-style table:
 # Pivot adjusted means to wide format (Control vs Cushing side by side)
@@ -5630,110 +5685,110 @@ full_table_formatted %>%
   <tr>
    <td style="text-align:left;"> ALT </td>
    <td style="text-align:left;"> Pre-matching </td>
-   <td style="text-align:right;"> -0.17 </td>
+   <td style="text-align:right;"> -0.53 </td>
    <td style="text-align:right;"> 50.36 </td>
-   <td style="text-align:right;"> 47.08 </td>
+   <td style="text-align:right;"> 39.6 </td>
    <td style="text-align:right;"> 0.03 </td>
-   <td style="text-align:right;"> 5.53 </td>
+   <td style="text-align:right;"> 9.06 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> ALT </td>
    <td style="text-align:left;"> Post-matching </td>
    <td style="text-align:right;"> 0.00 </td>
-   <td style="text-align:right;"> 47.08 </td>
-   <td style="text-align:right;"> 47.08 </td>
-   <td style="text-align:right;"> 1.68 </td>
-   <td style="text-align:right;"> 5.53 </td>
+   <td style="text-align:right;"> 39.60 </td>
+   <td style="text-align:right;"> 39.6 </td>
+   <td style="text-align:right;"> 2.59 </td>
+   <td style="text-align:right;"> 9.06 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> AST </td>
    <td style="text-align:left;"> Pre-matching </td>
-   <td style="text-align:right;"> -0.17 </td>
+   <td style="text-align:right;"> -0.53 </td>
    <td style="text-align:right;"> 50.36 </td>
-   <td style="text-align:right;"> 47.08 </td>
+   <td style="text-align:right;"> 39.6 </td>
    <td style="text-align:right;"> 0.03 </td>
-   <td style="text-align:right;"> 5.53 </td>
+   <td style="text-align:right;"> 9.06 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> AST </td>
    <td style="text-align:left;"> Post-matching </td>
    <td style="text-align:right;"> 0.00 </td>
-   <td style="text-align:right;"> 47.08 </td>
-   <td style="text-align:right;"> 47.08 </td>
-   <td style="text-align:right;"> 1.68 </td>
-   <td style="text-align:right;"> 5.53 </td>
+   <td style="text-align:right;"> 39.60 </td>
+   <td style="text-align:right;"> 39.6 </td>
+   <td style="text-align:right;"> 2.59 </td>
+   <td style="text-align:right;"> 9.06 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Any Outcome </td>
    <td style="text-align:left;"> Pre-matching </td>
-   <td style="text-align:right;"> -0.14 </td>
+   <td style="text-align:right;"> -0.44 </td>
    <td style="text-align:right;"> 49.77 </td>
-   <td style="text-align:right;"> 47.47 </td>
+   <td style="text-align:right;"> 41.5 </td>
    <td style="text-align:right;"> 0.03 </td>
-   <td style="text-align:right;"> 2.25 </td>
+   <td style="text-align:right;"> 7.64 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Any Outcome </td>
    <td style="text-align:left;"> Post-matching </td>
    <td style="text-align:right;"> 0.00 </td>
-   <td style="text-align:right;"> 47.47 </td>
-   <td style="text-align:right;"> 47.47 </td>
-   <td style="text-align:right;"> 0.71 </td>
-   <td style="text-align:right;"> 2.25 </td>
+   <td style="text-align:right;"> 41.50 </td>
+   <td style="text-align:right;"> 41.5 </td>
+   <td style="text-align:right;"> 2.22 </td>
+   <td style="text-align:right;"> 7.64 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Blood Pressure </td>
    <td style="text-align:left;"> Pre-matching </td>
-   <td style="text-align:right;"> 0.16 </td>
-   <td style="text-align:right;"> 44.99 </td>
-   <td style="text-align:right;"> 47.65 </td>
+   <td style="text-align:right;"> -0.19 </td>
+   <td style="text-align:right;"> 45.02 </td>
+   <td style="text-align:right;"> 41.5 </td>
    <td style="text-align:right;"> 0.03 </td>
-   <td style="text-align:right;"> 2.26 </td>
+   <td style="text-align:right;"> 7.64 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Blood Pressure </td>
    <td style="text-align:left;"> Post-matching </td>
    <td style="text-align:right;"> 0.00 </td>
-   <td style="text-align:right;"> 47.65 </td>
-   <td style="text-align:right;"> 47.65 </td>
-   <td style="text-align:right;"> 0.71 </td>
-   <td style="text-align:right;"> 2.26 </td>
+   <td style="text-align:right;"> 41.50 </td>
+   <td style="text-align:right;"> 41.5 </td>
+   <td style="text-align:right;"> 2.22 </td>
+   <td style="text-align:right;"> 7.64 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Glucose </td>
    <td style="text-align:left;"> Pre-matching </td>
-   <td style="text-align:right;"> -0.16 </td>
+   <td style="text-align:right;"> -0.52 </td>
    <td style="text-align:right;"> 50.11 </td>
-   <td style="text-align:right;"> 47.47 </td>
+   <td style="text-align:right;"> 39.6 </td>
    <td style="text-align:right;"> 0.03 </td>
-   <td style="text-align:right;"> 2.25 </td>
+   <td style="text-align:right;"> 9.06 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Glucose </td>
    <td style="text-align:left;"> Post-matching </td>
    <td style="text-align:right;"> 0.00 </td>
-   <td style="text-align:right;"> 47.47 </td>
-   <td style="text-align:right;"> 47.47 </td>
-   <td style="text-align:right;"> 0.71 </td>
-   <td style="text-align:right;"> 2.25 </td>
+   <td style="text-align:right;"> 39.60 </td>
+   <td style="text-align:right;"> 39.6 </td>
+   <td style="text-align:right;"> 2.59 </td>
+   <td style="text-align:right;"> 9.06 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> HbA1c </td>
    <td style="text-align:left;"> Pre-matching </td>
-   <td style="text-align:right;"> 0.52 </td>
+   <td style="text-align:right;"> -1.32 </td>
    <td style="text-align:right;"> 53.79 </td>
-   <td style="text-align:right;"> 57.33 </td>
+   <td style="text-align:right;"> 28.0 </td>
    <td style="text-align:right;"> 0.04 </td>
-   <td style="text-align:right;"> 3.93 </td>
+   <td style="text-align:right;"> NA </td>
   </tr>
   <tr>
    <td style="text-align:left;"> HbA1c </td>
    <td style="text-align:left;"> Post-matching </td>
    <td style="text-align:right;"> 0.00 </td>
-   <td style="text-align:right;"> 57.33 </td>
-   <td style="text-align:right;"> 57.33 </td>
-   <td style="text-align:right;"> 1.03 </td>
-   <td style="text-align:right;"> 3.93 </td>
+   <td style="text-align:right;"> 28.00 </td>
+   <td style="text-align:right;"> 28.0 </td>
+   <td style="text-align:right;"> 0.00 </td>
+   <td style="text-align:right;"> NA </td>
   </tr>
 </tbody>
 </table>
@@ -5778,84 +5833,84 @@ kable(propensity.diagnostics.table.pub,caption="Publication Version of Propensit
    <td style="text-align:left;"> ALT </td>
    <td style="text-align:left;"> Pre-matching </td>
    <td style="text-align:left;"> 50.36 +/- 0.03 </td>
-   <td style="text-align:left;"> 47.08 +/- 5.53 </td>
-   <td style="text-align:right;"> -0.17 </td>
+   <td style="text-align:left;"> 39.6 +/- 9.06 </td>
+   <td style="text-align:right;"> -0.53 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> ALT </td>
    <td style="text-align:left;"> Post-matching </td>
-   <td style="text-align:left;"> 47.08 +/- 1.68 </td>
-   <td style="text-align:left;"> 47.08 +/- 5.53 </td>
+   <td style="text-align:left;"> 39.6 +/- 2.59 </td>
+   <td style="text-align:left;"> 39.6 +/- 9.06 </td>
    <td style="text-align:right;"> 0.00 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> AST </td>
    <td style="text-align:left;"> Pre-matching </td>
    <td style="text-align:left;"> 50.36 +/- 0.03 </td>
-   <td style="text-align:left;"> 47.08 +/- 5.53 </td>
-   <td style="text-align:right;"> -0.17 </td>
+   <td style="text-align:left;"> 39.6 +/- 9.06 </td>
+   <td style="text-align:right;"> -0.53 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> AST </td>
    <td style="text-align:left;"> Post-matching </td>
-   <td style="text-align:left;"> 47.08 +/- 1.68 </td>
-   <td style="text-align:left;"> 47.08 +/- 5.53 </td>
+   <td style="text-align:left;"> 39.6 +/- 2.59 </td>
+   <td style="text-align:left;"> 39.6 +/- 9.06 </td>
    <td style="text-align:right;"> 0.00 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Any Outcome </td>
    <td style="text-align:left;"> Pre-matching </td>
    <td style="text-align:left;"> 49.77 +/- 0.03 </td>
-   <td style="text-align:left;"> 47.47 +/- 2.25 </td>
-   <td style="text-align:right;"> -0.14 </td>
+   <td style="text-align:left;"> 41.5 +/- 7.64 </td>
+   <td style="text-align:right;"> -0.44 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Any Outcome </td>
    <td style="text-align:left;"> Post-matching </td>
-   <td style="text-align:left;"> 47.47 +/- 0.71 </td>
-   <td style="text-align:left;"> 47.47 +/- 2.25 </td>
+   <td style="text-align:left;"> 41.5 +/- 2.22 </td>
+   <td style="text-align:left;"> 41.5 +/- 7.64 </td>
    <td style="text-align:right;"> 0.00 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Blood Pressure </td>
    <td style="text-align:left;"> Pre-matching </td>
-   <td style="text-align:left;"> 44.99 +/- 0.03 </td>
-   <td style="text-align:left;"> 47.65 +/- 2.26 </td>
-   <td style="text-align:right;"> 0.16 </td>
+   <td style="text-align:left;"> 45.02 +/- 0.03 </td>
+   <td style="text-align:left;"> 41.5 +/- 7.64 </td>
+   <td style="text-align:right;"> -0.19 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Blood Pressure </td>
    <td style="text-align:left;"> Post-matching </td>
-   <td style="text-align:left;"> 47.65 +/- 0.71 </td>
-   <td style="text-align:left;"> 47.65 +/- 2.26 </td>
+   <td style="text-align:left;"> 41.5 +/- 2.22 </td>
+   <td style="text-align:left;"> 41.5 +/- 7.64 </td>
    <td style="text-align:right;"> 0.00 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Glucose </td>
    <td style="text-align:left;"> Pre-matching </td>
    <td style="text-align:left;"> 50.11 +/- 0.03 </td>
-   <td style="text-align:left;"> 47.47 +/- 2.25 </td>
-   <td style="text-align:right;"> -0.16 </td>
+   <td style="text-align:left;"> 39.6 +/- 9.06 </td>
+   <td style="text-align:right;"> -0.52 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Glucose </td>
    <td style="text-align:left;"> Post-matching </td>
-   <td style="text-align:left;"> 47.47 +/- 0.71 </td>
-   <td style="text-align:left;"> 47.47 +/- 2.25 </td>
+   <td style="text-align:left;"> 39.6 +/- 2.59 </td>
+   <td style="text-align:left;"> 39.6 +/- 9.06 </td>
    <td style="text-align:right;"> 0.00 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> HbA1c </td>
    <td style="text-align:left;"> Pre-matching </td>
    <td style="text-align:left;"> 53.79 +/- 0.04 </td>
-   <td style="text-align:left;"> 57.33 +/- 3.93 </td>
-   <td style="text-align:right;"> 0.52 </td>
+   <td style="text-align:left;"> 28 +/- NA </td>
+   <td style="text-align:right;"> -1.32 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> HbA1c </td>
    <td style="text-align:left;"> Post-matching </td>
-   <td style="text-align:left;"> 57.33 +/- 1.03 </td>
-   <td style="text-align:left;"> 57.33 +/- 3.93 </td>
+   <td style="text-align:left;"> 28 +/- 0 </td>
+   <td style="text-align:left;"> 28 +/- NA </td>
    <td style="text-align:right;"> 0.00 </td>
   </tr>
 </tbody>
@@ -6021,114 +6076,114 @@ table_summary |>
   <tr>
    <td style="text-align:left;"> Glucose </td>
    <td style="text-align:left;"> Non-Obese </td>
-   <td style="text-align:left;"> 106.00 (97.49–114.51) </td>
-   <td style="text-align:left;"> 122.51 (99.47–145.55) </td>
-   <td style="text-align:left;"> 16.51 (-5.48–38.50) </td>
-   <td style="text-align:right;"> 0.1408823 </td>
+   <td style="text-align:left;"> 111.66 (92.41–130.91) </td>
+   <td style="text-align:left;"> 110.53 (32.57–188.48) </td>
+   <td style="text-align:left;"> -1.13 (-80.55–78.28) </td>
+   <td style="text-align:right;"> 0.9772380 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Glucose </td>
    <td style="text-align:left;"> Obese </td>
-   <td style="text-align:left;"> 117.99 (108.38–127.61) </td>
-   <td style="text-align:left;"> 144.81 (124.59–165.03) </td>
-   <td style="text-align:left;"> 26.82 (8.05–45.59) </td>
-   <td style="text-align:right;"> 0.0051822 </td>
+   <td style="text-align:left;"> 119.74 (99.34–140.15) </td>
+   <td style="text-align:left;"> 146.24 (93.15–199.33) </td>
+   <td style="text-align:left;"> 26.49 (-27.49–80.47) </td>
+   <td style="text-align:right;"> 0.3288486 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> HbA1c </td>
    <td style="text-align:left;"> Non-Obese </td>
-   <td style="text-align:left;"> 5.72 (5.12–6.31) </td>
-   <td style="text-align:left;"> 5.81 (3.26–8.37) </td>
-   <td style="text-align:left;"> 0.10 (-2.48–2.68) </td>
-   <td style="text-align:right;"> 0.9385583 </td>
+   <td style="text-align:left;"> 5.12 (4.74–5.50) </td>
+   <td style="text-align:left;"> NA (NA–NA) </td>
+   <td style="text-align:left;"> NA (NA–NA) </td>
+   <td style="text-align:right;"> NA </td>
   </tr>
   <tr>
    <td style="text-align:left;"> HbA1c </td>
    <td style="text-align:left;"> Obese </td>
-   <td style="text-align:left;"> 6.44 (5.61–7.27) </td>
-   <td style="text-align:left;"> 7.51 (5.22–9.80) </td>
-   <td style="text-align:left;"> 1.07 (-1.32–3.46) </td>
-   <td style="text-align:right;"> 0.3664304 </td>
+   <td style="text-align:left;"> 5.42 (5.02–5.82) </td>
+   <td style="text-align:left;"> 5.70 (4.76–6.64) </td>
+   <td style="text-align:left;"> 0.28 (-0.74–1.30) </td>
+   <td style="text-align:right;"> 0.5446991 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> ALT </td>
    <td style="text-align:left;"> Non-Obese </td>
-   <td style="text-align:left;"> 26.18 (9.55–42.81) </td>
-   <td style="text-align:left;"> 126.68 (-49.32–302.67) </td>
-   <td style="text-align:left;"> 100.50 (-71.03–272.02) </td>
-   <td style="text-align:right;"> 0.2484198 </td>
+   <td style="text-align:left;"> 37.60 (19.99–55.20) </td>
+   <td style="text-align:left;"> 26.99 (-21.09–75.07) </td>
+   <td style="text-align:left;"> -10.61 (-61.00–39.79) </td>
+   <td style="text-align:right;"> 0.6741758 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> ALT </td>
    <td style="text-align:left;"> Obese </td>
-   <td style="text-align:left;"> 54.73 (16.52–92.93) </td>
-   <td style="text-align:left;"> 134.75 (-30.65–300.16) </td>
-   <td style="text-align:left;"> 80.03 (-74.21–234.26) </td>
-   <td style="text-align:right;"> 0.3064390 </td>
+   <td style="text-align:left;"> 23.93 (14.12–33.74) </td>
+   <td style="text-align:left;"> 44.01 (3.55–84.48) </td>
+   <td style="text-align:left;"> 20.08 (-19.92–60.08) </td>
+   <td style="text-align:right;"> 0.3179354 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> AST </td>
    <td style="text-align:left;"> Non-Obese </td>
-   <td style="text-align:left;"> 49.09 (22.08–76.11) </td>
-   <td style="text-align:left;"> 63.62 (-4.79–132.03) </td>
-   <td style="text-align:left;"> 14.53 (-48.82–77.87) </td>
-   <td style="text-align:right;"> 0.6507475 </td>
+   <td style="text-align:left;"> 36.72 (24.30–49.13) </td>
+   <td style="text-align:left;"> 29.68 (-8.56–67.93) </td>
+   <td style="text-align:left;"> -7.03 (-46.67–32.61) </td>
+   <td style="text-align:right;"> 0.7230525 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> AST </td>
    <td style="text-align:left;"> Obese </td>
-   <td style="text-align:left;"> 54.13 (22.55–85.72) </td>
-   <td style="text-align:left;"> 158.78 (5.75–311.81) </td>
-   <td style="text-align:left;"> 104.65 (-36.38–245.67) </td>
-   <td style="text-align:right;"> 0.1444482 </td>
+   <td style="text-align:left;"> 24.02 (16.91–31.14) </td>
+   <td style="text-align:left;"> 29.86 (10.01–49.71) </td>
+   <td style="text-align:left;"> 5.84 (-14.10–25.77) </td>
+   <td style="text-align:right;"> 0.5590368 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Mean Arterial Pressure </td>
    <td style="text-align:left;"> Non-Obese </td>
-   <td style="text-align:left;"> 90.39 (87.71–93.07) </td>
-   <td style="text-align:left;"> 90.63 (82.75–98.51) </td>
-   <td style="text-align:left;"> 0.24 (-7.46–7.94) </td>
-   <td style="text-align:right;"> 0.9515262 </td>
+   <td style="text-align:left;"> 82.32 (77.98–86.65) </td>
+   <td style="text-align:left;"> 111.38 (89.34–133.42) </td>
+   <td style="text-align:left;"> 29.06 (6.78–51.34) </td>
+   <td style="text-align:right;"> 0.0114412 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Mean Arterial Pressure </td>
    <td style="text-align:left;"> Obese </td>
-   <td style="text-align:left;"> 92.85 (90.07–95.64) </td>
-   <td style="text-align:left;"> 94.50 (88.89–100.10) </td>
-   <td style="text-align:left;"> 1.64 (-3.66–6.94) </td>
-   <td style="text-align:right;"> 0.5432456 </td>
+   <td style="text-align:left;"> 87.20 (81.35–93.06) </td>
+   <td style="text-align:left;"> 97.56 (87.36–107.77) </td>
+   <td style="text-align:left;"> 10.36 (-0.43–21.15) </td>
+   <td style="text-align:right;"> 0.0595702 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Systolic Blood Pressure </td>
    <td style="text-align:left;"> Non-Obese </td>
-   <td style="text-align:left;"> 127.69 (123.57–131.82) </td>
-   <td style="text-align:left;"> 130.49 (118.35–142.64) </td>
-   <td style="text-align:left;"> 2.80 (-9.06–14.66) </td>
-   <td style="text-align:right;"> 0.6432467 </td>
+   <td style="text-align:left;"> 115.50 (108.88–122.13) </td>
+   <td style="text-align:left;"> 181.84 (148.17–215.51) </td>
+   <td style="text-align:left;"> 66.34 (32.29–100.39) </td>
+   <td style="text-align:right;"> 0.0002476 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Systolic Blood Pressure </td>
    <td style="text-align:left;"> Obese </td>
-   <td style="text-align:left;"> 132.48 (128.19–136.77) </td>
-   <td style="text-align:left;"> 135.09 (126.45–143.72) </td>
-   <td style="text-align:left;"> 2.61 (-5.56–10.78) </td>
-   <td style="text-align:right;"> 0.5310325 </td>
+   <td style="text-align:left;"> 125.47 (116.52–134.42) </td>
+   <td style="text-align:left;"> 133.40 (117.81–148.99) </td>
+   <td style="text-align:left;"> 7.93 (-8.56–24.42) </td>
+   <td style="text-align:right;"> 0.3397147 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Diastolic Blood Pressure </td>
    <td style="text-align:left;"> Non-Obese </td>
-   <td style="text-align:left;"> 71.72 (69.40–74.05) </td>
-   <td style="text-align:left;"> 69.93 (63.09–76.77) </td>
-   <td style="text-align:left;"> -1.79 (-8.48–4.89) </td>
-   <td style="text-align:right;"> 0.5981858 </td>
+   <td style="text-align:left;"> 65.62 (61.76–69.49) </td>
+   <td style="text-align:left;"> 76.34 (56.70–95.98) </td>
+   <td style="text-align:left;"> 10.72 (-9.14–30.57) </td>
+   <td style="text-align:right;"> 0.2845802 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Diastolic Blood Pressure </td>
    <td style="text-align:left;"> Obese </td>
-   <td style="text-align:left;"> 73.12 (70.71–75.54) </td>
-   <td style="text-align:left;"> 74.12 (69.26–78.99) </td>
-   <td style="text-align:left;"> 1.00 (-3.60–5.61) </td>
-   <td style="text-align:right;"> 0.6693642 </td>
+   <td style="text-align:left;"> 68.26 (63.04–73.48) </td>
+   <td style="text-align:left;"> 78.71 (69.62–87.80) </td>
+   <td style="text-align:left;"> 10.45 (0.83–20.06) </td>
+   <td style="text-align:right;"> 0.0337594 </td>
   </tr>
 </tbody>
 </table>
@@ -6170,38 +6225,38 @@ interaction_summary |>
 <tbody>
   <tr>
    <td style="text-align:left;"> Glucose </td>
-   <td style="text-align:left;"> 10.31 (-18.60–39.22) </td>
-   <td style="text-align:right;"> 0.4840844 </td>
+   <td style="text-align:left;"> 27.63 (-69.91–125.17) </td>
+   <td style="text-align:right;"> 0.5718405 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> HbA1c </td>
-   <td style="text-align:left;"> 0.97 (-2.57–4.51) </td>
-   <td style="text-align:right;"> 0.5781279 </td>
+   <td style="text-align:left;"> NA (NA–NA) </td>
+   <td style="text-align:right;"> NA </td>
   </tr>
   <tr>
    <td style="text-align:left;"> ALT </td>
-   <td style="text-align:left;"> -20.47 (-241.57–200.63) </td>
-   <td style="text-align:right;"> 0.8549097 </td>
+   <td style="text-align:left;"> 30.69 (-35.20–96.58) </td>
+   <td style="text-align:right;"> 0.3538792 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> AST </td>
-   <td style="text-align:left;"> 90.12 (-62.69–242.93) </td>
-   <td style="text-align:right;"> 0.2453455 </td>
+   <td style="text-align:left;"> 12.87 (-32.20–57.93) </td>
+   <td style="text-align:right;"> 0.5687297 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Mean Arterial Pressure </td>
-   <td style="text-align:left;"> 1.40 (-7.93–10.74) </td>
-   <td style="text-align:right;"> 0.7683471 </td>
+   <td style="text-align:left;"> -18.70 (-43.60–6.19) </td>
+   <td style="text-align:right;"> 0.1381157 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Systolic Blood Pressure </td>
-   <td style="text-align:left;"> -0.19 (-14.58–14.20) </td>
-   <td style="text-align:right;"> 0.9792594 </td>
+   <td style="text-align:left;"> -58.41 (-96.45–-20.37) </td>
+   <td style="text-align:right;"> 0.0032021 </td>
   </tr>
   <tr>
    <td style="text-align:left;"> Diastolic Blood Pressure </td>
-   <td style="text-align:left;"> 2.80 (-5.31–10.91) </td>
-   <td style="text-align:right;"> 0.4993766 </td>
+   <td style="text-align:left;"> -0.27 (-22.46–21.91) </td>
+   <td style="text-align:right;"> 0.9804699 </td>
   </tr>
 </tbody>
 </table>
